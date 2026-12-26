@@ -1,0 +1,997 @@
+/* 戦闘ルール（画面に依存しない）。ブラウザでは window.Sim、Node では require で使う。
+   向きの約束: yaw=0 で -z を向く。刀の yaw は「+が右」、pitch は「+が上」（度）。 */
+(function (root) {
+  'use strict';
+
+  const CFG = {
+    speed: 4.72,        // 侍の移動速度 m/s = 4.5 * sqrt(110/100)
+    reach: 1.8,         // 刀の間合い m
+    radius: 0.35,       // 体の半径
+    power: 25,          // 刀の威力
+    windup: 0.1,        // 構えてから斬れるまでの最短
+    strike: 0.2,        // 振っている時間
+    recover: 0.2,       // 振り終わりの隙
+    guardArc: 60,       // 受けられる角度（左右それぞれ）
+    parryWindow: 0.2,   // 弾き返しの猶予
+    parryRest: 0.4,     // 受けを離してから次に弾けるまで
+    breakCount: 3, breakSpan: 3, breakTime: 1.0,
+    parryStun: 0.8,
+    riposteWindup: 0.04, // 弾き返した直後の斬撃の出の速さ
+    flinch: 0.22, flinchRest: 1.5,
+    arena: 24,          // 動ける広さ。真ん中からの半径 m（一騎打ちも合戦も同じ）
+    dodgeTime: 0.28,    // 回避で滑る時間
+    dodgeSpeed: 12,     // 回避の初速 m/s（約2m動く）
+    dodgeSafe: 0.2,     // 回避中、攻撃が当たらない時間
+    dodgeRest: 0.6,     // 次に回避できるまで
+    swap: 0.35,         // 武器の持ち替えにかかる時間
+    comboRest: 1.2,     // この時間あくと連続技が最初に戻る
+    crit: 0.1,
+  };
+  // 身分ごとの能力。合計はどれも720（農民だけ端数をそろえてある）
+  const CLASSES = {
+    kuge:     { hp: 90,  atk: 45,  mat: 200, dfe: 100, mdf: 200, spd: 85 },
+    samurai:  { hp: 160, atk: 200, mat: 60,  dfe: 140, mdf: 50,  spd: 110 },
+    ashigaru: { hp: 140, atk: 165, mat: 30,  dfe: 130, mdf: 25,  spd: 230 },
+    noumin:   { hp: 124, atk: 124, mat: 124, dfe: 124, mdf: 124, spd: 100 },
+  };
+  const SAMURAI = CLASSES.samurai, HEAVY = 0.95;      // 武器を3つ持つと、足がこの割合に落ちる
+  const LEVELS = {      // cry: 足軽の大将が鬨の声を使い始める時刻（秒）。alone: 味方のいない足軽が戦法を使う頻度の割合。show: 敵の侍が武芸を使う頻度の割合（味方のいないときは、その4割）
+    easy:   { windup: 0.7, guard: 0.15, parry: 0,    rest: [0.9, 1.8], aim: 0.08, wary: 0.25, bag: [4, 7], still: 0.38, lead: 0.3, read: 0.28, cry: 14, alone: 0.25, show: 0.15 },
+    normal: { windup: 0.5, guard: 0.35, parry: 0.03, rest: [0.6, 1.3], aim: 0.045, wary: 0.5, bag: [2.2, 3.8], still: 0.28, lead: 0.55, read: 0.52, cry: 10, alone: 0.25, show: 0.2 },
+    hard:   { windup: 0.4, guard: 0.6,  parry: 0.12, rest: [0.3, 0.9], aim: 0.02, wary: 0.8, bag: [1.4, 2.6], still: 0.18, lead: 0.95, read: 0.64, cry: 6, alone: 0.5, show: 0.18 },
+  };
+
+  // a=振り始め, b=振り終わり : [yaw, pitch, 手のx, y, z]（胸が原点）
+  const SWING = {
+    left:  { mult: 1.0, a: [100, 14, 0.30, -0.06, -0.30],  b: [-100, -4, -0.24, -0.16, -0.34] },
+    right: { mult: 1.0, a: [-100, 14, -0.22, -0.06, -0.32], b: [100, -4, 0.30, -0.16, -0.32] },
+    down:  { mult: 1.3, a: [6, 128, 0.06, 0.24, -0.28],    b: [0, -42, 0.04, -0.24, -0.42], slow: 0.06 },
+    up:    { mult: 0.8, a: [12, -62, 0.12, -0.26, -0.34],  b: [-4, 88, 0.04, 0.12, -0.42] },
+    diag:  { mult: 1.0, a: [62, 74, 0.24, 0.10, -0.30],    b: [-72, -34, -0.16, -0.24, -0.36] },
+    // 槍。手の位置は後ろ側の手（柄の元）
+    shoot:  { mult: 1.0, a: [0, 0, 0.1, -0.2, -0.3],        b: [0, 0, 0.1, -0.2, -0.4] },      // 射る・撃つ・札を放つ（姿勢は画面側で作る）
+    thrust: { mult: 1.0, a: [-4, 3, 0.22, -0.26, 0.16],     b: [-3, 3, 0.08, -0.18, -0.46] },
+    sweep:  { mult: 0.7, a: [54, 5, 0.02, -0.20, -0.12],    b: [-54, 1, 0.26, -0.24, -0.20], slow: 0.08, push: 2 },      // 威力は低いが、大きく押し返す
+  };
+
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return (a < 0 ? a + 2 * Math.PI : a) - Math.PI; };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = t => t * t * (3 - 2 * t);
+
+  function swingDir(dx, dy, threshold) {
+    if (Math.hypot(dx, dy) < threshold) return null;
+    if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 'left' : 'right';
+    return dy < 0 ? 'up' : 'down';
+  }
+  // クリックだけで斬るときの連続技: 袈裟 → 横なぎ → 振り下ろし
+  // 槍は、突き → 突き → 払い
+  const WEAPONS = {      // 刀の数値は CFG のもの（調整画面で変えられる）
+    katana: { get reach() { return CFG.reach; }, get power() { return CFG.power; }, get windup() { return CFG.windup; }, get strike() { return CFG.strike; }, get recover() { return CFG.recover; }, near: 0, combo: ['diag', 'right', 'down'] },
+    spear:  { reach: 2.9, power: 28, windup: 0.2, strike: 0.17, recover: 0.46, near: 1.3, nearK: 0.4, full: 2.1, haft: { windup: 0.1, recover: 0.25 }, combo: ['thrust', 'thrust', 'sweep'] },      // full より近いと威力が落ち始め、near より内側は柄しか当たらない。haft: 柄の打撃は軽いが、突きより速い
+  };
+  Object.assign(WEAPONS, {
+    // 鍬: 遅いが重い。受けられても2回分として数えるので、2回で受けを崩せる
+    hoe:    { reach: 2.0, power: 30, windup: 0.24, strike: 0.24, recover: 0.38, heavy: 2, combo: ['down', 'down', 'right'] },
+    // 鎌: 短くて速い。急所に入りやすい
+    sickle: { reach: 1.65, power: 18, windup: 0.06, strike: 0.13, recover: 0.1, crit: 0.25, combo: ['diag', 'right', 'left', 'down'] },
+    // 飛び道具。range は敵の頭脳が使う距離、move は構えている間の足の速さ
+    bow:    { reach: 1, range: 13, power: 22, windup: 0.65, strike: 0.1, recover: 0.4, move: 0.5, combo: ['shoot'], shot: { kind: 'arrow', speed: 34, g: 5, push: 1 } },
+    // 火縄銃: 受けを貫く。撃つたびに弾込めが要り、手に持っている間だけ進む
+    gun:    { reach: 1, range: 13, power: 60, windup: 0.35, strike: 0.1, recover: 0.5, move: 0.45, load: 4, loadMove: 0.65, combo: ['shoot'], shot: { kind: 'ball', speed: 110, g: 0, push: 2.2, pierce: true } },
+    // 扇子: 叩くダメージは必ず1で、速さは一番。和歌は、これを持ったまま番号で詠む
+    fan:    { reach: 1.4, range: 10, fixed: 1, power: 1, windup: 0.03, strike: 0.09, recover: 0.06, cast: true, move: 0.7, flinch: 0.16, flinchRest: 0.9, combo: ['right', 'left'] },
+  });
+  /* 和歌。公家が詠む。番号は 0 攻撃・1 デバフ・2 バフ・3 回復で、詠むたびに同じ番号の次の歌へ替わる
+     speed があれば札が飛び、なければ自分に効く。威力は MAT と MDF で決まる。cast: 詠み終わるまでの秒数。詠み終わると、どの番号も BREATH 秒は詠めない（息継ぎ）
+     fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の英訳（自作）の全文で、画面には上の句を出す */
+  const BREATH = 1.5;      // 息継ぎ。どの和歌も、詠み終わってから次を詠み始められるまでの秒数
+  const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, mud: 0.65, dash: 1.5, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
+  const WAKA = [
+    { key: 0, name: 'Fire', note: 'Sets the target ablaze', cast: 0.3, power: 13, speed: 16, burn: 2, uta: ['Even the age of gods', 'never heard of such a sight', 'on Tatsuta River', 'its water dyed and bound', 'in deep autumn crimson'], by: 'Ariwara no Narihira' },
+    { key: 0, name: 'Thunder', note: 'Fast, jumps to others', cast: 0.3, power: 16, speed: 45, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['A faint roll of thunder', 'echoes in the distance', 'and clouds gather', 'If only the rain would fall', 'and keep you here with me'], by: 'Man’yoshu, Book 11' },
+    { key: 0, name: 'Ice', note: 'Splits in 3 and slows', cast: 0.3, power: 7.5, speed: 18, n: 3, spread: 0.07, slow: 2, uta: ['Out on Tago shore', 'I look up, and there it is', 'pure white', 'On the high peak of Fuji', 'the snow keeps falling'], by: 'Yamabe no Akahito' },
+    { key: 0, name: 'Blast', note: 'Knocks enemies back', cast: 0.3, power: 16, speed: 14, push: 6, fat: 0.3, uta: ['The moment it blows', 'the autumn grass and trees', 'bend and wither', 'No wonder the mountain wind', 'is what we call a storm'], by: 'Fun’ya no Yasuhide' },
+    { key: 1, name: 'Slow', note: 'Slows the enemy', cast: 0.3, speed: 16, home: 3, fx: 'slow', time: 9, uta: ['In the swift rapids', 'a boulder splits the stream', 'into two', 'Though we are parted now', 'I know we will meet again'], by: 'Emperor Sutoku' },
+    { key: 1, name: 'Attack Down', note: 'Lowers enemy attack', cast: 0.3, speed: 16, home: 3, fx: 'weak', time: 12, uta: ['The blossoms’ color', 'has faded away', 'all in vain', 'while I watched the long rain', 'and my years went by'], by: 'Ono no Komachi' },
+    { key: 1, name: 'Defense Down', note: 'Lowers enemy defense', cast: 0.3, speed: 16, home: 3, fx: 'frail', time: 12, uta: ['In the fierce wind', 'waves crash on the rock', 'and they alone', 'are broken to pieces', 'as I am by this love'], by: 'Minamoto no Shigeyuki' },
+    { key: 1, name: 'Disarm', note: 'Stops weapon use', cast: 0.3, speed: 16, home: 3, fx: 'seal', time: 4, uta: ['The waterfall’s sound', 'stopped long, long ago', 'and even so', 'its name still flows on', 'and is heard to this day'], by: 'Fujiwara no Kinto' },
+    { key: 2, name: 'Speed Up', note: 'Makes you faster', cast: 0.35, fx: 'haste', time: 15, uta: ['Over the wide sea', 'toward the countless islands', 'I have rowed out', 'Go and tell them at home', 'you boats of the fishermen'], by: 'Ono no Takamura' },
+    { key: 2, name: 'Attack Up', note: 'Raises your attack', cast: 0.35, fx: 'might', time: 15, uta: ['The fires that guards light', 'at the palace gate', 'blaze by night', 'and fade away by day', 'and so it is with my heart'], by: 'Onakatomi no Yoshinobu' },
+    { key: 2, name: 'Defense Up', note: 'Raises your defense', cast: 0.35, fx: 'ward', time: 15, uta: ['In the dead of night', 'a false rooster’s crow', 'may fool others', 'but the gate of Osaka', 'will never let you through'], by: 'Sei Shonagon' },
+    { key: 2, name: 'Mist', note: 'Ignores enemy defense', cast: 0.35, fx: 'mist', time: 12, uta: ['At the break of dawn', 'the mist on Uji River', 'thins and parts', 'and one by one appear', 'the stakes in the shallows'], by: 'Fujiwara no Sadayori' },
+    { key: 3, name: 'Heal', note: 'Restores 40 HP', cast: 0.6, heal: 40, uta: ['All for your sake', 'I walk the spring fields', 'picking young greens', 'while on my sleeves', 'the snow keeps falling'], by: 'Emperor Koko' },
+    { key: 3, name: 'Barrier', note: 'Stops hits and debuffs', cast: 0.5, fx: 'wall', time: 10, wall: 60, uta: ['Eight clouds rise', 'An eightfold fence in Izumo', 'to shelter my wife', 'I build an eightfold fence', 'Oh, that eightfold fence'], by: 'Susanoo (Kojiki)' },
+  ];
+  const SPELLS = [0, 1, 2, 3].map(k => WAKA.filter(s => s.key === k));      // 番号ごとの、替わっていく順番
+  const spellOf = (f, k) => SPELLS[k][f.turn[k]];      // その番号で、次に詠む歌
+  const arm = f => WEAPONS[f.weapon];
+  const loaded = f => !arm(f).load || (f.loads[f.weapon] ?? 1) >= 1;
+  const shoots = f => !!arm(f).shot;      // いま押したら飛び道具が出るか
+  const sealed = f => f.fx.seal > 0, ailing = f => f.burnT > 0 || f.slowT > 0 || f.fx.weak > 0 || f.fx.frail > 0 || sealed(f);
+  // 強めと弱めを入れた、攻撃力と防御力。mist: 相手の守りを無視しているか
+  const atkOf = (f, mag) => (mag ? f.stats.mat : f.stats.atk) * (f.fx.might > 0 ? FX.might : 1) * (f.fx.zeal > 0 ? FX.zeal : 1) * (f.fx.weak > 0 ? FX.weak : 1);
+  const defOf = (f, mag, mist) => { const v = (mag ? f.stats.mdf : f.stats.dfe) * (f.fx.ward > 0 ? FX.ward : 1) * (f.fx.frail > 0 ? FX.frail : 1); return mist ? Math.min(v, FX.bare) : v; };
+  const comboDir = (n, idle, weapon = 'katana') => { const c = WEAPONS[weapon].combo; return c[idle > CFG.comboRest ? 0 : n % c.length]; };
+
+  function swingPose(dir, p) {
+    const s = SWING[dir], e = ease(clamp(p, 0, 1));
+    return s.a.map((v, i) => lerp(v, s.b[i], e));
+  }
+  function damage(power, atk, dfe, impact, mult, rng, chance = CFG.crit) {
+    const crit = rng() < chance;
+    const d = power * (atk / dfe) * clamp(impact, 0.7, 1.3) * mult * lerp(0.8, 1.2, rng()) * (crit ? 1.5 : 1);
+    return { amount: Math.max(1, Math.round(d)), crit };
+  }
+
+  /* 道具。use は使い終わるまでの秒数、rest は次に使えるまでの秒数（食べ物は3種で共通） */
+  const ITEMS = {
+    hyoro:  { name: 'Ration Ball', food: true, use: 0.9,  rest: 5, heal: 60 },
+    ume:    { name: 'Pickled Plum', food: true, use: 0.3,  rest: 2.5, heal: 24, cure: true },
+    hoshii: { name: 'Dried Rice', food: true, use: 0.55, rest: 5, heal: 80, span: 8 },
+    oil:    { name: 'Oil',     throws: true, use: 0.25, r: 1.8, life: 25, fire: 2.1, burns: 7 },
+    flint:  { name: 'Flint', use: 0.2, rest: 4, keep: true, reach: 2.6, r: 0.8, life: 3.5 },      // 使ってもなくならない
+    powder: { name: 'Gunpowder', throws: true, use: 0.25, fuse: 1.6, near: 0.3, r: 2.8, power: 90, self: 0.4 },      // near: 体に当たってから爆発するまで。self: 投げた本人が受ける割合
+  };
+  const HOLD = { food: 10, trick: 4 };      // 持てる数の上限（選ぶときも、拾うときも同じ）
+  // 道具の名人。hold: 持てる数の倍率  use: 食べ終わる・投げ終わるまでの時間の割合  rest: 次に使えるまでの時間の割合  sure: 油やぬかるみで足を取られない
+  const KNACK = { noumin: { hold: 2, use: 0.6, rest: 0.6, sure: true } }, PLAIN = { hold: 1, use: 1, rest: 1, sure: false };
+  const knack = f => KNACK[f.kind] || PLAIN, holdOf = (kind, food) => (food ? HOLD.food : HOLD.trick) * (KNACK[kind] || PLAIN).hold;
+  /* 儀式。農民が行う、村の風習。cast: 行い終わるまでの秒数  rest: 同じ儀式を次に行えるまでの秒数  r: 届く広さ（m）
+     行っている間に斬られると、やり直しになる（待ち時間は要らない） */
+  const RITES = {
+    rain:  { name: 'Rain Prayer', cast: 1.3, rest: 30, time: 10 },      // 雨の間は、火がつかず、火縄銃が撃てず、敵の足が鈍る
+    torch: { name: 'Torch Rite', cast: 0.65, rest: 14, r: 3.6, power: 10, push: 2.6, burn: 1.6, flinch: 0.5, flinchRest: 0 },
+    dance: { name: 'Harvest Dance', cast: 1.3, rest: 20, r: 8, heal: 40 },
+    oath:  { name: 'Oath Water', cast: 1.3, rest: 34, r: 8, time: 8 },
+  };
+  /* 戦法。足軽の大将の技。仕組みは儀式と同じ（行う・待つ・斬られるとやり直し）。move: 行っている間の足の速さの割合  tell: 敵が使うときに、かかる時間が何倍になるか（見てからよけられるように）
+     stone 投石: 傷は浅いが、必ずひるませる。狙い・和歌・儀式・食事を止められる
+     brace 槍衾: 味方の足軽が大将の左右に並び、槍をそろえる。構えている者は、向かってくる敵を自動で突いて止める（JAB）。味方がいなければ、自分だけが構える。
+           そろえた槍が盾になり、前から斬られた傷は JAB.shield 倍で済む。鬨の声の勢いは、構えても消えない
+     dash  早駆け: 少しの間、足がとても速くなる
+     cheer 鬨の声: 自分と味方の足軽が勢いづく。攻撃が強く、次の攻撃までが短くなる。足軽は順番を待たず、一斉に攻める */
+  const TACTICS = {
+    stone: { name: 'Stone Throw', cast: 0.22, rest: 4, move: 0.9, tell: 2.4, power: 8, shot: { kind: 'stone', speed: 24, g: 6, push: 0.9, flinch: 0.5, flinchRest: 0 } },
+    brace: { name: 'Spear Wall', cast: 0.4, rest: 22, time: 6, r: 16 },
+    dash:  { name: 'Sprint', cast: 0.12, rest: 14, time: 4, move: 1 },
+    cheer: { name: 'War Cry', cast: 0.7, rest: 32, time: 11, r: 18 },
+  };
+  /* 武芸。侍の大将の技。仕組みは儀式や戦法と同じ
+     iai   居合: 腰の刀を納めるなり抜いて、前を大きく斬る。広いが、踏み込みは浅い
+     thrust 突き: 腰だめに引いた刀で、一直線に深く踏み込んで突く。並んだ敵をまとめて貫き、突き飛ばす。いちばん遠くまで届くが、横にはまったく届かない
+           居合と突きは、どの武器を持っていても腰の刀で行う。受けられ、弾かれる。空を切ると、長い隙ができる。
+           片方を使うと、もう片方も SHEATH 秒は使えない（続けて当てて一気に倒せると、侍だけが強くなりすぎるため）
+     roar  一喝: まわりの敵をのけぞらせて押し返す。傷は付かない。足軽は awe 秒、大将は flinch 秒。大将は受けていれば耐えられる
+     firm  不動: 斬られても撃たれてもひるまず、押されない。油でも滑らない（構えはじめた時から。滑っている途中でも踏みとどまれる）。傷はふつうに受け、足は遅い */
+  const FEATS = {
+    iai:   { name: 'Iai Draw', cast: 0.15, rest: 15, move: 0.5, tell: 4.5, dir: 'right', power: 30, reach: 3.6, push: 1.5, strike: 0.06, recover: 0.3, miss: 0.9, lunge: 6, heavy: 2, flinch: 0.35, flinchRest: 0 },
+    thrust: { name: 'Thrust', cast: 0.18, rest: 13, move: 0.5, tell: 3.6, dir: 'thrust', power: 26, reach: 2.8, push: 3, strike: 0.16, recover: 0.35, miss: 0.8, lunge: 20, flinch: 0.35, flinchRest: 0 },
+    roar:  { name: 'Roar', cast: 0.3, rest: 18, r: 5, push: 2, flinch: 0.4, awe: 1.1 },
+    firm:  { name: 'Stand Firm', cast: 0.2, tell: 2, rest: 26, time: 6 },
+  }, SHEATH = 8, skillOf = f => FEATS[f.skill], farOf = k => FEATS[k].reach + FEATS[k].lunge / 7 * (1 - Math.exp(-7 * FEATS[k].strike));      // skillOf: いま腰の刀で繰り出している技（居合か突き）  farOf: 踏み込みも入れて、どこまで届くか
+  const ARTS = { ...RITES, ...TACTICS, ...FEATS }, ARTS_OF = { noumin: Object.keys(RITES), ashigaru: Object.keys(TACTICS), samurai: Object.keys(FEATS) }, artsOf = kind => ARTS_OF[kind] || [];      // 身分ごとの、1〜4 のキーの技
+  // 槍衾の突き。power と push は、どの武器で構えても同じ  every: 1人が次に突けるまで  each: 同じ敵が次に突かれるまで  arc: 突ける角度（左右それぞれ）  slow: 構えている大将の足の速さ  gap: 並ぶ間隔（m）  shield: 前から斬られたときの傷の割合
+  const JAB = { power: 14, shield: 0.6, push: 3.8, flinch: 0.55, flinchRest: 0, every: 0.8, each: 0.5, recover: 0.2, reach: 1.9, arc: 26, slow: 0.7, run: 1.3, gap: 0.95, ahead: 1.2 };
+  const BURN = { left: 2, every: 0.4, amount: 4 }, SLIP = { time: 1.1, rest: 3 };      // 燃え移ると left 秒続く
+
+  // team は 0 が自軍、1 が敵軍。lead は、倒れたら勝負が決まる者（自分と敵の大将）
+  function fighter(id, x, z, yaw, { kind = 'samurai', heavy = false, weapon = 'katana', items = {}, team = id === 'enemy' ? 1 : 0, lead = true } = {}) {
+    const stats = CLASSES[kind];
+    return { id, kind, team, lead, floor: 0, taken: 0, downs: 0, struck: [], burnBy: null, x, z, y: 0, g: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw, hp: stats.hp, stats, pace: Math.sqrt(stats.spd / SAMURAI.spd) * (heavy ? HEAVY : 1),
+      state: 'idle', t: 0, stun: 0, short: false, dir: WEAPONS[weapon].combo[0], pitch: 0, loads: {}, slowT: 0, fx: { haste: 0, might: 0, ward: 0, mist: 0, weak: 0, frail: 0, seal: 0, wall: 0, brace: 0, dash: 0, zeal: 0, firm: 0 },
+      turn: [0, 0, 0, 0], breath: 0, wall: 0, chant: null, spellQ: null, spellT: 0, rites: Object.fromEntries(artsOf(kind).map(k => [k, 0])), jab: false, jabAt: 0, jabbed: -9, slot: 0, skill: null, slid: false, rite: null, riteQ: null, riteQT: 0, wet: false, mud: false, wade: false, weapon, swapTo: null, swapT: 0, windup: WEAPONS[weapon].windup, hitDone: false,
+      wantReady: false, wantRelease: false, queueT: 0,
+      lock: 0, riposte: 0, counter: false, guardKey: false, through: false, dodgeQ: 0, dodgeCd: 0, dodgeX: 0, dodgeZ: 0, combo: 0, comboT: 9,
+      guard: false, guardT: 0, guardOffT: 9, canParry: false, blocks: [], flinchT: 9, hits: 0,
+      items: { ...items }, using: null, itemQ: null, itemQT: 0, foodT: 0, flintT: 0, regenT: 0, regen: 0, bank: 0, burnT: 0, burnTick: 0, slipT: 0 };
+  }
+  // foe から見た角度。+ が右
+  const bearing = (f, o) => wrap(f.yaw - Math.atan2(-(o.x - f.x), -(o.z - f.z)));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const alive = f => f.state !== 'dead';      // floor があると、体力はそこで止まる（練習場では倒れない）
+  const who = (w, id) => w.all.find(f => f.id === id) || w.a, foesOf = (w, f) => w.all.filter(o => o.team !== f.team && alive(o));
+  const chief = (w, f) => f.team ? w.a : w.b;      // 相手の軍の大将（自軍から見れば敵の大将、敵軍から見れば自分）
+  function nearest(w, f) { let best = chief(w, f), d = alive(best) ? dist(f, best) : 1e9; for (const o of w.all) if (o.team !== f.team && alive(o)) { const e = dist(f, o); if (e < d) { d = e; best = o; } } return best; }
+  const strikeTime = f => f.skill ? skillOf(f).strike : arm(f).strike + (SWING[f.dir].slow || 0);
+
+  const readyTime = f => { const g = arm(f), t = f.dir === 'shoot' ? Math.max(f.chant ? f.chant.cast : g.windup, f.windup) : f.short ? Math.min(f.windup, g.haft.windup) : f.windup; return f.counter && !g.shot ? Math.min(t, CFG.riposteWindup) : t; };      // 構えてから出るまで
+  const restTime = f => f.jab ? JAB.recover : f.skill ? (f.struck.length ? skillOf(f).recover : skillOf(f).miss) : (f.short ? arm(f).haft : arm(f)).recover * (f.fx.zeal > 0 ? FX.brisk : 1);      // 振り終えてから動けるまで。short: 懐の相手を柄で打っているか
+  /* 障害物と川。w.solids は、円 { x, z, r, h } か、軸に沿った箱 { x, z, hx, hz, h }。w.river は川（stages.js の形）。どちらもなければ、ただの平原 */
+  /* 地面の高さ。f.y は体の高さ（平らなステージの地面が 0）、f.g は足元の地面の高さ。平らなステージでは、w.land はなく、どこも 0
+     SLOPE: 坂 1（45度）を登るときに遅くなる割合。登りは最も遅くて 0.75 倍、下りは最も速くて 1.12 倍 */
+  const SLOPE = { up: 0.7, min: 0.75, max: 1.12 };
+  const levelAt = (w, x, z) => w.land ? w.land(x, z) : 0, hop = f => f.y - f.g;      // hop: 足が地面から離れている高さ
+  const gradeAt = (w, x, z, dx, dz) => w.land ? (w.land(x + dx * 0.3, z + dz * 0.3) - w.land(x - dx * 0.3, z - dz * 0.3)) / 0.6 : 0;      // (dx, dz) へ進むときの坂。登りが +
+  const lob = (w, f, yaw, d) => Math.atan2(levelAt(w, f.x - Math.sin(yaw) * d, f.z - Math.cos(yaw) * d) - levelAt(w, f.x, f.z) - EYE, d);      // yaw の向きの、d だけ先の地面を見る角度
+  const WADE = 0.68, SIGHT = 1.25;      // WADE: 川の中での足の速さの割合  SIGHT: 刃や視線の高さ。これより低い物は、さえぎらない
+  const gapTo = (b, x, z) => { if (b.r) return Math.hypot(x - b.x, z - b.z) - b.r; const dx = Math.abs(x - b.x) - b.hx, dz = Math.abs(z - b.z) - b.hz; return dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz); };
+  // 線分が障害物に入る所（0〜1）。当たらなければ 2。pad だけ太らせて調べる
+  function meet(b, x0, z0, x1, z1, pad = 0) {
+    const dx = x1 - x0, dz = z1 - z0;
+    if (b.r) { const R = b.r + pad, fx = x0 - b.x, fz = z0 - b.z, A = dx * dx + dz * dz || 1e-9, B = fx * dx + fz * dz, K = fx * fx + fz * fz - R * R; if (K <= 0) return 0; const D = B * B - A * K; if (D < 0) return 2; const t = (-B - Math.sqrt(D)) / A; return t >= 0 && t <= 1 ? t : 2; }
+    let lo = 0, hi = 1; for (const [p, d, c, e] of [[x0, dx, b.x, b.hx + pad], [z0, dz, b.z, b.hz + pad]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(p - c) >= e) return 2; continue; } const u = (c - e - p) / d, v = (c + e - p) / d; lo = Math.max(lo, Math.min(u, v)); hi = Math.min(hi, Math.max(u, v)); }
+    return lo < hi ? lo : 2;
+  }
+  // p から q まで、高さ y でさえぎる物がないか。only を渡すと、その条件の物だけを見る
+  function clear(w, p, q, y = SIGHT, pad = 0, only) {
+    if (!w.land) return !w.solids.some(b => b.h > y && (!only || only(b)) && meet(b, p.x, p.z, q.x, q.z, pad) <= 1);
+    const Y = levelAt(w, p.x, p.z) + y, D = levelAt(w, q.x, q.z) + y - Y, dx = q.x - p.x, dz = q.z - p.z;      // 坂では、両方の足元から y の高さを結ぶ線で見る。丘の頂もさえぎる
+    if (w.solids.some(b => { if (only && !only(b)) return false; const u = meet(b, p.x, p.z, q.x, q.z, pad); return u <= 1 && levelAt(w, p.x + dx * u, p.z + dz * u) + b.h > Y + D * u; })) return false;
+    const n = Math.ceil(Math.hypot(dx, dz) / 1.5); for (let i = 1; i < n; i++) if (levelAt(w, p.x + dx * i / n, p.z + dz * i / n) > Y + D * i / n) return false; return true;
+  }
+  const thick = b => !b.r;
+  function press(w, o, r) {      // 障害物にめり込んだ分だけ、外へ押し出す。押したら true
+    let hit = false; for (const b of w.solids) {
+      if (o.y >= b.h + levelAt(w, o.x, o.z)) continue; const dx = o.x - b.x, dz = o.z - b.z;
+      if (b.r) { const n = Math.hypot(dx, dz), m = b.r + r - n; if (m > 0) { o.x += (n ? dx / n : 1) * m; o.z += (n ? dz / n : 0) * m; hit = true; } continue; }
+      const ax = Math.abs(dx) - b.hx, az = Math.abs(dz) - b.hz; if (ax >= r || az >= r) continue; const sx = dx < 0 ? -1 : 1, sz = dz < 0 ? -1 : 1;
+      if (ax > 0 && az > 0) { const n = Math.hypot(ax, az); if (n >= r) continue; o.x += sx * ax / n * (r - n); o.z += sz * az / n * (r - n); } else if (ax > az) o.x += sx * (r - ax); else o.z += sz * (r - az); hit = true;
+    } return hit;
+  }
+  const inRiver = (w, f) => { const q = w.river; return !!q && Math.abs(f.x - q.x - q.amp * Math.sin(f.z * q.freq)) < q.half; };
+  function setState(f, s, stun) { f.state = s; f.t = 0; f.slid = false; if (s !== 'strike' && s !== 'recover') f.skill = null; if (s !== 'ready' && s !== 'strike') f.chant = null; if (stun !== undefined) f.stun = stun; }
+  const sway = f => f.fx.firm > 0 ? FX.sway : 1, steady = f => f.fx.firm > 0, rooted = f => steady(f) || (f.state === 'rite' && f.rite === 'firm');      // 不動の間は、ほとんど押されず、ひるまない。弾かれたときと、受けを崩されたときだけは別。rooted: 足元の油と火には、構えはじめた時から動じない
+  function stagger(f, time) {
+    f.guard = false; f.wantReady = f.wantRelease = false; setState(f, 'stagger', time);
+  }
+
+  // 今回の刻みで刃が相手を通ったか
+  function sweepHits(f, o, p0, p1) {
+    const d = dist(f, o); if (f.jab) return d <= jabReach(f) + CFG.radius && Math.abs(hop(f) - hop(o)) <= 1.4 && Math.abs(bearing(f, o)) * 180 / Math.PI <= JAB.arc + 8 && jabReach(f) * (0.35 + 0.65 * ease(p1)) + CFG.radius >= d;
+    if (f.dir === 'shoot' || d > (skillOf(f) || arm(f)).reach + CFG.radius || Math.abs(hop(f) - hop(o)) > 1.4) return false;
+    const deg = bearing(f, o) * 180 / Math.PI;
+    const half = Math.atan2(CFG.radius, Math.max(d, 0.4)) * 180 / Math.PI;
+    if (f.dir === 'thrust') return Math.abs(deg) <= half + 5 && (skillOf(f) || arm(f)).reach * (0.35 + 0.65 * ease(p1)) + CFG.radius >= d;      // 穂先が伸びて届いた瞬間
+    const A = swingPose(f.dir, p0), B = swingPose(f.dir, p1);
+    if (f.dir === 'down' || f.dir === 'up') {
+      const crossed = (A[1] - 25) * (B[1] - 25) <= 0 && A[1] !== B[1];
+      return crossed && Math.abs(deg) <= half + 5;
+    }
+    const lo = Math.min(A[0], B[0]) - half * 0.5, hi = Math.max(A[0], B[0]) + half * 0.5;
+    return deg >= lo && deg <= hi;
+  }
+
+  // 槍衾の構え。武器の届く正面に、向かってくるか斬りかかってくる敵がいるか
+  const jabReach = f => Math.max(JAB.reach, arm(f).reach);
+  function charger(w, f) {
+    let best = null, min = jabReach(f) + CFG.radius; for (const e of foesOf(w, f)) {
+      const d = dist(f, e); if (d > min || e.state === 'stagger' || e.state === 'dodge' || w.time - e.jabbed < JAB.each || Math.abs(hop(f) - hop(e)) > 1.4 || Math.abs(bearing(f, e)) * 180 / Math.PI > JAB.arc) continue;
+      const near = (e.vx * (f.x - e.x) + e.vz * (f.z - e.z)) / (d || 1), swung = (e.state === 'ready' || e.state === 'strike') && e.dir !== 'shoot'; if ((near > 0.8 || swung) && clear(w, f, e, SIGHT, -0.12)) { min = d; best = e; }
+    } return best;
+  }
+  const closeK = (f, d) => { const g = arm(f); return g.nearK !== undefined ? lerp(g.nearK, 1, clamp((d - g.near + 0.4) / (g.full - g.near + 0.4), 0, 1)) : 1; };
+  // 大将が倒れたら、その場で勝負が決まる。足軽なら、戦いは続く。a は倒した者
+  function fell(w, a, d) { spillBag(w, d); d.guard = false; setState(d, 'dead'); if (a && a.team !== d.team && !d.lead) a.downs++; if (d.lead && !w.over) { w.over = true; w.winner = chief(w, d).id; } }
+  const fate = d => d.hp > 0 ? 'hit' : d.lead ? 'kill' : 'fall';
+  function hurt(w, a, d, by) {      // 倒れるか、ひるむか
+    d.taken++; if (d.hp <= 0) fell(w, a, d);
+    else if (!steady(d) && d.flinchT >= (by.flinchRest ?? CFG.flinchRest) && d.state !== 'stagger') { stagger(d, by.flinch ?? CFG.flinch); d.flinchT = 0; }
+  }
+
+  /* 飛び道具。w.shots に入れて、相手か地面に当たるまで飛ばす */
+  const EYE = 1.6;
+  function shoot(w, f) {
+    const g = arm(f), k = f.chant || g.shot, n = k.n || 1, waka = f.chant ? WAKA.indexOf(k) : undefined;
+    for (let i = 0; i < n; i++) {
+      const yaw = f.yaw + (k.spread ? (i - (n - 1) / 2) * k.spread : 0), c = Math.cos(f.pitch);
+      w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: k.kind || 'card', waka, spec: k, power: f.chant ? k.power : g.power, mag: !!f.chant, mist: f.fx.mist > 0, wait: (k.gap || 0) * i, t: 0,
+        x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(yaw) * c * k.speed, vy: Math.sin(f.pitch) * k.speed, vz: -Math.cos(yaw) * c * k.speed });
+    }
+    if (f.chant) return; w.events.push({ type: 'shoot', by: f.id, kind: k.kind });
+    if (g.load) f.loads[f.weapon] = 0;
+  }
+  function hurl(w, f, k) {      // 投石。腕を振って投げるので、弓のように狙った先へ、少し落ちながら飛ぶ
+    const g = TACTICS[k], v = g.shot.speed, c = Math.cos(f.pitch);
+    w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: g.shot.kind, spec: g.shot, power: g.power, mag: false, mist: f.fx.mist > 0, wait: 0, t: 0, x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(f.yaw) * c * v, vy: Math.sin(f.pitch) * v, vz: -Math.cos(f.yaw) * c * v });
+  }
+  // 詠めないときは、その理由
+  const refuseSpell = f => !arm(f).cast ? 'none' : sealed(f) ? 'seal' : f.breath > 0 ? 'rest' : null;
+  // 詠み終わったとき。ここで息継ぎが始まり、同じ番号の次の歌へ替わる
+  function recite(w, f) {
+    const k = f.chant, ev = { type: 'cast', by: f.id, waka: WAKA.indexOf(k), key: k.key }; f.breath = BREATH; f.turn[k.key] = (f.turn[k.key] + 1) % SPELLS[k.key].length;
+    if (k.speed) shoot(w, f);
+    else if (k.heal) { const h = f.hp; f.hp = Math.min(f.stats.hp, f.hp + k.heal); ev.amount = Math.round(f.hp - h); }
+    else { f.fx[k.fx] = k.time; if (k.wall) f.wall = k.wall; }
+    w.events.push(ev);
+  }
+  // バリア。傷を代わりに受け止め、残った分だけを返す。霧は守りを無視するので、すり抜ける
+  const walled = f => f.fx.wall > 0;
+  function soak(w, d, amount, mist, ev) {
+    if (!walled(d) || mist) return amount; const q = Math.min(d.wall, amount); d.wall -= q; if (d.wall <= 0) d.fx.wall = 0;
+    w.events.push({ ...ev, type: d.wall > 0 ? 'soak' : 'shatter', amount: q, left: d.wall }); return amount - q;
+  }
+  function hex(d, k) {      // 弱らせる札が当たった
+    if (k.fx === 'slow') d.slowT = Math.max(d.slowT, k.time); else d.fx[k.fx] = k.time;
+    if (k.fx === 'seal') { d.wantReady = d.wantRelease = false; d.spellQ = null; if (d.state === 'ready') setState(d, 'idle'); }
+  }
+  const cure = f => { f.burnT = f.slowT = f.fx.weak = f.fx.frail = f.fx.seal = 0; };
+  const kindle = (w, x, z, by) => { for (const q of w.zones) if (q.kind === 'oil' && Math.hypot(q.x - x, q.z - z) < q.r) ignite(w, q, by); };      // 炎の札は、油に火をつける
+  function strikeShot(w, s, a, d) {      // 当たったときの処理。false なら、そのまま飛んでいく
+    const v = Math.hypot(s.vx, s.vz) || 1, ux = s.vx / v, uz = s.vz / v, ev = { by: a.id, to: d.id, dir: 'shoot', shot: s.kind, x: s.x, y: s.y, z: s.z, ux, uz };
+    if (d.state === 'dodge' && d.t <= CFG.dodgeSafe) { s.missed.push(d.id); w.events.push({ type: 'evade', ...ev }); return false; }
+    const from = Math.abs(wrap(d.yaw - Math.atan2(ux, uz))) * 180 / Math.PI;      // 飛んできた方を向いているか
+    if (d.guard && from <= CFG.guardArc && !s.spec.pierce && !s.mist) {
+      const p = d.canParry && d.guardT <= CFG.parryWindow; if (p) { d.lock = 0; d.dodgeCd = 0; } else { d.kx += ux * 1.2; d.kz += uz * 1.2; }
+      w.events.push({ type: p ? 'deflect' : 'block', ...ev }); return true;
+    }
+    if (s.spec.fx && walled(d) && !s.mist) { w.events.push({ type: 'soak', amount: 0, left: d.wall, waka: s.waka, ...ev }); return true; }      // デバフも、バリアが防ぐ
+    if (s.spec.fx) { hex(d, s.spec); d.kx += ux * 1.2; d.kz += uz * 1.2; w.events.push({ type: 'hex', waka: s.waka, ...ev }); return true; }
+    const head = s.y - d.y > 1.5, r = damage(s.power, atkOf(a, s.mag), defOf(d, s.mag, s.mist), 1, 1, w.rng, head ? 1 : 0);      // 頭に当たれば必ず会心
+    r.amount = soak(w, d, r.amount, s.mist, { waka: s.waka, ...ev }); if (!r.amount) return true;
+    d.hp = Math.max(d.floor || 0, d.hp - r.amount); a.hits++; const push = 3.4 * (s.spec.push ?? 1) * sway(d); d.kx += ux * push; d.kz += uz * push; if (s.spec.slow) d.slowT = Math.max(d.slowT, s.spec.slow);
+    if (s.spec.burn) { if (d.burnT <= 0) d.burnTick = BURN.every; d.burnT = Math.max(d.burnT, s.spec.burn); d.burnBy = a.id; kindle(w, d.x, d.z, a.id); }
+    hurt(w, a, d, s.spec); w.events.push({ type: fate(d), amount: r.amount, crit: r.crit, head, waka: s.waka, ...ev });
+    if (s.spec.arc && !w.over) for (const e of foesOf(w, a).filter(e => e !== d && dist(e, d) < s.spec.arc).sort((p, q) => dist(p, d) - dist(q, d)).slice(0, 2)) {      // 雷は、近くの敵2人まで伝わる（威力は半分）
+      const n = dist(e, d) || 1, q = damage(s.power * 0.5, atkOf(a, true), defOf(e, true, s.mist), 1, 1, w.rng, 0), far = { waka: s.waka, by: a.id, to: e.id, dir: 'shoot', shot: 'card', from2: d.id, x: e.x, y: 1.2 + e.y, z: e.z, ux: (e.x - d.x) / n, uz: (e.z - d.z) / n };
+      q.amount = soak(w, e, q.amount, s.mist, far); if (!q.amount) continue; e.hp = Math.max(e.floor || 0, e.hp - q.amount); hurt(w, a, e, s.spec);
+      w.events.push({ type: fate(e), amount: q.amount, crit: false, ...far }); if (w.over) break;
+    }
+    return true;
+  }
+  function stepShots(w, dt) {
+    for (const s of w.shots) {
+      const a = who(w, s.by); if (s.wait > 0) { s.wait -= dt; s.x = a.x; s.z = a.z; continue; }
+      const foes = foesOf(w, a); s.t += dt; s.missed ??= [];
+      if (s.spec.home && foes.length && s.t > 0.12) {      // 追いかける札は、飛んでいく先にいちばん近い相手を選ぶ
+        const v = Math.hypot(s.vx, s.vz), now = Math.atan2(s.vx, s.vz), k = s.spec.home * dt, off = o => Math.abs(wrap(Math.atan2(o.x - s.x, o.z - s.z) - now));
+        let d = foes.find(o => o.id === s.mark); if (!d) { d = foes.reduce((p, q) => off(q) < off(p) ? q : p); s.mark = d.id; }
+        const y = now + clamp(wrap(Math.atan2(d.x - s.x, d.z - s.z) - now), -k, k); s.vx = Math.sin(y) * v; s.vz = Math.cos(y) * v; s.vy += clamp((d.y + 1.15 - s.y) * 6 - s.vy, -8 * dt, 8 * dt); }
+      s.vy -= (s.spec.g || 0) * dt; const mx = s.vx * dt, my = s.vy * dt, mz = s.vz * dt;
+      let wall = 2; for (const b of w.solids) { const u = meet(b, s.x, s.z, s.x + mx, s.z + mz, s.mag ? 0.06 : 0); if (u < wall && s.y + my * u < b.h + levelAt(w, s.x + mx * u, s.z + mz * u)) wall = u; }      // 木や壁に当たる所
+      if (!w.over) {
+        const L = mx * mx + mz * mz || 1e-9, on = [];
+        for (const d of foes) { if (s.missed.includes(d.id)) continue; const u = clamp(((d.x - s.x) * mx + (d.z - s.z) * mz) / L, 0, 1), y = s.y + my * u - d.y; if (Math.hypot(s.x + mx * u - d.x, s.z + mz * u - d.z) <= CFG.radius + (s.mag ? 0.12 + (s.spec.fat || 0) : 0.02) && y > 0 && y < 1.85 && u <= wall) on.push([u, d]); }
+        on.sort((p, q) => p[0] - q[0]);
+        for (const [u, d] of on) { const p = { x: s.x, y: s.y, z: s.z }; s.x += mx * u; s.y += my * u; s.z += mz * u; if (strikeShot(w, s, a, d)) { s.done = true; break; } Object.assign(s, p); }
+        if (s.done) continue;
+      }
+      if (wall <= 1) { s.x += mx * wall; s.y += my * wall; s.z += mz * wall; if (s.y > levelAt(w, s.x, s.z)) { s.done = true; if (s.spec.burn) kindle(w, s.x, s.z, s.by); w.events.push({ type: 'land', wall: true, by: s.by, shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz }); continue; } }
+      else { s.x += mx; s.y += my; s.z += mz; }
+      if (s.y <= levelAt(w, s.x, s.z)) {
+        if (w.land) { let lo = 0, hi = 1; const k = Math.min(1, wall), x = s.x - mx * k, y = s.y - my * k, z = s.z - mz * k; for (let i = 0; i < 7; i++) { const u = (lo + hi) / 2; if (y + my * k * u <= levelAt(w, x + mx * k * u, z + mz * k * u)) hi = u; else lo = u; } s.x = x + mx * k * hi; s.z = z + mz * k * hi; }      // 地面にちょうど当たった所まで戻す
+        s.y = levelAt(w, s.x, s.z); s.done = true; if (s.spec.burn) kindle(w, s.x, s.z, s.by); w.events.push({ type: 'land', by: s.by, shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz }); }
+      else if (s.t > 3 || Math.hypot(s.x, s.z) > 45) s.done = true;
+    }
+    w.shots = w.shots.filter(s => !s.done);
+  }
+  /* 倒れた者の道具。ひとつの包みにまとまって地面に転がり、大将が上を通ると拾える（公家は道具を使わない） */
+  const LOOT = { reach: 0.95, wait: 0.45 };      // wait: 転がり出てから拾えるようになるまで
+  const count = (items, food) => Object.keys(items).reduce((n, k) => n + (!!ITEMS[k].food === food ? items[k] : 0), 0);
+  const room = (f, k) => { const g = ITEMS[k]; return g.keep && f.items[k] > 0 ? 0 : Math.max(0, Math.min(g.keep ? 1 : 99, holdOf(f.kind, !!g.food) - count(f.items, !!g.food))); };      // あといくつ持てるか
+  const wants = (f, l) => f.kind !== 'kuge' && Object.keys(l.items).some(k => l.items[k] > 0 && room(f, k) > 0);
+  function spillBag(w, d) {
+    const items = {}; for (const k in d.items) if (d.items[k] > 0) items[k] = d.items[k]; if (!Object.keys(items).length) return;
+    d.items = {}; const a = w.rng() * 6.283, v = 1 + w.rng();
+    w.loot.push({ id: w.nextId++, of: d.id, items, t: 0, x: d.x, y: 0.9 + d.y, z: d.z, vx: d.kx * 0.3 + Math.cos(a) * v, vy: 3 + w.rng(), vz: d.kz * 0.3 + Math.sin(a) * v, down: false, near: {} });
+  }
+  function stepLoot(w, dt) {
+    for (const l of w.loot) {
+      l.t += dt;
+      if (!l.down) {
+        l.vy -= 13 * dt; l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt; if (w.solids.length) press(w, { get x() { return l.x; }, set x(v) { l.x = v; }, get z() { return l.z; }, set z(v) { l.z = v; }, y: -99 }, 0.5); const r = Math.hypot(l.x, l.z), R = w.arena - 0.4; if (r > R) { l.x *= R / r; l.z *= R / r; }
+        const g = levelAt(w, l.x, l.z); if (l.y <= g) { l.y = g; if (l.vy < -1.4) { w.events.push({ type: 'thump', x: l.x, z: l.z, v: -l.vy }); l.vy *= -0.38; l.vx *= 0.6; l.vz *= 0.6; } else { l.down = true; l.vx = l.vy = l.vz = 0; } }
+      }
+      if (w.over || l.t < LOOT.wait) continue;
+      for (const f of dist(w.a, l) <= dist(w.b, l) ? [w.a, w.b] : [w.b, w.a]) {
+        const on = alive(f) && f.kind !== 'kuge' && hop(f) < 0.6 && dist(f, l) < LOOT.reach, first = on && !l.near[f.id]; l.near[f.id] = on; if (!on) continue; const got = {};
+        for (const k in l.items) { const n = Math.min(l.items[k], room(f, k)); if (n > 0) { got[k] = n; f.items[k] = (f.items[k] || 0) + n; if (!(l.items[k] -= n)) delete l.items[k]; } }
+        l.done = !Object.keys(l.items).length; if (Object.keys(got).length) w.events.push({ type: 'loot', by: f.id, got, left: !l.done, x: l.x, z: l.z }); else if (first) w.events.push({ type: 'full', by: f.id }); if (l.done) break;
+      }
+    }
+    if (w.loot.some(l => l.done)) w.loot = w.loot.filter(l => !l.done);
+  }
+  // 足軽の持ち物。食べ物を1つか2つと、ときどき仕掛け。自分では使わない
+  function pouch(rng) { const bag = {}, put = l => { const k = l[Math.min(l.length - 1, rng() * l.length | 0)]; bag[k] = (bag[k] || 0) + 1; }; put(['hyoro', 'ume', 'hoshii']); if (rng() < 0.35) put(['ume', 'hyoro']); if (rng() < 0.45) put(['powder', 'powder', 'oil', 'oil', 'flint']); return bag; }
+  /* 道具の効き目 */
+  const useTime = f => ITEMS[f.using].use * (f.slowHand && !ITEMS[f.using].food ? 2.6 : knack(f).use);      // 敵は大きく振りかぶるので、見てからよけられる
+  // 敵の持ち物。食べ物と仕掛けの数だけを決め、中身はその場で選ぶ。火打石は1つまでで、燃やす油と一緒に持つ
+  function pack(food, tricks, rng) {
+    const bag = {}, put = k => { bag[k] = (bag[k] || 0) + 1; }, any = l => l[Math.min(l.length - 1, rng() * l.length | 0)];
+    for (let i = 0; i < food; i++) put(any(['hyoro', 'ume', 'hoshii']));
+    if (tricks >= 2 && rng() < 0.6) { put('flint'); put('oil'); tricks -= 2; } while (tricks-- > 0) put(any(['oil', 'powder', 'powder'])); return bag;
+  }
+  function refuse(f, k) {      // 使えないときは、その理由
+    const g = ITEMS[k]; if (!(f.items[k] > 0)) return 'none';
+    if (g.food) return f.foodT > 0 ? 'sated' : f.hp >= f.stats.hp && !(g.cure && ailing(f)) ? 'full' : null;
+    return f.wet && (g.keep || g.fuse) ? 'wet' : k === 'flint' && f.flintT > 0 ? 'wait' : null;
+  }
+  function useItem(w, f, k) {
+    const g = ITEMS[k], ev = { by: f.id, item: k }; if (!g.keep) f.items[k]--;
+    if (g.food) {
+      f.foodT = g.rest * knack(f).rest; if (g.cure) cure(f);
+      if (g.span) { f.regenT = g.span; f.regen = g.heal / g.span; f.bank = 0; } else { const h = f.hp; f.hp = Math.min(f.stats.hp, f.hp + g.heal); ev.amount = f.hp - h; }
+      return w.events.push({ type: 'eat', ...ev });
+    }
+    const s = -Math.sin(f.yaw), c = -Math.cos(f.yaw);
+    if (g.throws) {
+      // 照準の先の地面に落ちるように投げる（遠くを見ているときは8m先）
+      let far = clamp(f.pitch < -0.05 ? EYE / Math.tan(-f.pitch) : 8, 1.2, 8), up = 0;
+      if (w.land) { const g = levelAt(w, f.x, f.z), k = Math.tan(clamp(f.pitch, -1.4, 1.4)); for (far = 1.2; far < 8 && g + EYE + k * far > levelAt(w, f.x + s * far, f.z + c * far); far += 0.1); up = levelAt(w, f.x + s * far, f.z + c * far) - g; }      // 坂では、視線が地面に届く所を探す
+      const D = far - 0.3, T = clamp(D / 11, 0.3, 0.75), h = D / T;
+      w.things.push({ id: w.nextId++, kind: k, by: f.id, t: 0, x: f.x + s * 0.3, y: 1.5 + f.y, z: f.z + c * 0.3, vx: s * h, vy: (6.5 * T * T - 1.45 + up) / T, vz: c * h, down: false });
+      return w.events.push({ type: 'throw', ...ev });
+    }
+    // 火打石: 前にある油と火薬に火をつける。なければ、足元の少し先の枯れ草を燃やす
+    f.flintT = g.rest * knack(f).rest; const front = (x, z, r) => { const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz); return d - r < g.reach && (d < r || (dx * s + dz * c) / d > 0.5); }; let lit = false;
+    for (const z of w.zones) if (z.kind === 'oil' && front(z.x, z.z, z.r)) { ignite(w, z, f.id); lit = true; }
+    for (const t of w.things) if (t.kind === 'powder' && front(t.x, t.z, 0)) { t.t = 99; lit = true; }
+    for (const o of foesOf(w, f)) if (dist(f, o) < 1.9 && front(o.x, o.z, 0)) { o.burnT = Math.max(o.burnT, 1); o.burnBy = f.id; if (o.state !== 'stagger' && !steady(o)) stagger(o, 0.4); }
+    if (!lit) w.zones.push({ id: w.nextId++, kind: 'fire', by: f.id, x: f.x + s * 1.7, z: f.z + c * 1.7, r: g.r, t: 0, life: g.life });
+    w.events.push({ type: 'spark', lit, ...ev });
+  }
+  function ignite(w, z, by) { if (z.kind !== 'oil' || w.rain > 0) return; Object.assign(z, { by: by || z.by, kind: 'fire', r: ITEMS.oil.fire, t: 0, life: ITEMS.oil.burns }); w.events.push({ type: 'ignite', x: z.x, z: z.z, r: z.r }); }
+  function wound(w, d, amount, how, x, z, by) {      // 火と爆発の傷。使った本人にも、味方にも効く。by は使った者
+    if (w.over || d.state === 'dead') return; const a = chief(w, d), L = Math.hypot(d.x - x, d.z - z) || 1;
+    const ev = { by: a.id, from: by, to: d.id, dir: 'shoot', shot: how, x: d.x, y: 1.1 + d.y, z: d.z, ux: (d.x - x) / L, uz: (d.z - z) / L };
+    amount = soak(w, d, Math.round(amount), false, ev); if (!amount) return; d.hp = Math.max(d.floor || 0, d.hp - amount); const dead = d.hp <= 0; if (dead) fell(w, by && who(w, by), d);
+    w.events.push({ type: dead ? fate(d) : 'scald', amount, ...ev });
+  }
+  function explode(w, t) {
+    const g = ITEMS.powder; t.done = true; w.events.push({ type: 'boom', x: t.x, y: t.y, z: t.z });
+    for (const z of w.zones) if (Math.hypot(z.x - t.x, z.z - t.z) < z.r + g.r) ignite(w, z, t.by);
+    for (const q of w.things) if (!q.done && q.kind === 'powder' && Math.hypot(q.x - t.x, q.z - t.z) < g.r) q.t = Math.max(q.t, g.fuse - 0.12);
+    for (const f of w.all) { const dx = f.x - t.x, dz = f.z - t.z, d = Math.hypot(dx, dz); if (d > g.r || f.state === 'dead' || !clear(w, t, f, SIGHT, 0, thick)) continue;      // 壁や建物の向こうには届かない
+      if (f.state === 'dodge' && f.t <= CFG.dodgeSafe) { w.events.push({ type: 'evade', by: chief(w, f).id, to: f.id, dir: 'shoot', shot: 'blast' }); continue; }
+      const k = 1 - d / g.r, n = d || 1, v = (4 + 7 * k) * sway(f); f.kx += dx / n * v; f.kz += dz / n * v; if (!steady(f)) { f.vy = 2 + 3 * k; if (!w.over) stagger(f, 0.5 + 0.4 * k); }
+      wound(w, f, lerp(24, g.power, k) * lerp(0.9, 1.1, w.rng()) * (f.id === t.by ? g.self : 1), 'blast', t.x, t.z, t.by); }
+  }
+  // 儀式や戦法ができないときは、その理由。使えるのは、その身分の大将だけ
+  const refuseRite = (f, k) => !f.lead || !(k in f.rites) ? 'none' : f.rites[k] > 0 ? 'rest' : FEATS[k]?.strike && sealed(f) ? 'seal' : null;
+  const castTime = f => ARTS[f.rite].cast * (f.slowHand && ARTS[f.rite].tell || 1);
+  const jammed = f => f.wet && !!arm(f).load;      // 雨で火縄がしめっている
+  const palsOf = (w, f, r) => w.all.filter(m => m.team === f.team && alive(m) && (m === f || dist(m, f) < r));
+  // 戦法を行ったとき
+  function order(w, f, k) {
+    const g = TACTICS[k], ev = { type: 'rited', by: f.id, rite: k, x: f.x, z: f.z }; f.rites[k] = g.rest;
+    if (k === 'stone') hurl(w, f, k); if (k === 'dash') f.fx.dash = g.time;
+    if (k === 'brace' || k === 'cheer') {
+      const pals = palsOf(w, f, g.r).filter(m => m === f || !m.lead); ev.pals = pals.map(m => m.id);
+      for (const m of pals) { m.fx[k === 'brace' ? 'brace' : 'zeal'] = g.time; if (k === 'cheer') { m.fx.brace = 0; if (m.mind) m.mind.wait = Math.min(m.mind.wait ?? 0, w.rng() * 0.4); } else m.jabAt = 0; }
+      if (k === 'brace') { const c = Math.cos(f.yaw), s = Math.sin(f.yaw), l = pals.filter(m => m !== f).map(m => [(m.x - f.x) * c - (m.z - f.z) * s, m]).sort((p, q) => p[0] - q[0]), L = l.length >> 1;      // いま居る側へ並ぶので、すれ違わない
+        l.forEach(([, m], i) => { m.slot = i < L ? i - L : i - L + 1; m.guard = false; m.wantReady = m.wantRelease = false; if (m.state === 'ready') setState(m, 'idle'); }); }
+    }
+    w.events.push(ev);
+  }
+  // 武芸を行ったとき
+  function feat(w, f, k) {
+    const g = FEATS[k], ev = { type: 'rited', by: f.id, rite: k, x: f.x, z: f.z }; f.rites[k] = g.rest;
+    if (g.strike) { f.jab = f.short = f.counter = f.hitDone = f.stopped = false; f.struck = []; f.combo = 0; f.dir = g.dir; setState(f, 'strike'); f.skill = k; f.kx -= Math.sin(f.yaw) * g.lunge; f.kz -= Math.cos(f.yaw) * g.lunge; for (const q in FEATS) if (q !== k && FEATS[q].strike) f.rites[q] = Math.max(f.rites[q], SHEATH); }
+    if (k === 'firm') f.fx.firm = g.time;
+    if (k === 'roar') { ev.hits = []; for (const d of foesOf(w, f)) {
+      const n = dist(f, d) || 1; if (n > g.r || (d.state === 'dodge' && d.t <= CFG.dodgeSafe) || (d.lead && d.guard)) continue; ev.hits.push(d.id); const v = 3.4 * g.push * sway(d) * (d.lead ? 0.6 : 1); d.kx += (d.x - f.x) / n * v; d.kz += (d.z - f.z) / n * v;
+      if (!steady(d)) { stagger(d, d.lead ? g.flinch : g.awe); d.flinchT = 0; } if (d.mind) d.mind.wait = (d.mind.wait ?? 0) + 0.8; } }
+    w.events.push(ev);
+  }
+  function perform(w, f, k) {      // 儀式をやり終えたとき
+    if (TACTICS[k]) return order(w, f, k); if (FEATS[k]) return feat(w, f, k);
+    const g = RITES[k], ev = { type: 'rited', by: f.id, rite: k, x: f.x, z: f.z }, pals = palsOf(w, f, g.r || 0); f.rites[k] = g.rest;
+    if (k === 'rain') { w.rain = g.time; w.rainTeam = f.team; }
+    if (k === 'dance') ev.heals = pals.map(m => { const n = Math.min(m.stats.hp - m.hp, g.heal); m.hp += n; return [m.id, Math.round(n)]; });
+    if (k === 'oath') { for (const m of pals) m.fx.might = m.fx.ward = g.time; ev.pals = pals.map(m => m.id); }
+    if (k !== 'torch') return w.events.push(ev);
+    // 虫送り: 悪いものを追い払い、まわりの敵を松明の火で押し返す。威力は MAT と MDF で決まる
+    for (const m of pals) cure(m); w.events.push(ev);
+    for (const z of w.zones) { const e = Math.hypot(z.x - f.x, z.z - f.z); if (z.kind === 'oil' && e > z.r && e < z.r + g.r) ignite(w, z, f.id); }      // 自分が立っている油には、火をつけない
+    for (const d of foesOf(w, f)) {
+      const n = dist(f, d) || 1, ux = (d.x - f.x) / n, uz = (d.z - f.z) / n, hit = { by: f.id, to: d.id, dir: 'shoot', shot: 'torch', x: d.x, y: 1.1 + d.y, z: d.z, ux, uz }; if (n > g.r || w.over) continue;
+      if (d.state === 'dodge' && d.t <= CFG.dodgeSafe) { w.events.push({ type: 'evade', ...hit }); continue; }
+      const r = damage(g.power, atkOf(f, true), defOf(d, true), 1, 1, w.rng, 0); r.amount = soak(w, d, r.amount, false, hit); if (!r.amount) continue;
+      d.hp = Math.max(d.floor || 0, d.hp - r.amount); f.hits++; d.kx += ux * 3.4 * g.push * sway(d); d.kz += uz * 3.4 * g.push * sway(d);
+      if (!(w.rain > 0)) { if (d.burnT <= 0) d.burnTick = BURN.every; d.burnT = Math.max(d.burnT, g.burn); d.burnBy = f.id; }
+      hurt(w, f, d, g); w.events.push({ type: fate(d), amount: r.amount, crit: false, ...hit });
+    }
+  }
+  function stepRain(w, dt) {      // 雨。火が消え、火薬の火も消え、火縄銃は構えが解ける
+    w.rain = Math.max(0, w.rain - dt); const on = w.rain > 0;
+    for (const f of w.all) { f.wet = on; f.mud = on && f.team !== w.rainTeam && !knack(f).sure; if (!on) continue; f.burnT = 0; if (f.state === 'ready' && f.dir === 'shoot' && arm(f).load) { f.wantReady = f.wantRelease = false; setState(f, 'idle'); } }
+    if (!on) return;
+    for (const z of w.zones) if (z.kind === 'fire') z.life = Math.min(z.life, z.t + 0.6);
+    for (const t of w.things) if (t.kind === 'powder' && t.down && !t.done) { t.done = true; w.events.push({ type: 'fizz', x: t.x, z: t.z }); }
+  }
+  function stepWorld(w, dt) {
+    stepRain(w, dt);
+    for (const t of w.things) {
+      t.t += dt;
+      if (!t.down) {
+        t.vy -= 13 * dt; t.x += t.vx * dt; t.y += t.vy * dt; t.z += t.vz * dt; if (w.solids.length && press(w, t, 0.08)) { t.vx *= -0.2; t.vz *= -0.2; }      // 木や壁に当たると、手前に落ちる
+        if (!t.hit && foesOf(w, who(w, t.by)).some(d => Math.hypot(t.x - d.x, t.z - d.z) < CFG.radius + 0.1 && t.y > d.y && t.y < d.y + 1.8)) { t.hit = true; t.vx *= -0.1; t.vz *= -0.1; if (t.kind === 'oil') t.y = levelAt(w, t.x, t.z); else t.t = Math.max(t.t, ITEMS.powder.fuse - ITEMS.powder.near); }      // 体に当たると、足元に落ちる
+        if (t.y <= levelAt(w, t.x, t.z) + 0.06) { const r = Math.hypot(t.x, t.z); if (r > w.arena) { t.x *= w.arena / r; t.z *= w.arena / r; } t.y = levelAt(w, t.x, t.z) + 0.06;
+          if (t.kind === 'oil') { const g = ITEMS.oil, z = { id: w.nextId++, kind: 'oil', by: t.by, x: t.x, z: t.z, r: g.r, t: 0, life: g.life }; t.done = true; w.zones.push(z); w.events.push({ type: 'spill', x: t.x, z: t.z }); const lit = w.zones.find(q => q.kind === 'fire' && Math.hypot(q.x - z.x, q.z - z.z) < q.r + z.r); if (lit) ignite(w, z, t.by); }
+          else if (Math.abs(t.vy) > 1.2) { t.vy *= -0.3; t.vx *= 0.45; t.vz *= 0.45; } else { t.down = true; t.vx = t.vz = 0; } }
+      }
+      if (t.kind === 'powder' && !t.done && (t.t >= ITEMS.powder.fuse || (t.down && w.zones.some(z => z.kind === 'fire' && Math.hypot(z.x - t.x, z.z - t.z) < z.r)))) explode(w, t);
+    }
+    if (w.things.length) w.things = w.things.filter(t => !t.done);
+    for (const z of w.zones) { z.t += dt; if (z.kind === 'fire') for (const q of w.zones) if (q.kind === 'oil' && Math.hypot(q.x - z.x, q.z - z.z) < q.r + z.r * 0.8) ignite(w, q, z.by); }
+    if (w.zones.length) w.zones = w.zones.filter(z => z.t < z.life);
+    for (const f of w.all) {
+      if (f.state === 'dead' || w.over) continue;
+      for (const k of ['foodT', 'flintT', 'slipT']) f[k] = Math.max(0, f[k] - dt); for (const k in f.rites) if (f.rites[k] > 0) f.rites[k] = Math.max(0, f.rites[k] - dt);
+      if (f.regenT > 0) { f.regenT -= dt; f.bank += f.regen * dt; const n = Math.floor(f.bank); f.bank -= n; f.hp = Math.min(f.stats.hp, f.hp + n); }
+      for (const z of w.zones) { if (Math.hypot(f.x - z.x, f.z - z.z) > z.r || hop(f) > 0.4) continue;
+        if (z.kind === 'fire') { if (f.burnT <= 0) { f.burnTick = 0; if (f.state !== 'stagger' && !walled(f) && !rooted(f)) stagger(f, 0.35); } f.burnT = BURN.left; f.burnBy = z.by; }
+        else if (!knack(f).sure && !rooted(f) && f.slipT <= 0 && Math.hypot(f.vx, f.vz) > 1.5) { const n = Math.hypot(f.vx, f.vz); f.slipT = SLIP.rest; f.kx += f.vx / n * 5; f.kz += f.vz / n * 5; stagger(f, SLIP.time); f.slid = true; w.events.push({ type: 'slip', to: f.id }); } }
+      if (f.burnT > 0) { f.burnT -= dt; f.burnTick -= dt; if (f.burnTick <= 0) { f.burnTick = BURN.every; wound(w, f, BURN.amount, 'fire', f.x, f.z + 1, f.burnBy); } }
+    }
+  }
+  function resolve(w, a, d) {
+    const ev = { by: a.id, to: d.id, dir: a.dir };
+    const dx = d.x - a.x, dz = d.z - a.z, n = Math.hypot(dx, dz) || 1, ux = dx / n, uz = dz / n;
+    const facing = Math.abs(bearing(d, a)) * 180 / Math.PI <= CFG.guardArc;
+    if (d.guard && facing && !(a.fx.mist > 0)) {
+      if (d.canParry && d.guardT <= CFG.parryWindow) {
+        stagger(a, CFG.parryStun); a.kx -= ux * 1.2; a.kz -= uz * 1.2;   // 反撃が届くよう、押し戻しは小さく
+        d.lock = 0; d.dodgeCd = 0; d.riposte = CFG.parryStun;                  // 弾いた側は隙なしで動ける
+        d.blocks = []; w.events.push({ type: 'parry', ...ev }); return true;
+      }
+      d.blocks = d.blocks.filter(t => w.time - t < CFG.breakSpan); for (let i = 0; i < ((skillOf(a) || arm(a)).heavy || 1); i++) d.blocks.push(w.time);
+      d.kx += ux * 2.2 * sway(d); d.kz += uz * 2.2 * sway(d);
+      if (d.blocks.length >= CFG.breakCount) {
+        d.blocks = []; stagger(d, CFG.breakTime); w.events.push({ type: 'break', ...ev });
+      } else w.events.push({ type: 'block', ...ev });
+      return true;
+    }
+    const closing = (a.vx - d.vx) * ux + (a.vz - d.vz) * uz;
+    const J = a.jab ? JAB : skillOf(a) || null, near = !J && n < arm(a).near; if (near) ev.near = true; if (a.jab) ev.jab = true; if (a.skill) ev.feat = a.skill;      // J: 武器によらず、決まった強さの技
+    const r = damage((J || arm(a)).power, atkOf(a), defOf(d, false, a.fx.mist > 0), 1 + 0.3 * closing / CFG.speed, J ? 1 : SWING[a.dir].mult * closeK(a, n), w.rng, J ? 0 : arm(a).crit); if (!J && arm(a).fixed) Object.assign(r, { amount: arm(a).fixed, crit: false });
+    if (d.fx.brace > 0 && Math.abs(bearing(d, a)) * 180 / Math.PI < CFG.guardArc) r.amount = Math.max(1, Math.round(r.amount * JAB.shield));      // 槍衾の正面
+    r.amount = soak(w, d, r.amount, a.fx.mist > 0, { ux, uz, ...ev }); if (!r.amount) return true;
+    d.hp = Math.max(d.floor || 0, d.hp - r.amount); a.hits++;
+    const push = 3.4 * (J ? J.push : SWING[a.dir].push || 1) * sway(d); d.kx += ux * push; d.kz += uz * push;
+    if (a.dir === 'up' && !steady(d)) d.vy = 3;
+    hurt(w, a, d, J || arm(a));
+    w.events.push({ type: fate(d), amount: r.amount, crit: r.crit, ux, uz, ...ev });
+  }
+
+  /* 入力: { mx, mz（右・前が+、-1〜1）, yaw, jump, pressed, released, guard, dodge, dir, combo } */
+  function stepFighter(w, f, o, inp, dt) {
+    f.t += dt; f.flinchT += dt; if (!['ready', 'strike', 'recover'].includes(f.state)) f.queueT += dt; f.comboT += dt; f.lock = Math.max(0, f.lock - dt); f.riposte = Math.max(0, f.riposte - dt); f.dodgeCd = Math.max(0, f.dodgeCd - dt); f.dodgeQ = Math.max(0, f.dodgeQ - dt);
+    if (f.state === 'dead') { inp = {}; }
+    if (inp.yaw !== undefined) f.yaw = inp.yaw;
+    if (inp.pitch !== undefined) f.pitch = inp.pitch; f.slowT = Math.max(0, f.slowT - dt); for (const k in f.fx) if (f.fx[k] > 0) f.fx[k] = Math.max(0, f.fx[k] - dt);
+    f.breath = Math.max(0, f.breath - dt); if (!walled(f)) f.wall = 0;
+    const g0 = arm(f); if (g0.load && !loaded(f) && ['idle', 'recover'].includes(f.state) && !f.guard) f.loads[f.weapon] = Math.min(1, f.loads[f.weapon] + dt / g0.load);
+    if (inp.pressed && g0.shot && !loaded(f) && (1 - f.loads[f.weapon]) * g0.load > 0.5) w.events.push({ type: 'dry', by: f.id });
+
+    if (inp.pressed) { f.wantReady = true; f.wantRelease = false; f.queueT = 0; }
+    if (inp.released) f.wantRelease = true;
+    if (f.state === 'stagger' && f.t >= f.stun) setState(f, 'idle');
+    if (f.state === 'recover' && f.t >= restTime(f)) setState(f, 'idle');
+    // 持ち替え。斬っている間とよろめき中に押した分は、終わったら替える。押してあったクリックは、替えた後に出る
+    if (inp.weapon) { f.swapTo = inp.weapon === f.weapon ? null : inp.weapon; f.swapT = 1; } else f.swapT -= dt;
+    if (f.swapTo && f.swapT <= 0) f.swapTo = null;
+    if (f.swapTo && (['idle', 'recover'].includes(f.state) || (f.state === 'ready' && f.dir === 'shoot'))) { if (f.state === 'ready') f.wantReady = f.wantRelease = false; f.weapon = f.swapTo; f.swapTo = null; f.windup = arm(f).windup; f.combo = 0; f.guard = false; f.queueT = 0; f.short = false; setState(f, 'swap'); w.events.push({ type: 'swap', by: f.id }); }
+    if (f.state === 'swap' && f.t >= CFG.swap) setState(f, 'idle');
+    // 道具。使い終わる前に斬られたり、回避や受けを出したりすると、使わずに終わる（数は減らない）
+    if (inp.item) { const why = refuse(f, inp.item); if (why) w.events.push({ type: 'refuse', by: f.id, item: inp.item, why }); else { f.itemQ = inp.item; f.itemQT = 0.5; } } else f.itemQT -= dt;
+    if (f.itemQ && (f.itemQT <= 0 || refuse(f, f.itemQ))) f.itemQ = null;      // 待っている間に使い切ったときも、ここで消える
+    if (f.itemQ && (['idle', 'recover'].includes(f.state) || (f.state === 'ready' && f.dir === 'shoot'))) { f.using = f.itemQ; f.itemQ = null; f.guard = false; f.wantReady = f.wantRelease = false; setState(f, 'use'); w.events.push({ type: 'use', by: f.id, item: f.using }); }
+    if (f.state === 'use' && f.t >= useTime(f)) { setState(f, 'idle'); useItem(w, f, f.using); }
+    // 儀式。やり終える前に斬られたり、回避や受けを出したりすると、やり直しになる
+    if (inp.rite) { const why = refuseRite(f, inp.rite); if (why && !(why === 'rest' && f.rites[inp.rite] < 0.4)) w.events.push({ type: 'refuse', by: f.id, rite: inp.rite, why }); else { f.riteQ = inp.rite; f.riteQT = 0.5; } } else f.riteQT -= dt;
+    if (f.riteQ && f.riteQT <= 0) f.riteQ = null;
+    if (f.riteQ && (['idle', 'recover'].includes(f.state) || (f.slid && f.riteQ === 'firm')) && !refuseRite(f, f.riteQ)) { if (f.slid) { f.kx *= 0.2; f.kz *= 0.2; }      // 油で滑っている途中でも、不動なら踏みとどまれる
+      f.rite = f.riteQ; f.riteQ = null; f.guard = false; f.wantReady = f.wantRelease = false; setState(f, 'rite'); w.events.push({ type: 'rite', by: f.id, rite: f.rite }); }
+    if (f.state === 'rite' && f.t >= castTime(f)) { setState(f, 'idle'); perform(w, f, f.rite); }
+    // 和歌。詠み終わる前に斬られたり、回避や受けを出したりすると、詠めずに終わる（息継ぎはいらず、歌も替わらない）
+    if (inp.spell !== undefined) { const why = refuseSpell(f); if (why && !(why === 'rest' && f.breath < 0.4)) w.events.push({ type: 'refuse', by: f.id, spell: inp.spell, why }); else { f.spellQ = inp.spell; f.spellT = 0.5; } } else f.spellT -= dt;
+    if (f.spellQ !== null && f.spellT <= 0) f.spellQ = null;
+    if (f.spellQ !== null && ['idle', 'recover'].includes(f.state) && !refuseSpell(f)) { f.chant = spellOf(f, f.spellQ); f.spellQ = null; f.guard = false; f.wantReady = f.wantRelease = f.counter = false; f.through = !!inp.guard; f.dir = 'shoot'; setState(f, 'ready'); w.events.push({ type: 'chant', by: f.id, waka: WAKA.indexOf(f.chant), key: f.chant.key }); }
+    if (inp.pressed && (sealed(f) || jammed(f)) && w.time - (f.sealAt ?? -9) > 0.7) { f.sealAt = w.time; w.events.push({ type: 'refuse', by: f.id, why: sealed(f) ? 'seal' : 'jam' }); }      // 武器を封じられている
+    // 早押しは覚えておく。斬っている間に押した分は必ず次の一撃になり、よろめき中や回避中の分は0.5秒まで有効
+    if (f.wantReady && f.wantRelease && f.queueT > 0.5 && f.state !== 'ready') f.wantReady = f.wantRelease = false;
+
+    // 回避: 入力の向き（なければ真後ろ）へ素早く滑る。斬っている最中とよろめき中は出せない
+    if (inp.dodge) f.dodgeQ = 0.2;
+    if (f.state === 'dodge' && f.t >= CFG.dodgeTime) setState(f, 'idle');
+    if (f.dodgeQ > 0 && f.dodgeCd <= 0 && f.y <= f.g && ['idle', 'ready', 'recover', 'swap', 'use', 'rite'].includes(f.state)) {
+      let dx = inp.mx || 0, dz = inp.mz || 0; if (!dx && !dz) dz = -1;
+      const n = Math.hypot(dx, dz), s = Math.sin(f.yaw), c = Math.cos(f.yaw); dx /= n; dz /= n;
+      f.dodgeX = dx * c - dz * s; f.dodgeZ = -dx * s - dz * c;
+      f.dodgeQ = 0; f.dodgeCd = CFG.dodgeRest; f.wantReady = f.wantRelease = false; setState(f, 'dodge');
+      w.events.push({ type: 'dodge', by: f.id, side: dx });
+    }
+
+    // 振り終わりの隙は受けで打ち消せる（ただし次に斬れるまでの時間は縮まない）
+    // 受けのキーを押したままでも、クリックしたら受けを解いて斬る。構えた後にキーを押し直せば、受けに切り替わる
+    const guardNew = !!inp.guard && !f.guardKey; f.guardKey = !!inp.guard;
+    const canGuard = f.state === 'idle' || f.state === 'ready' || f.state === 'recover' || ((f.state === 'use' || f.state === 'rite') && guardNew);
+    if (guardNew || !inp.guard) f.through = false;
+    const canFire = (!arm(f).shot || loaded(f)) && !sealed(f) && !jammed(f), strikingBack = (f.wantReady && canFire && f.state === 'idle' && f.lock <= 0) || (f.through && f.state === 'ready');
+    const g = !!inp.guard && canGuard && !strikingBack;
+    if (g && !f.guard) {
+      f.canParry = inp.parry !== undefined ? inp.parry : f.guardOffT >= CFG.parryRest;
+      f.guardT = 0;
+      if (f.state !== 'idle') setState(f, 'idle');
+      if (guardNew) f.wantReady = f.wantRelease = false;
+    } else if (g) f.guardT += dt;
+    if (!g) f.guardOffT = f.guard ? 0 : f.guardOffT + dt;
+    f.guard = g;
+
+    // 槍衾の構え。向かってくる敵を、自動で突く
+    if (f.fx.brace > 0 && f.state === 'idle' && !f.guard && !f.wantReady && !w.over && w.time >= f.jabAt && !sealed(f)) { const e = charger(w, f);
+      if (e) { e.jabbed = w.time; f.jabAt = w.time + JAB.every; f.jab = true; f.short = f.counter = f.hitDone = f.stopped = false; f.struck = []; f.dir = arm(f).combo[0] === 'shoot' ? 'sweep' : arm(f).combo[0]; setState(f, 'strike'); w.events.push({ type: 'swing', by: f.id, dir: f.dir, jab: true }); } }
+    if (f.state === 'idle' && !f.guard) {
+      if (f.wantReady) {
+        if (f.lock <= 0 && canFire) {
+          f.wantReady = false; f.counter = f.riposte > 0; f.riposte = 0; f.through = !!inp.guard;
+          if (inp.combo) { if (f.comboT > CFG.comboRest) f.combo = 0; f.dir = comboDir(f.combo, f.comboT, f.weapon); }
+          else f.dir = inp.dir || arm(f).combo[0];
+          if (shoots(f)) f.dir = 'shoot';
+          setState(f, 'ready');
+        }
+      }
+      else f.wantRelease = false;
+    }
+    if (f.state === 'ready') {
+      if (inp.dir && f.dir !== 'shoot') f.dir = inp.dir;
+      f.short = !!arm(f).haft && dist(f, o) < arm(f).near; if (f.short) f.dir = 'sweep';      // 近すぎる相手には、突かずに柄で素早く払って押し返す
+      if ((f.chant || f.wantRelease) && f.t >= readyTime(f)) {
+        f.wantRelease = f.wantReady; f.counter = f.jab = false; f.hitDone = f.stopped = false; f.struck = [];      // 構えの間に次を押していたら、その分は残す
+        f.combo++; f.comboT = 0; setState(f, 'strike');
+        if (f.dir === 'shoot') { f.hitDone = true; f.chant ? recite(w, f) : shoot(w, f); return move(w, f, inp, dt); }
+        f.kx += -Math.sin(f.yaw) * 1.3; f.kz += -Math.cos(f.yaw) * 1.3;
+        w.events.push({ type: 'swing', by: f.id, dir: f.dir });
+      }
+    } else if (f.state === 'strike') {
+      const T = strikeTime(f), p0 = clamp((f.t - dt) / T, 0, 1), p1 = clamp(f.t / T, 0, 1);
+      // 横に振る技は、通り道にいる敵をまとめて斬る。突きと縦の振りは1人だけ（侍の技の突きは、並んだ敵を貫く）。受けられたら、そこで刃が止まる
+      const wide = f.skill || !['thrust', 'down', 'up'].includes(f.dir);
+      if (!w.over && !f.stopped && (wide || !f.struck.length)) for (const e of foesOf(w, f).sort((p, q) => dist(f, p) - dist(f, q))) {
+        if (f.struck.includes(e.id) || !sweepHits(f, e, p0, p1) || !clear(w, f, e, SIGHT, -0.12)) continue; f.hitDone = true; f.struck.push(e.id);
+        if (e.state === 'dodge' && e.t <= CFG.dodgeSafe) w.events.push({ type: 'evade', by: f.id, to: e.id, dir: f.dir });
+        else { if (f.skill) { f.kx *= 0.3; f.kz *= 0.3; } if (resolve(w, f, e)) f.stopped = true; }      // 踏み込みは、相手に当たると止まる
+        if (f.stopped || !wide || w.over || f.state !== 'strike') break;
+      }
+      if (f.state === 'strike' && f.t >= T) { setState(f, 'recover'); f.lock = restTime(f); }
+    }
+
+    move(w, f, inp, dt);
+  }
+  function move(w, f, inp, dt) {
+    let mx = inp.mx || 0, mz = inp.mz || 0; const n = Math.hypot(mx, mz); if (n > 1) { mx /= n; mz /= n; }
+    const g = arm(f); let sp = CFG.speed * f.pace * (mz < 0 ? 0.8 : 1) * (f.slowT > 0 ? 0.5 : 1) * (f.fx.haste > 0 ? FX.haste : 1) * (f.fx.dash > 0 ? FX.dash : 1) * (f.fx.firm > 0 ? FX.firm : 1) * (f.fx.brace > 0 ? (f.lead ? JAB.slow : JAB.run) : 1) * (f.fx.zeal > 0 && !f.lead ? FX.surge : 1) * (f.mud ? FX.mud : 1) * (f.wade ? WADE : 1) * (g.loadMove && !loaded(f) ? g.loadMove : 1);
+    if (f.guard) sp *= 0.5; else sp *= f.state === 'ready' && f.dir === 'shoot' ? g.move : { ready: 0.75, strike: 0.6, stagger: 0.15, use: 0.8, rite: ARTS[f.rite]?.move ?? 0.5, dead: 0 }[f.state] ?? 1;
+    const s = Math.sin(f.yaw), c = Math.cos(f.yaw); if (w.land && (mx || mz)) { const q = Math.hypot(mx, mz); sp *= clamp(1 - SLOPE.up * gradeAt(w, f.x, f.z, (mx * c - mz * s) / q, (-mx * s - mz * c) / q), SLOPE.min, SLOPE.max); }      // 登りは遅く、下りは少し速い
+    const tx = (mx * c - mz * s) * sp, tz = (-mx * s - mz * c) * sp, k = 1 - Math.exp(-14 * dt), stand = f.y <= f.g;
+    f.vx += (tx - f.vx) * k; f.vz += (tz - f.vz) * k;
+    if (f.state === 'dodge') { const v = CFG.dodgeSpeed * (1 - 0.6 * clamp(f.t / CFG.dodgeTime, 0, 1)); f.vx = f.dodgeX * v; f.vz = f.dodgeZ * v; }
+    const kd = Math.exp(-7 * dt); f.kx *= kd; f.kz *= kd;
+    f.x += (f.vx + f.kx) * dt; f.z += (f.vz + f.kz) * dt;
+    if (inp.jump && stand && f.state !== 'stagger' && f.state !== 'dodge') f.vy = 4.4;
+    f.vy -= 13 * dt; f.y += f.vy * dt; if (!w.land && f.y <= 0) { f.y = 0; f.vy = 0; }
+    if (w.solids.length) press(w, f, CFG.radius + 0.1);
+    const r = Math.hypot(f.x, f.z); if (r > w.arena) { f.x *= w.arena / r; f.z *= w.arena / r; }
+    if (w.land) { f.g = levelAt(w, f.x, f.z); if (f.y <= f.g || (stand && f.vy <= 0)) { f.y = f.g; f.vy = 0; } }      // 坂を下るときも、足は地面から離れない
+    f.wade = f.y < 0.1 && inRiver(w, f); if (f.wade) f.burnT = 0;      // 川の中では遅くなるが、体についた火は消える
+  }
+
+  // 敵が使うときの、前ぶれの長さと休みの長さ（難易度の値に掛ける）。書いていない武器は1倍
+  const TELL = { sickle: [0.85, 0.85], hoe: [1, 0.8], bow: [2, 1], gun: [2.3, 1], fan: [1.2, 1] };
+  // foe: 敵として動かす。前ぶれを武器ごとに変え、放つ直前は狙いを止めて、動けばかわせるようにする
+  function brain(level, arms, foe) { return { arms, foe: !!foe, duck: 0, err: [0, 0], lv: LEVELS[level], wait: null, side: 1, sideT: 0, mode: 'close', modeT: 0, seen: 'idle', guardT: 0, parry: false }; }
+  /* 合戦。大将の後ろ盾になる足軽の数と、その動かし方 */
+  // 足軽の頭脳。両軍とも同じ強さで、大将よりゆっくり突く。pace は足の速さの割合（隊列がばらけないように抑える）
+  const CREW = { windup: 0.7, guard: 0.2, parry: 0, rest: [0.9, 1.9], aim: 0.06, wary: 0.6, still: 0.3, lead: 0.4, pace: 0.7, gang: 2, awe: 1.8, zeal: 0.6, mob: 2, pack: 3, brash: 0.3, near: 3.6, late: 22, hunt: 7 };
+  const mates = (w, f, o) => w.all.filter(m => m !== f && m.team === f.team && alive(m) && m.mind?.mark === o.id);
+  // 狙う相手を選ぶ。近い敵がよいが、味方がもう向かっている敵は後回しにする。大将は相手の大将を、足軽は飛び道具の使い手を優先する
+  function target(w, f, b, dt) {
+    const now = b.mark && w.all.find(o => o.id === b.mark); b.markT = (b.markT ?? 0) - dt; if (now && alive(now) && b.markT > 0) return now;
+    b.markT = 0.5 + w.rng() * 0.5; let best = chief(w, f), min = 1e9;
+    for (const o of foesOf(w, f)) { const v = dist(f, o) + (f.lead ? (o.lead ? -3 : 0) : mates(w, f, o).length * (o.lead ? 2.8 : 1.7) - (o.lead && arm(o).range ? CREW.hunt : 0)) - (o === now ? 1.2 : 0); if (v < min) { min = v; best = o; } }
+    b.mark = best.id; return best;
+  }
+  // 槍衾の列に並ぶ。大将が動けば、列も付いていく。体は大将と同じ方へ向け、近くの敵には穂先を合わせる
+  function rank(w, f, dt) {
+    const l = f.team ? w.b : w.a, s = Math.sin(l.yaw), c = Math.cos(l.yaw), dx = l.x + c * f.slot * JAB.gap - s * JAB.ahead - f.x, dz = l.z - s * f.slot * JAB.gap - c * JAB.ahead - f.z, n = Math.hypot(dx, dz) || 1, v = clamp(n * 2.5 - 0.1, 0, 1);
+    let want = l.yaw, min = 5; for (const e of foesOf(w, f)) { const d = dist(f, e), y = Math.atan2(f.x - e.x, f.z - e.z); if (d < min && Math.abs(wrap(l.yaw - y)) < 0.9) { min = d; want = y; } }
+    const yaw = wrap(f.yaw - clamp(wrap(f.yaw - want), -7 * dt, 7 * dt)), S = Math.sin(yaw), C = Math.cos(yaw); return { yaw, mx: (dx * C - dz * S) / n * v, mz: (-dx * S - dz * C) / n * v };
+  }
+  function soldier(w, f, dt) {
+    const b = f.mind; if (!b || w.over || !alive(f)) return {};
+    if (f.fx.brace > 0 && f.slot) { const inp = rank(w, f, dt); return w.zones.length || w.things.length ? avoid(b, f, w.rng, inp, w) : inp; }
+    if (b.idle && !(f.fx.zeal > 0)) return {}; const o = target(w, f, b, dt), zeal = f.fx.zeal > 0; if (!alive(o)) return {};      // idle: 練習場の味方。鬨の声の間だけ戦う
+    const inp = decide(b, f, o, w.rng, dt), d = dist(f, o), pals = mates(w, f, o);
+    if (inp.pressed && zeal) b.wait *= CREW.zeal; else if (inp.pressed && o.lead) b.wait *= CREW.awe;      // 大将が相手だと腰が引けて、間があく
+    // 1人の敵に、いちどに突きかかるのは1人だけ。3人目からは、少し離れて順番を待つ。鬨の声の間は、いちどに mob 人までが突きかかり、pack 人までが囲む
+    if (inp.pressed && (f.team ? [...pals, w.b] : pals).filter(m => (m.state === 'ready' || m.state === 'strike') && dist(m, o) < 4).length >= (zeal ? CREW.mob : 1)) { delete inp.pressed; b.wait = 0.3 + w.rng() * 0.6; }
+    if (pals.filter(m => dist(m, o) < d).length >= (zeal ? CREW.pack : CREW.gang) && f.state === 'idle') { delete inp.pressed; inp.mz = clamp((d - 4.6) * 1.6, -0.8, 1); }
+    let ax = 0, az = 0; for (const m of w.all) if (m !== f && m.team === f.team && alive(m)) { const e = dist(f, m); if (e < 1.5) { ax += (f.x - m.x) / (e || 1) * (1.5 - e); az += (f.z - m.z) / (e || 1) * (1.5 - e); } }      // 味方とは少し間を空ける
+    if (ax || az) { const s = Math.sin(f.yaw), c = Math.cos(f.yaw); inp.mx = (inp.mx || 0) + (ax * c - az * s) * 1.4; inp.mz = (inp.mz || 0) + (-ax * s - az * c) * 1.4; }
+    steer(b, f, o, w, inp, dt);
+    return w.zones.length || w.things.length ? avoid(b, f, w.rng, inp, w) : inp;
+  }
+  // 敵の大将は、はじめは足軽の後ろに控える。近寄られるか、手下が半分になるか、しばらくたつと出てくる
+  function holding(w, f) {
+    if (f.out || !f.team) return false; const crew = w.all.filter(m => m.team === f.team && !m.lead);
+    f.out = !crew.length || w.time > CREW.late || f.hp < f.stats.hp || crew.filter(alive).length <= crew.length / 2 || foesOf(w, f).some(o => dist(o, f) < CREW.near); return !f.out;
+  }
+  // 落ちている包みを拾いに行く。傷ついて食べ物がないときは少し遠くても、そうでなければ近くにあって手が空いているときだけ
+  function forage(b, f, o, rng, dt, w, inp) {
+    if (!['idle', 'recover'].includes(f.state) || f.guard || b.guardT > 0) return; const hungry = f.hp < f.stats.hp * 0.65 && !count(f.items, true), d = dist(f, o); let best = null, min = hungry ? 7 : 3;
+    for (const l of w.loot) { if (l.t < LOOT.wait || !wants(f, l)) continue; const e = dist(f, l); if (hungry && !count(l.items, true)) continue; if (e < min && (hungry ? e < dist(o, l) + 0.5 : d > 3.4)) { b.spot ??= {}; if (b.spot[l.id] ??= rng() < 0.35 + b.lv.wary * 0.7) { min = e; best = l; } } }
+    if (!best) return; const ax = best.x - f.x, az = best.z - f.z, n = Math.hypot(ax, az) || 1, s = Math.sin(f.yaw), c = Math.cos(f.yaw); inp.mx = (ax * c - az * s) / n; inp.mz = (-ax * s - az * c) / n; if (d > 2.6) delete inp.pressed;
+  }
+  function think(b, f, o, rng, dt, w) {
+    const army = w && w.all.length > 2; if (army) o = target(w, f, b, dt); const inp = decide(b, f, o, rng, dt); if (b.cue) { if (w) w.events.push({ type: 'read', by: f.id, to: o.id, how: b.cue }); b.cue = null; } const back = army && holding(w, f); if (back) { b.chase = 0; inp.mz = Math.min(0, inp.mz || 0); inp.mx = (inp.mx || 0) * 0.5; if (inp.mz < 0) inp.mz *= 0.4; } if (w && f.state !== 'dead' && o.state !== 'dead' && !(f.kind === 'noumin' && pray(b, f, o, rng, dt, w, inp)) && !(f.kind === 'ashigaru' && command(b, f, o, rng, dt, w, inp)) && !(f.kind === 'samurai' && boast(b, f, o, rng, dt, w, inp)) && (b.foe || b.tools)) scheme(b, f, o, rng, dt, w, inp); if (w && w.loot.length && !back && !w.over && !inp.item && !inp.rite && f.state !== 'rite' && alive(f)) forage(b, f, o, rng, dt, w, inp);
+    if (w) steer(b, f, o, w, inp, dt, back);
+    return w && (w.zones.length || w.things.length) && f.state !== 'dead' ? avoid(b, f, rng, inp, w) : inp; }
+  // 農民の頭脳が、儀式を選ぶ。どれを行うかを決めたら true（その間は、斬りかかりも道具もなし）
+  function pray(b, f, o, rng, dt, w, inp) {
+    const calm = () => { for (const q of ['pressed', 'weapon', 'dodge', 'guard', 'parry']) delete inp[q]; return true; };
+    if (f.state === 'rite') { inp.mz = f.rite === 'torch' ? 0.5 : -0.7; inp.mx = b.side * 0.4; return calm(); }
+    b.riteT = (b.riteT ?? 0.3 + rng() * 0.8) - dt; if (f.state !== 'idle' || f.guard || b.guardT > 0 || hop(f) > 0 || b.riteT > 0) return false; b.riteT = 0.2;
+    const can = k => !refuseRite(f, k), foes = foesOf(w, f).map(e => dist(e, f)), d = Math.min(...foes), mob = foes.filter(e => e < RITES.torch.r - 0.4).length, keen = 0.3 + b.lv.wary * 0.6;
+    const safe = d > 3.3 || (o.state === 'stagger' && o.stun - o.t > 0.6 && d === dist(f, o)), lost = palsOf(w, f, RITES.dance.r).reduce((n, m) => n + Math.min(RITES.dance.heal, m.stats.hp - m.hp), 0), fire = w.zones.some(z => z.kind === 'fire' && Math.hypot(z.x - f.x, z.z - f.z) < z.r + 1); let k = null;
+    if (can('torch') && mob && (d > 1.7 || mob > 1) && rng() < keen * (mob > 1 || ailing(f) ? 0.9 : 0.5)) k = 'torch';
+    else if (d > 2.6 && arm(o).load && can('rain') && !(w.rain > 0) && rng() < keen) k = 'rain';      // 火縄銃が相手なら、まず雨
+    else if ((safe || d > 2.7) && can('dance') && lost > RITES.dance.heal * 0.8 && rng() < keen) k = 'dance';
+    else if (safe && can('oath') && d < 11 && rng() < keen) k = 'oath';
+    else if (safe && can('rain') && !(w.rain > 0) && (f.burnT > 1 || fire || rng() < 0.12) && rng() < keen) k = 'rain';
+    if (k) { b.riteT = k === 'torch' ? 0.1 : 0.8 + rng() * 1.2; inp.rite = k;      // 虫送りで押し返したら、すぐ次を考える
+      return calm(); }
+    if (!safe && rng() < keen * (can('dance') && lost > RITES.dance.heal ? 0.3 : can('oath') ? 0.12 : 0)) { b.mode = 'back'; b.modeT = 1.2; if (f.dodgeCd <= 0) { calm(); inp.dodge = true; inp.mx = b.side * 0.3; inp.mz = -1; } }      // 近すぎるときは、跳びのいて間を作る
+    return false;
+  }
+  // 足軽の大将の頭脳が、戦法を選ぶ。どれを使うかを決めたら true
+  function command(b, f, o, rng, dt, w, inp) {
+    const calm = () => { for (const q of ['pressed', 'weapon', 'dodge', 'guard', 'parry']) delete inp[q]; return true; }, d = dist(f, o); f.slowHand = !!b.foe;
+    if (f.state === 'rite') {
+      if (f.rite !== 'stone') { inp.mz = f.rite === 'dash' ? inp.mz : d < 5 ? -0.7 : 0; return calm(); }
+      if (f.t > castTime(f) - b.lv.still * 0.5) { inp.yaw = f.yaw; inp.pitch = f.pitch; return calm(); }      // 投げる直前は狙いを止める
+      const g = TACTICS.stone.shot, T = d / g.speed, L = (T + castTime(f) - f.t) * b.lv.lead; inp.yaw = wrap(f.yaw - clamp(wrap(f.yaw - Math.atan2(f.x - o.x - o.vx * L, f.z - o.z - o.vz * L)) + b.slant, -6 * dt, 6 * dt)); inp.pitch = Math.atan2(o.y + 1.2 - EYE - f.y + 0.5 * g.g * T * T, d); return calm();
+    }
+    b.artT = (b.artT ?? 0.4 + rng() * 0.8) - dt; if (f.state !== 'idle' || f.guard || b.guardT > 0 || hop(f) > 0 || b.artT > 0) return false; b.artT = 0.2;
+    const can = k => !refuseRite(f, k), foes = foesOf(w, f), min = Math.min(...foes.map(e => dist(e, f))), pals = palsOf(w, f, TACTICS.cheer.r).filter(m => !m.lead), keen = (0.3 + b.lv.wary * 0.6) * (b.foe && !pals.length ? b.lv.alone : 1), seen = clear(w, f, o);
+    const busy = (o.state === 'ready' && o.dir === 'shoot') || o.state === 'rite' || o.state === 'use', rush = foes.filter(e => { const n = dist(e, f); return n > 2.2 && n < 5.5 && (e.vx * (f.x - e.x) + e.vz * (f.z - e.z)) / n > 1.2; }).length; let k = null;
+    if (can('stone') && seen && d > 2 && d < 12 && rng() < (busy ? keen * 0.8 : 0.04 + b.lv.wary * 0.08)) { k = 'stone'; b.slant = (rng() - 0.5) * 2 * b.lv.aim; }
+    else if (can('brace') && (!pals.length || min < 3 || !can('cheer') || (b.foe && w.time <= b.lv.cry)) && rush && !(f.fx.zeal > 0 && !pals.length) && rng() < keen * (rush > 1 ? 0.7 : 0.4)) k = 'brace';      // 味方がいるなら、鬨の声を先に上げる。間に合わないほど近ければ構える
+    else if (can('cheer') && min > 4 && f.fx.brace <= 0 && (!b.foe || !pals.length || w.time > b.lv.cry) && (pals.length ? pals.filter(m => foes.some(e => dist(e, m) < 9)).length * 2 >= pals.length : d < 9) && rng() < keen * 0.5) k = 'cheer';
+    else if (can('dash') && ((d > 4.5 && (arm(o).range || ((b.chase || 0) > 0.6 && !(b.arms || []).some(m => WEAPONS[m].range)))) || (f.hp < f.stats.hp * 0.45 && d < 3.2 && count(f.items, true) > 0)) && rng() < keen) { k = 'dash'; if (d < 4) { b.mode = 'back'; b.modeT = 1.6; } }      // 飛び道具の相手へ詰める。傷ついたら、離れて食べる。逃げる相手には、弓か銃があればそちらを使う
+    if (!k) return false; b.artT = 0.5 + rng() * 0.8; inp.rite = k; return calm();
+  }
+  // 侍の頭脳が、武芸を選ぶ。どれを使うかを決めたら true
+  function boast(b, f, o, rng, dt, w, inp) {
+    const calm = () => { for (const q of ['pressed', 'weapon', 'dodge', 'guard', 'parry']) delete inp[q]; return true; }, d = dist(f, o); f.slowHand = !!b.foe;
+    if (f.state === 'rite') {
+      if (FEATS[f.rite].strike) { inp.mz = d > 1.8 ? 1 : 0; inp.mx = 0; if (f.t > castTime(f) - b.lv.still * 0.5) inp.yaw = f.yaw; } else { inp.mz = f.rite === 'firm' ? 0.4 : 0; inp.mx = 0; }      // 抜く直前は狙いを止める
+      return calm();
+    }
+    b.artT = (b.artT ?? 0.4 + rng() * 0.8) - dt; if (f.state !== 'idle' || f.guard || b.guardT > 0 || hop(f) > 0 || b.artT > 0) return false; b.artT = 0.2;
+    const can = k => !refuseRite(f, k), foes = foesOf(w, f), gaps = foes.map(e => dist(e, f)), within = r => gaps.filter(g => g < r).length, sore = f.flinchT < 1.3, keen = (0.3 + b.lv.wary * 0.6) * (b.foe ? b.lv.show * (w.all.some(e => e !== f && e.team === f.team && alive(e)) ? 1 : 0.4) : 1);
+    const open_ = ['recover', 'stagger', 'use', 'rite'].includes(o.state); let k = null;
+    const cut = !arm(f).range && d > 1 && !o.guard && !(o.fx.brace > 0) && clear(w, f, o) && rng() < keen * (open_ ? 0.8 : 0.22), far = farOf('thrust') - 0.5;      // 近くて囲まれているなら居合、離れているなら突き
+    if (cut && d < farOf('iai') && can('iai') && (d < 2.4 || !can('thrust') || within(3.4) > 1)) k = 'iai'; else if (cut && d > 1.6 && d < far && can('thrust')) k = 'thrust';
+    else if (can('roar') && (within(FEATS.roar.r - 1) > 2 || (within(3) > 1 && sore) || (within(2.4) && sore && f.hp < f.stats.hp * 0.6)) && rng() < keen * 0.6) k = 'roar';
+    else if (can('firm') && within(3.2) && (sore || within(3.6) > 1) && f.hp > f.stats.hp * 0.3 && rng() < keen * 0.3) k = 'firm';
+    if (!k) return false; b.artT = 0.5 + rng() * 0.8; inp.rite = k; return calm();
+  }
+  // 敵が道具を使う判断。使ったあとはしばらく間をおく（lv.bag 秒）
+  function scheme(b, f, o, rng, dt, w, inp) {
+    f.slowHand = !!b.foe; b.itemT = (b.itemT ?? 0.4 + rng() * 1.2) - dt; const d = dist(f, o);
+    if (f.state === 'use') {
+      const g = ITEMS[f.using]; if (g.food) { inp.mz = -0.8; inp.mx = b.side * 0.4; return; }
+      inp.mx = inp.mz = 0; if (!g.throws) return; if (f.t > useTime(f) - b.lv.still) { inp.yaw = f.yaw; inp.pitch = f.pitch; return; }      // 投げる直前は狙いを止める
+      const L = (useTime(f) - f.t + clamp(d / 11, 0.3, 0.75)) * b.lv.lead, x = o.x + o.vx * L - f.x, z = o.z + o.vz * L - f.z, D = Math.hypot(x, z) + b.miss - (g.fuse ? 0.5 : 0);      // 火薬は少し手前に転がす
+      inp.yaw = wrap(f.yaw - clamp(wrap(f.yaw - Math.atan2(-x, -z)), -6 * dt, 6 * dt)); inp.pitch = lob(w, f, inp.yaw, clamp(D, 1.4, 7.8)); return;
+    }
+    if (o.slipT > SLIP.rest - 0.2 && o.state === 'stagger') { b.wait = Math.min(b.wait, 0); b.mode = 'close'; }      // 滑った相手には、すぐ斬りかかる
+    if (f.state !== 'idle' || f.guard || b.guardT > 0 || hop(f) > 0 || b.itemT > 0) return; b.itemT = 0.25;
+    const has = k => !refuse(f, k), lost = f.stats.hp - f.hp, food = has('hyoro') ? 'hyoro' : has('hoshii') ? 'hoshii' : null, near = (z, p, r) => Math.hypot(z.x - p.x, z.z - p.z) < r; let k = null;
+    if ((f.burnT > 0.8 || f.slowT > 2 || f.fx.weak > 3 || f.fx.frail > 3 || f.fx.seal > 1) && has('ume') && rng() < b.lv.wary) k = 'ume';
+    else if (lost > f.stats.hp * 0.35 && food) { if (d > 2.9 || (o.state === 'stagger' && o.stun - o.t > 0.5)) k = food; else if (rng() < b.lv.wary * 0.5) { b.mode = 'back'; b.modeT = 1.2; if (f.dodgeCd <= 0 && rng() < 0.6) { inp.dodge = true; inp.mx = 0; inp.mz = -1; delete inp.pressed; } return; } }      // 間を空けてから食べる
+    if (!k && lost > 40 && d > 2.4 && has('ume')) k = 'ume';
+    if (!k && has('flint') && w.zones.some(z => z.kind === 'oil' && near(z, o, z.r + 0.3) && near(z, f, z.r + ITEMS.flint.reach - 0.3) && !near(z, f, z.r + 0.4))) k = 'flint';
+    if (!k && has('flint') && d < 1.75 && rng() < b.lv.wary * 0.45) k = 'flint';
+    if (!k && d > 2.3 && d < 7.5 && !w.things.length && rng() < 0.3 + b.lv.wary * 0.6) { const oily = w.zones.some(z => near(z, o, z.r + 1)); k = has('powder') && d > 2.8 && (oily || !has('oil') || rng() < 0.5) ? 'powder' : has('oil') && !oily && !rooted(o) ? 'oil' : null; }      // 不動の相手に、油は投げない
+    if (!k) { if (d < 2.3 && (has('oil') || has('powder')) && rng() < b.lv.wary * 0.12) { b.mode = 'back'; b.modeT = 1; if (f.dodgeCd <= 0) { inp.dodge = true; inp.mx = b.side * 0.4; inp.mz = -1; delete inp.pressed; } } return; }      // 近すぎるときは、跳びのいて間を作る
+    b.itemT = lerp(b.lv.bag[0], b.lv.bag[1], rng()) * clamp(5 / Object.values(f.items).reduce((x, y) => x + y, 0), 0.35, 1);      // 多く持っているほど、惜しまず使う
+    if (k === 'oil' && has('flint')) b.itemT = 0.3; b.miss = (rng() - 0.5) * 32 * b.lv.aim; inp.item = k; for (const q of ['pressed', 'weapon', 'dodge']) delete inp[q];
+  }
+  // 火・油・火薬をよける。油と火薬に気づくかどうかは、難易度で変わる
+  function avoid(b, f, rng, inp, w) {
+    let ax = 0, az = 0, run = false; b.care ??= {};
+    const away = (x, z, k, turn) => { const dx = f.x - x, dz = f.z - z, n = Math.hypot(dx, dz) || 0.01; ax += (dx - dz * turn * b.side) / n * k; az += (dz + dx * turn * b.side) / n * k; };
+    for (const z of w.zones) { const gap = Math.hypot(f.x - z.x, f.z - z.z) - z.r, fire = z.kind === 'fire'; if (!fire && knack(f).sure) continue; b.care[z.id + z.kind] ??= rng() < (fire ? 0.97 : b.lv.wary); if (!b.care[z.id + z.kind] || gap > (fire ? 0.9 : 0.7)) continue; away(z.x, z.z, 1, gap < 0 ? 0 : 1.1); if (fire && gap < 0.05) run = true; }
+    for (const t of w.things) { if (t.kind !== 'powder') continue; const r = b.care[t.id] ??= rng() < b.lv.wary ? 0.35 + rng() * 0.45 : 9, d = Math.hypot(f.x - t.x, f.z - t.z); if (t.t < r || d > ITEMS.powder.r + 0.5) continue; away(t.x, t.z, 2, 0); if (d < ITEMS.powder.r - 0.4) run = true; }
+    if (!ax && !az) return inp;
+    const s = Math.sin(f.yaw), c = Math.cos(f.yaw), n = Math.hypot(ax, az); inp.mx = (ax * c - az * s) / n; inp.mz = (-ax * s - az * c) / n;
+    if (run) { inp.guard = false; if (f.dodgeCd <= 0) inp.dodge = true; } return inp;
+  }
+  /* 切り返し。休まず振り続ける相手は、3回目から拍子を読んで、弾くか、避けて斬り返す（lv.read は読める確率。敵の大将だけ）
+     from: 何回目から読むか  more: 続けるほど、また一度読んだあとほど、読みやすくなる割合（cap 倍まで）  gap: 武器の1回分の時間に、これを足した間があけば、続けたとは数えない  inside: 槍を持って懐に入られているときの、読みやすさの割合（柄の打撃が速い分、慌てさせて釣り合いを取る） */
+  const READ = { from: 3, more: 0.15, cap: 1.4, quick: 0.5, gap: 0.35, parry: 0.6, swift: 0.45, span: 1.1, inside: 0.75 };
+  function foresee(b, f, o, rng, dt, inp, d) {
+    const g = arm(o), beat = g.windup + g.strike + g.recover; if (b.rival !== o.id) { b.rival = o.id; b.heat = 0; b.gap = 9; }
+    b.swiftT = Math.max(0, (b.swiftT || 0) - dt); if (o.state !== 'stagger' || b.swiftT <= 0) b.gap += dt;      // 切り返されてよろめいた後、すぐ振れば「続けた」と数える
+    if (o.state === 'stagger' && b.swiftT > 0) { b.wait = 0; b.mode = 'close'; }
+    if (o.state !== 'strike' || b.seen === 'strike' || o.dir === 'shoot' || g.fixed || d > g.reach + 0.9) return false;
+    b.heat = (b.gap < beat + READ.gap ? b.heat : 0) + Math.min(1, beat / 0.5); b.gap = 0;      // 鎌のように速い武器は、1回を軽く数える
+    if (b.heat < READ.from - 0.01 || !['idle', 'ready', 'recover'].includes(f.state) || hop(f) > 0) return false;
+    if (rng() >= b.lv.read * Math.min(READ.cap, 1 + READ.more * (b.heat - READ.from + (b.wise || 0))) * Math.min(1, READ.quick / beat) * (d < arm(f).full ? READ.inside : 1)) return false;      // 槍や鍬のように遅い武器は、もともと隙が大きいので読みにくくする
+    const slip = f.dodgeCd <= 0 && rng() >= READ.parry; b.wise = Math.min(3, (b.wise || 0) + 1); b.swiftT = READ.span; b.wait = 0; b.mode = 'close'; b.cue = slip ? 'dodge' : 'parry';
+    if (slip) { b.side = rng() < 0.5 ? -1 : 1; inp.dodge = true; inp.mx = b.side; inp.mz = arm(f).range ? -1 : 0.25; } else { b.guardT = 0.22; b.parry = true; inp.guard = inp.parry = true; }
+    return true;
+  }
+  /* 追いつけない相手への飛び道具。敵の大将は、手に持つ武器のほかに弓か火縄銃も持っている。
+     near: これより離れた相手を「追いつけない」と数える（m）  run: 相手が遠ざかる速さ（m/s）  calm: 相手が逃げるのをやめたとき、数えた時間が減る割合  range: 追うときに撃ち始める距離（m）
+     learn: 逃げ続ける相手には、1本撃つごとに、先読みがこれだけ正確になる。逃げるのをやめれば、元に戻る */
+  const SIDEARM = { samurai: 'bow', ashigaru: 'gun', noumin: 'bow' }, CHASE = { near: 4.5, run: 1, calm: 0.6, range: 26, learn: 0.07 };
+  const kitOf = (kind, weapon) => WEAPONS[weapon].cast ? undefined : [weapon, WEAPONS[weapon].range ? 'katana' : SIDEARM[kind]];
+  const farArm = b => b.arms && !WEAPONS[b.arms[0]].range ? b.arms.find(w => WEAPONS[w].range) : null;
+  function chase(b, f, o, d, dt, inp) {
+    const far = farArm(b); if (!far) return false; const away = ((o.x - f.x) * o.vx + (o.z - f.z) * o.vz) / (d || 1), limit = 2.6 - 1.6 * b.lv.wary;      // 難しいほど、早く見切りをつける
+    b.chase = clamp((b.chase || 0) + (d > CHASE.near && (away > CHASE.run || (arm(o).range && d > 6)) ? dt : -dt * CHASE.calm), 0, limit + 0.8); if (!b.chase) b.track = 0;
+    if (arm(f).range || b.chase < limit || f.state !== 'idle' || (f.wet && WEAPONS[far].load)) return false;
+    inp.weapon = far; b.wait = 0.1; return true;
+  }
+  /* 道さがし。箱の形の障害物の角を結んだ網を、配置ごとに一度だけ作る。円い物（木や岩）は、歩きながら脇へよける */
+  const nets = new WeakMap(), BODY = CFG.radius + 0.14;
+  const open = (w, p, q, pad = BODY) => !w.solids.some(b => thick(b) && meet(b, p.x, p.z, q.x, q.z, pad) <= 1);
+  function net(w) {
+    let n = nets.get(w.solids); if (n) return n; const pad = BODY + 0.2, pts = [];
+    for (const b of w.solids) if (thick(b)) for (const i of [-1, 1]) for (const j of [-1, 1]) { const p = { x: b.x + i * (b.hx + pad), z: b.z + j * (b.hz + pad) }; if (Math.hypot(p.x, p.z) < w.arena - 0.2 && !w.solids.some(q => gapTo(q, p.x, p.z) < BODY)) pts.push(p); }
+    const N = pts.length, D = pts.map((p, i) => pts.map((q, j) => i === j ? 0 : open(w, p, q) ? dist(p, q) : 1e9)), to = pts.map((_, i) => pts.map((_, j) => j));
+    for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (D[i][k] + D[k][j] < D[i][j]) { D[i][j] = D[i][k] + D[k][j]; to[i][j] = to[i][k]; }
+    n = { pts, D, to }; nets.set(w.solids, n); return n;
+  }
+  function route(w, f, o) {      // f から o へ行くとき、まず向かう所
+    if (open(w, f, o)) return o; const { pts, D, to } = net(w), A = [], B = []; pts.forEach((p, i) => { if (open(w, f, p, BODY - 0.1)) A.push(i); if (open(w, p, o, BODY - 0.1)) B.push(i); });
+    let best = null, min = 1e8; for (const i of A) for (const j of B) { const v = dist(f, pts[i]) + D[i][j] + dist(pts[j], o); if (v < min) { min = v; best = [i, j]; } }
+    if (!best) return null; const [i, j] = best; return dist(f, pts[i]) > 0.55 ? pts[i] : i === j ? o : pts[to[i][j]];
+  }
+  // 頭脳が決めた動きを、障害物に合わせて直す。見えない相手には回り込み、目の前の木や岩は脇へよける。hold なら自分からは近づかない
+  function steer(b, f, o, w, inp, dt, hold) {
+    if (!w.solids.length || !alive(f) || w.over) return inp; const seen = clear(w, f, o), d = dist(f, o);
+    if (!seen) { delete inp.pressed; if (inp.spell < 2) delete inp.spell; if (inp.item && ITEMS[inp.item].throws) delete inp.item; if (inp.released && f.state === 'ready' && f.t < readyTime(f) + 1.5) inp.released = false; }
+    if (f.state === 'dodge' || inp.dodge) return inp;
+    let s = Math.sin(inp.yaw ?? f.yaw), c = Math.cos(inp.yaw ?? f.yaw), dx = (inp.mx || 0) * c - (inp.mz || 0) * s, dz = -(inp.mx || 0) * s - (inp.mz || 0) * c, go = Math.hypot(dx, dz);
+    const lost = !seen || (d > 1.2 && inp.mz > 0.3 && !open(w, f, o)), chaseIt = lost && !hold && !(b.mode === 'back' && b.modeT > 0 && d < 5) && f.state !== 'rite' && !(f.state === 'use' && ITEMS[f.using].food);
+    if (chaseIt) {
+      b.wayT = (b.wayT || 0) - dt; if (b.wayT <= 0 || !b.way) { b.way = route(w, f, o); b.wayT = 0.2; } const p = b.way && b.way !== o ? b.way : o, n = dist(f, p) || 1; dx = (p.x - f.x) / n; dz = (p.z - f.z) / n; go = 1;
+      if (f.state === 'idle' && !inp.guard) { inp.yaw = wrap(f.yaw - clamp(wrap(f.yaw - Math.atan2(-dx, -dz)), -5 * dt, 5 * dt)); s = Math.sin(inp.yaw); c = Math.cos(inp.yaw); }
+    } else b.way = null;
+    if (go < 0.05) return inp; dx /= go; dz /= go;
+    // 行く手 1.6m の中で、いちばん手前の物を、近い側へよける
+    let hit = null, near = Math.min(1.6, chaseIt || seen && inp.mz > 0 ? Math.max(0.4, d - 0.5) : 1.6); for (const q of w.solids) { if (thick(q)) continue; const t = meet(q, f.x, f.z, f.x + dx * near, f.z + dz * near, BODY + 0.05); if (t <= 1) { near *= t; hit = q; if (!near) break; } }
+    if (hit) { const ox = hit.x - f.x, oz = hit.z - f.z, across = dx * oz - dz * ox; if (b.dodging !== hit) { b.dodging = hit; b.hand = Math.abs(across) < 0.06 ? b.side : across > 0 ? -1 : 1; }
+      const n = Math.hypot(ox, oz) || 1, k = clamp((hit.r + BODY + 0.12) / n, 0, 1), turn = Math.asin(k), a = Math.atan2(oz, ox) + b.hand * turn; dx = Math.cos(a); dz = Math.sin(a); } else b.dodging = null;
+    // 進めていなければ、少しのあいだ横へ動いてみる
+    b.jamT = (b.jamT || 0) + dt; if (b.jamT > 0.5) { if (b.jam && go > 0.5 && f.state === 'idle' && Math.hypot(f.x - b.jam.x, f.z - b.jam.z) < 0.25 && (chaseIt || hit)) { b.slide = 0.5; b.slideS = -(b.slideS || b.side); } b.jam = { x: f.x, z: f.z }; b.jamT = 0; }
+    if (b.slide > 0) { b.slide -= dt; const t = dx; dx = -dz * b.slideS; dz = t * b.slideS; }
+    inp.mx = (dx * c - dz * s) * go; inp.mz = (-dx * s - dz * c) * go; return inp;
+  }
+  function decide(b, f, o, rng, dt) {
+    const inp = { mx: 0, mz: 0 }, d = dist(f, o), rel = bearing(f, o);
+    const turn = f.state === 'strike' ? 1 : f.state === 'stagger' ? 0.5 : 5;
+    inp.yaw = wrap(f.yaw - clamp(rel, -turn * dt, turn * dt));
+    if (o.state === 'dead') return inp;
+    f.windup = !b.foe ? (arm(f).cast ? arm(f).windup : b.lv.windup) : b.lv.windup * (f.weapon === 'fan' && f.dir !== 'shoot' ? 0.35 : TELL[f.weapon]?.[0] ?? 1) * (b.swiftT > 0 && f.dir !== 'shoot' ? READ.swift : 1); if (f.fx.zeal > 0 && b.foe) f.windup *= FX.brisk;
+    if (b.lv.read && foresee(b, f, o, rng, dt, inp, d)) { b.seen = o.state; return inp; }
+
+    if (b.foe && (sealed(f) || (jammed(f) && !b.arms))) { b.mode = 'back'; b.modeT = Math.max(b.modeT, 0.3); b.wait = Math.max(b.wait ?? 0, 0.25); }      // 武器を封じられたら、離れて待つ
+    const shot = o.dir === 'shoot' && !(o.chant && !o.chant.speed), far0 = shot ? arm(o).range : arm(o).reach + 0.9;
+    // 飛び道具で狙われたら、少し間をおいて横へ跳ぶ。放たれてからは受ける
+    if (shot && o.state === 'ready' && b.seen !== 'ready' && rng() < b.lv.guard * 1.2) { b.duck = 0.2 + rng() * 0.5; b.side = rng() < 0.5 ? -1 : 1; }
+    if (b.duck > 0 && (b.duck -= dt) <= 0 && f.state !== 'strike') { inp.dodge = true; inp.mx = b.side; inp.mz = 0.4; b.seen = o.state; return inp; }
+    // 相手が振った瞬間に、受けるかどうかを一度だけ決める
+    if (o.state === 'strike' && b.seen !== 'strike' && d < far0 && !(shot && (d < 1.6 || o.weapon === 'gun')) && f.state === 'idle' && rng() < b.lv.guard) {
+      b.guardT = 0.35 + rng() * 0.35; b.parry = rng() < b.lv.parry;
+    }
+    // 居合と突きは、放たれてからでは間に合わない。納めた・引いたのを見て気づいた者は、手を止めて下がり、放つ直前に受ける
+    if (o.state !== 'rite' || !FEATS[o.rite]?.strike) b.wary = undefined; else if (d < farOf(o.rite) + 0.6 && (b.wary ??= rng() < b.lv.guard * 0.8) && f.state === 'idle' && b.guardT <= 0) { b.seen = o.state; if (castTime(o) - o.t > 0.1) { inp.mz = -0.5; return inp; } b.guardT = 0.4; b.parry = rng() < b.lv.parry; }
+    b.seen = o.state;
+    if (b.guardT > 0) { b.guardT -= dt; inp.guard = true; inp.parry = b.parry; return inp; }
+
+    if (b.wait === null) b.wait = (b.foe && arm(f).shot ? 1.4 : 0.5) + rng();
+    b.wait -= dt; b.sideT -= dt; b.modeT -= dt;
+    if (b.sideT <= 0) { b.side = rng() < 0.5 ? -1 : 1; b.sideT = 0.8 + rng() * 1.6; }
+    if (b.mode === 'back' && b.modeT <= 0) b.mode = 'close';
+    // 槍衾を構えた相手には、気づけば近寄らない。気づかなければ突っ込んで、突き止められる
+    if (!(o.fx.brace > 0)) b.heed = undefined; else if (d > 1.4 && f.state === 'idle' && !arm(f).range && (b.heed ??= rng() < (f.lead ? b.lv.wary : CREW.brash))) { inp.mz = clamp((d - jabReach(o) - 1.4) * 1.6, -0.7, 1); inp.mx = b.side * 0.5; return inp; }
+    const busy = o.state === 'use' || o.state === 'rite'; if (busy && !b.sawUse && rng() < b.lv.wary) { b.wait = Math.min(b.wait, 0.1); b.mode = 'close'; }      // 食べている隙や、儀式の隙を突く
+    b.sawUse = busy;
+
+    if (chase(b, f, o, d, dt, inp)) return inp;
+    if (arm(f).range) return snipe(b, f, o, rng, dt, inp, d, rel);
+    if (b.arms && b.arms[0] !== f.weapon && f.state === 'idle' && d > 5 && !(f.wet && WEAPONS[b.arms[0]].load)) inp.weapon = b.arms[0];
+    const mine = arm(f), attackAt = mine.reach + 0.05, inside = (arm(o).near || arm(o).range) && !mine.near;      // 相手だけが長い武器なら、懐に入りたい
+    if (f.state === 'ready') {               // 振りかぶり中は間合いを保って追う
+      inp.mz = d > attackAt - 0.3 ? 0.8 : 0; inp.released = f.t >= f.windup; return inp;
+    }
+    if (f.state === 'idle' && b.wait <= 0 && d < attackAt + 0.4) {
+      const r = rng();
+      inp.pressed = true; inp.dir = f.weapon === 'spear' ? (r < 0.72 ? 'thrust' : 'sweep') : f.weapon === 'hoe' ? (r < 0.65 ? 'down' : r < 0.85 ? 'right' : 'left') : r < 0.28 ? 'left' : r < 0.56 ? 'right' : r < 0.78 ? 'down' : r < 0.88 ? 'up' : 'diag';
+      const press = !!arm(o).shot;      // 飛び道具の相手には、休まず詰め寄る
+      b.wait = lerp(b.lv.rest[0], b.lv.rest[1], rng()) * (press ? 0.65 : 1) * (b.foe ? TELL[f.weapon]?.[1] ?? 1 : 1);
+      if (rng() < (press ? 0.05 : inside ? 0.15 : 0.4)) { b.mode = 'back'; b.modeT = b.lv.windup + 0.9; }
+      return inp;
+    }
+    const far = Math.max(mine.reach, arm(o).reach), want = b.wait <= 0 ? attackAt - 0.1 : b.mode === 'back' ? far + 1.4 : inside && d < 1.9 ? 1.2 : far + 0.5;
+    inp.mz = clamp((d - want) * 1.6, mine.near ? -1 : -0.6, 1);   // 下がるのは遅め。追えば届くように
+    inp.mx = d < 5 ? b.side * 0.5 : 0;
+    return inp;
+  }
+
+  // 公家が次に詠む番号を選ぶ。詠むものがなければ null（扇子で叩くか、離れて息継ぎを待つ）
+  function choose(b, f, o, rng, d) {
+    if (refuseSpell(f)) return null; const low = f.hp / f.stats.hp, ill = { slow: o.slowT > 1, weak: o.fx.weak > 0, frail: o.fx.frail > 0, seal: o.fx.seal > 0 };
+    if ((spellOf(f, 3).heal ? low < 0.65 || d > 7 : !walled(f) && (low < 0.8 || d < 7)) && rng() < 0.5) return 3;      // 離れているうちに、バリアの番まで回しておく
+    if (d > 3.2 && rng() < 0.25) return 2;
+    if (d < 9 && !ill[spellOf(f, 1).fx] && rng() < 0.35) return 1;
+    return d < arm(f).range ? 0 : null;
+  }
+
+  // 飛び道具を持ったとき: 離れて、狙って、放つ。近づかれたら刀などに持ち替える
+  function snipe(b, f, o, rng, dt, inp, d, rel) {
+    const g = arm(f), k = g.shot || (f.chant?.speed ? f.chant : spellOf(f, 0)), slap = !!g.cast && !f.chant;
+    const v = k.speed, T = d / v, L = b.foe ? (T + b.lv.still) * Math.min(1, b.lv.lead + (b.track || 0)) : T * 0.7, lx = o.x + o.vx * L - f.x, lz = o.z + o.vz * L - f.z,      // L 秒先の居場所を狙う
+      aim = wrap(f.yaw - Math.atan2(-lx, -lz)) + (f.state === 'ready' ? b.err[0] : 0);
+    if (!slap || f.state !== 'ready') inp.yaw = wrap(f.yaw - clamp(aim, -4 * dt, 4 * dt));
+    inp.pitch = Math.atan2(o.y + 1.15 - EYE - f.y + 0.5 * (k.g || 0) * T * T, d) + b.err[1];
+    if (b.foe && f.state === 'ready' && !slap && f.t > readyTime(f) - b.lv.still) { inp.yaw = f.yaw; inp.pitch = f.pitch; inp.released = f.t >= readyTime(f); return inp; }      // 狙いを止めて、放つ
+    if (f.state === 'ready') { inp.released = f.t >= readyTime(f) && (slap || Math.abs(aim) < 0.05 || f.t > readyTime(f) + 0.6); inp.mz = slap ? 0.3 : -0.3; return inp; }
+    if (b.arms && (d < arm(o).reach + 0.7 || jammed(f) || (farArm(b) && b.chase <= 0)) && f.state === 'idle') { const m = b.arms.find(w => !WEAPONS[w].range); if (m) { inp.weapon = m; return inp; } }
+    if (f.state === 'idle' && b.wait <= 0 && !sealed(f) && !jammed(f)) {
+      const s = g.cast ? choose(b, f, o, rng, d) : null; if (s !== null || (g.cast ? d < g.reach + 0.1 : loaded(f) && d < (farArm(b) ? CHASE.range : g.range))) {
+        if (s !== null) inp.spell = s; else inp.pressed = true; if (farArm(b)) b.track = (b.track || 0) + CHASE.learn;
+        b.err = [(rng() - 0.5) * 2 * b.lv.aim, (rng() - 0.5) * b.lv.aim]; b.wait = g.cast && s === null ? 0.05 : lerp(b.lv.rest[0], b.lv.rest[1], rng()) * 0.5; return inp; }
+      if (g.cast) b.wait = 0.15;
+    }
+    inp.mz = clamp((d - 6) * 1.6, g.cast ? -0.55 : -0.75, 1); inp.mx = b.side * (d < 6 ? 0.8 : 0.4); return inp;      // 戦場が広いので、下がるのは遅めにして、追えば届くようにする
+  }
+
+  // player / enemy: { kind: 身分, heavy: 武器を3つ持っているか, weapon: 手に持つ武器, items: 道具 }。army は、両軍につける足軽の数（0 なら一騎打ち）
+  // place は stages.js の配置（障害物と川と、地面の高さ）。なければ平原
+  function createFight(rng, player, enemy, army = 0, place) {
+    const w = { time: 0, rng: rng || Math.random, events: [], over: false, winner: null, shots: [], things: [], zones: [], loot: [], rain: 0, rainTeam: 0, nextId: 1, solids: place?.solids || [], river: place?.river || null, land: place?.land || null,      // things は投げた道具、zones は地面の油と火、loot は落ちている包み
+      arena: CFG.arena, a: fighter('player', 0, army ? 6.6 : 5, 0, player), b: fighter('enemy', 0, army ? -8.6 : -5, Math.PI, enemy) };
+    w.all = [w.a, w.b];
+    for (let team = 0; team < 2; team++) for (let i = 0; i < army; i++) {      // 大将の少し前に、左右に分かれて並ぶ
+      const g = team ? -1 : 1, x = (i % 2 ? 1 : -1) * (1.7 + (i >> 1) * 1.7), f = fighter((team ? 'e' : 'f') + i, x, g * (4.6 + (i >> 1) * 0.35), team ? Math.PI : 0, { kind: 'ashigaru', weapon: 'spear', team, lead: false, items: pouch(w.rng) });
+      f.pace *= CREW.pace; f.mind = Object.assign(brain('easy', undefined, true), { lv: CREW, wait: 0.6 + w.rng() * 1.6 }); w.all.push(f);
+    }
+    for (const f of w.all) settle(w, f); return w;
+  }
+  const settle = (w, f) => { if (!w.land) return; const up = Math.max(0, hop(f)); f.g = levelAt(w, f.x, f.z); f.y = f.g + up; };      // 押されて動いた分だけ、足元の高さを合わせ直す
+  function step(w, ia, ib, dt) {
+    w.time += dt; const n = w.all.length;
+    // 同時に斬ったとき片方が得をしないよう、処理する順番を毎回入れ替える
+    w.flip = !w.flip;
+    for (let k = 0; k < n; k++) { const f = w.all[w.flip ? k : n - 1 - k]; stepFighter(w, f, nearest(w, f), f === w.a ? ia : f === w.b ? ib : soldier(w, f, dt), dt); }
+    stepShots(w, dt); stepWorld(w, dt); stepLoot(w, dt); if (w.over) return;
+    // 重なったら押し離す。大将は足軽に押されにくい
+    const min = CFG.radius * 2 + 0.15;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const p = w.all[i], q = w.all[j]; if (!alive(p) || !alive(q)) continue; const d = dist(p, q); if (d >= min) continue;
+      const ux = d ? (q.x - p.x) / d : 0, uz = d ? (q.z - p.z) / d : 1, m = min - d, k = p.lead === q.lead ? 0.5 : p.lead ? 0.15 : 0.85;
+      p.x -= ux * m * k; p.z -= uz * m * k; q.x += ux * m * (1 - k); q.z += uz * m * (1 - k); settle(w, p); settle(w, q);
+    }
+  }
+
+  /* 視点の補助。視界の中でいちばん近い敵へ、視点をなめらかに向ける。look={yaw,pitch} を書きかえる
+     g.hands: 自分で動かした直後の、手を出さない残り秒数   g.chief: 敵の大将だけを追う   g.mark: いま追っている相手   g.pick: 必ず追う相手（練習場で使う）   g.view: 拡大している間の、視界の半分の角度 */
+  const GAZE = { view: 0.87, turn: 5, follow: 11, hands: 0.6, keep: 0.8, seek: 0.5, chase: 1 };      // view は視界の半分の角度。keep: これより近い敵が現れるまで、相手を変えない（m）
+  function gaze(g, w, f, look, dt) {
+    const shot = f.state === 'ready' && f.dir === 'shoot', off = o => Math.abs(wrap(look.yaw - Math.atan2(f.x - o.x, f.z - o.z))), foes = foesOf(w, f).filter(alive); if (!shot) g.own = false;
+    if (g.hands > 0) { g.hands -= dt; g.own = shot; g.mark = null; g.lost = 0; return; }      // 弓や銃で狙っている間に自分で動かしたら、放つまで任せる
+    if (g.own || f.state === 'dead' || !foes.length) { g.mark = null; return; }
+    let m = foes.find(o => o.id === g.mark), best = null; const boss = chief(w, f), closer = l => l.reduce((p, q) => !p || dist(f, q) < dist(f, p) ? q : p, null);
+    const pick = g.pick && foes.find(o => o.id === g.pick); if (pick) m = pick; else if (g.chief && alive(boss)) m = boss;
+    else {
+      const seen = foes.filter(o => off(o) < (g.view || GAZE.view) && clear(w, f, o, 1.5));      // 建物の向こうの敵は、見えていないものとして扱う
+      best = closer(seen); if (m && seen.includes(m)) { g.seek = false; g.out = 0; } else if (!g.seek && (g.out = (g.out || 0) + dt) > GAZE.chase) m = null;      // 追っていた敵が横へ飛びのいて視界から出ても、少しの間は追い続ける
+      if (best) { g.lost = 0; if (!m || dist(f, best) < dist(f, m) - GAZE.keep) { m = best; g.seek = false; } }
+      else if (!m) { g.lost = (g.lost || 0) + dt; if (g.lost > GAZE.seek) { m = closer(foes); g.seek = true; } }      // 視界に誰もいなければ、少し待ってから、いちばん近い敵へ振り向く
+    }
+    if (m && m.id !== g.mark) g.ease = g.out = 0; g.mark = m ? m.id : null; if (!m) return; g.ease = Math.min(1, (g.ease || 0) + dt / 0.25);      // 相手が変わったら、ゆっくり動き出す
+    const d = Math.max(0.6, dist(f, m)), k = f.state === 'rite' && ARTS[f.rite].shot ? ARTS[f.rite].shot : arm(f).shot || (arm(f).cast ? f.chant?.speed ? f.chant : spellOf(f, 0) : null), T = k ? d / k.speed : 0, soft = 1 - Math.exp(-GAZE.follow * dt), turn = (f.state === 'strike' ? 1 : GAZE.turn) * dt * lerp(0.15, 1, g.ease);      // 振っている間はあまり曲げない。敵の避けが効くように
+    const throwing = f.state === 'use' && ITEMS[f.using].throws, pitch = throwing ? lob(w, f, Math.atan2(f.x - m.x, f.z - m.z), clamp(d + 0.3, 1.4, 7.8)) : k ? Math.atan2(m.y + 1.15 - EYE - f.y + 0.5 * (k.g || 0) * T * T, d) : clamp(Math.atan2(m.y + 1.3 - EYE - f.y, d), -0.3, 0.3);
+    look.yaw = wrap(look.yaw - clamp(wrap(look.yaw - Math.atan2(f.x - m.x, f.z - m.z)) * soft, -turn, turn)); look.pitch += clamp((pitch - look.pitch) * soft, -turn, turn);
+  }
+
+  const Sim = { READ, gaze, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, WAKA, SPELLS, BREATH, walled, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
+    damage, bearing, dist, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
+})(typeof window !== 'undefined' ? window : globalThis);
