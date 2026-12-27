@@ -141,7 +141,7 @@ a{color:#fff}
 <div class="page" id="pZoom" hidden><h2 id="zName"></h2><div class="shot" id="zShot"></div><p id="zText"></p><button class="back">Back</button></div>
 <div class="page" id="pExplain" hidden><h2>Explain</h2><div class="plain"><table>
     <tr><td>Left click / <span data-key="attack">F</span></td><td>Attack. Keep going and your moves change. With a bow or matchlock, hold to aim (2x zoom) and release to shoot</td></tr>
-    <tr><td>Hold <span data-key="guard">G</span></td><td>Guard. Press it just before a hit lands to parry, and you can strike back at once</td></tr>
+    <tr><td>Hold <span data-key="guard">G</span></td><td>Guard. Press it just before a hit lands to parry, and you can strike back at once. Fire, Thunder and matchlock shots can’t be guarded, so dodge them</td></tr>
     <tr><td><span data-key="dodge">V</span></td><td>Dodge in the direction you are moving (backward if you are standing still)</td></tr>
     <tr><td><span data-key="hyoro ume hoshii oil flint powder">5–0</span></td><td>Use an item right away: <span data-key="hyoro">5</span> Ration Ball, <span data-key="ume">6</span> Pickled Plum, <span data-key="hoshii">7</span> Dried Rice, <span data-key="oil">8</span> Oil, <span data-key="flint">9</span> Flint, <span data-key="powder">0</span> Gunpowder. Thrown items land where you aim</td></tr>
     <tr><td><span data-key="waka0 waka1 waka2 waka3">1–4</span> (Kuge)</td><td>Recite a waka: <span data-key="waka0">1</span> Attack, <span data-key="waka1">2</span> Debuff, <span data-key="waka2">3</span> Buff, <span data-key="waka3">4</span> Protect. Each time you recite, that key moves on to its next poem</td></tr>
@@ -1004,7 +1004,7 @@ const glowEdge = i => { const e = $('aura'); e.style.setProperty('--c', WAKA_CSS
 function splash(e, at) {      // 札が当たった所。炎・雷・氷・気弾で見え方を変える
   const i = e.waka, v = quiet(Math.hypot(at.x - fight.a.x, at.z - fight.a.z)), low = onGround(at.x, 0.05, at.z);
   const soak = e.type === 'soak', near = !soak && at.distanceTo(camera.position) < 1.8, miss = e.type === 'land', big = soak ? 0.75 : 1;
-  if (i === FIRE) { if (miss) { MAGIC.flare(at); if (v > 0.1) SND.flare(); return; } MAGIC.explode(at, near, big); if (v > 0.05) SND.pop(v); shake = Math.max(shake, 0.6 * v); if (!soak && at.y - low.y < 1.9) scorch(at.x, at.z, 0.75); }      // 人に当たるか受けられると、小さく爆発する。外れたら燃え散るだけ
+  if (i === FIRE) { if (miss) { MAGIC.flare(at); if (v > 0.1) SND.flare(); return; } MAGIC.explode(at, near, big); if (v > 0.05) SND.pop(v); shake = Math.max(shake, 0.6 * v); if (!soak && at.y - low.y < 1.9) scorch(at.x, at.z, 0.75); }      // 人に当たると、小さく爆発する。外れたら燃え散るだけ
   else if (i === BOLT) { const from = e.from2 && fight.all.find(f => f.id === e.from2); if (from) { const o = V(from.x, 1.2 + from.y, from.z); bolt(o, at.distanceTo(camera.position) < 1.8 ? at.clone().lerp(o, 0.4) : at, 0.07, 0.25, 0.22); }
     else if (at.distanceTo(camera.position) < 1.8) {      // 自分に落ちた。目の前に描くと光で何も見えなくなるので、少し前の左右に落とし、画面のふちを光らせる
       const d = camera.getWorldDirection(V(0, 0, 0)).setY(0).normalize(); for (const g of [-1, 1]) { const q = onGround(at.x + d.x * 2.6 - d.z * 1.7 * g, 0.05, at.z + d.z * 2.6 + d.x * 1.7 * g); bolt(V(q.x + rnd(-1, 1), q.y + 9, q.z + rnd(-1, 1)), q, 0.08, 0.3); } glowEdge(BOLT); SND.bolt(); shake = Math.max(shake, 0.7); }
@@ -1015,7 +1015,7 @@ function splash(e, at) {      // 札が当たった所。炎・雷・氷・気�
 }
 function onChant(e, mine) {      // 詠み始め。敵の歌は、名前で知らせる
   const k = S.WAKA[e.waka]; if (mine) { tone('sine', 392, 440, 0.25, 0.08); return; } foe.face.act('smug', 0.8); vo('o', 170, 210, 0.45, 0.4);
-  if (k.speed ? !armed() || ai.mark === 'player' : S.dist(fight.a, fight.b) < 14) say(k.speed ? `Incoming waka: ${k.name}!` : `The enemy is reciting ${k.name}`, 0.9);
+  if (k.speed ? !armed() || ai.mark === 'player' : S.dist(fight.a, fight.b) < 14) say(k.speed ? k.pierce ? `Incoming waka: ${k.name}! Dodge it!` : `Incoming waka: ${k.name}!` : `The enemy is reciting ${k.name}`, 0.9);
 }
 function onCast(e, mine, f) {
   const k = S.WAKA[e.waka], c = WAKA_C[e.waka], p = muzzle(f, mine); SND.waka(e.waka); if (mine) { showWaka(e.waka); kickv.vp += 0.5; }
@@ -1158,7 +1158,7 @@ function aural(dt) {
   for (const f of [a, b]) if (f.state === 'ready' && f.chant && !(f === a && f.chant.sky) && Math.random() < 0.7) puff(muzzle(f, f === a).add(V(rnd(-0.12, 0.12), rnd(0, 0.24), rnd(-0.12, 0.12))), V(0, 0.7, 0), WAKA_C[S.WAKA.indexOf(f.chant)], f === a ? 0.035 : 0.1, 0.4, 0.8, 0.9, true);      // 詠んでいる間、札が歌の色に光る。自分の雷だけは、手元から光を出さない
 }
 function onEvent(e) {
-  if ((e.type === 'block' || e.type === 'deflect') && e.waka <= KI) splash(e, V(e.x, e.y, e.z));      // 受けられても、雷は落ち、火球は爆発し、氷は砕け、気弾は弾ける
+  if ((e.type === 'block' || e.type === 'deflect') && e.waka <= KI) splash(e, V(e.x, e.y, e.z));      // 受けられても、氷は砕け、気弾は弾ける（火球と雷は受けられない）
   if (e.type === 'skip') { if (e.by === 'player') { flipped = e.key; SND.flip(); } return; }      // 和歌を1つ飛ばした
   if (e.type === 'loose') { const mine = e.by === 'player', v = mine ? 1 : quiet(S.dist(fight.b, fight.a)); if (v > 0.1) SND.loose(v); if (mine) kickv.vp += 0.4; return; }      // 気弾の2発目と3発目
   if (e.type === 'thump' || e.type === 'loot' || e.type === 'full') return onLoot(e);
@@ -1220,7 +1220,7 @@ function onEvent(e) {
     if (mine && e.type === 'hit') {
       foe.face.act('hurt', e.crit ? 0.6 : 0.32, 'pain', 0.45); if (e.crit) foe.face.wander = 1.2; VOICE.hurt();
     } else if (!mine && e.type === 'hit') foe.face.act('smug', 0.7); burst(at, e.crit ? 22 : 13, mine ? 0xb3261e : 0x3f6ea6, 4, 0.03); burst(at, 6, 0xffe2a8, 5, 0.022, true);
-    if (e.head && mine) say('Headshot!', 0.7); else if (e.crit) say('Critical hit!', 0.6); else if (e.feat && e.type === 'hit') say(e.feat === 'iai' ? mine ? 'Iai Draw!' : 'You were cut by an Iai Draw!' : mine ? 'Thrust!' : 'You were hit by a Thrust!', 0.8); else if (e.type === 'hit' && tf.fx.firm > 0) say(mine ? 'They didn’t even flinch!' : 'You didn’t flinch!', 0.7); else if (e.jab && e.type === 'hit') say(mine ? 'You stopped their charge!' : 'Their spear wall stopped you!', 0.8); else if (e.near && mine && e.type === 'hit') say('Too close!', 0.6);
+    if (e.pierced && e.waka >= 0 && e.type === 'hit') say(mine ? `${S.WAKA[e.waka].name} went through their guard!` : `You can’t guard ${S.WAKA[e.waka].name}. Dodge it!`, mine ? 0.9 : 1.3); else if (e.head && mine) say('Headshot!', 0.7); else if (e.crit) say('Critical hit!', 0.6); else if (e.feat && e.type === 'hit') say(e.feat === 'iai' ? mine ? 'Iai Draw!' : 'You were cut by an Iai Draw!' : mine ? 'Thrust!' : 'You were hit by a Thrust!', 0.8); else if (e.type === 'hit' && tf.fx.firm > 0) say(mine ? 'They didn’t even flinch!' : 'You didn’t flinch!', 0.7); else if (e.jab && e.type === 'hit') say(mine ? 'You stopped their charge!' : 'Their spear wall stopped you!', 0.8); else if (e.near && mine && e.type === 'hit') say('Too close!', 0.6);
     if (!mine) { $('hurt').style.opacity = S.clamp(e.amount / 30, 0.25, 0.9); if (e.near && e.type === 'hit') say('You got inside their reach!', 0.6); kickv.vr += lat * 2.4 || 1; kickv.vp += 1.6; }
     hud();
     if (e.type === 'kill') {

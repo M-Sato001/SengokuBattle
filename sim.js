@@ -87,14 +87,15 @@
   /* 和歌。公家が詠む。番号は 0 攻撃・1 デバフ・2 バフ・3 回復で、詠むたびに同じ番号の次の歌へ替わる
      speed があれば札が飛び、なければ自分に効く。威力は MAT と MDF で決まる。cast: 詠み終わるまでの秒数。詠み終わると、どの番号も BREATH 秒は詠めない（息継ぎ）
      sky: 札を飛ばさず、離れた所に空から落とす。詠み終わった瞬間に、狙った先へ必ず落ちる
-     pop: 人に当たるか受けられると小さく爆発し、r m 以内の敵を押しのける（ダメージは増えない）
+     pierce: 受けても弾いても防げない。避けるか、光の壁でなら防げる（火球と雷。ユーザー指定）
+     pop: 人に当たると小さく爆発し、r m 以内の敵を押しのける（ダメージは増えない）
      luck: この割合で、もう1発出る  gap: 次の1発までの間（秒）。毎回くじで決まり、放つたびに、そのとき向いている方へ飛ぶ。途中でよろめくと、残りは出ない
      fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の全文で、画面には上の句を出す。画面の文字は英語だが、和歌と札だけは日本語（ユーザー指定） */
   const BREATH = 1.5;      // 息継ぎ。どの和歌も、詠み終わってから次を詠み始められるまでの秒数
   const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, mud: 0.65, dash: 1.5, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
   const WAKA = [
-    { key: 0, name: 'Fire', note: 'Explodes and sets ablaze', cast: 0.3, power: 13, speed: 16, burn: 2, pop: { r: 1.6, push: 3 }, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
-    { key: 0, name: 'Thunder', note: 'Fast, jumps to others', cast: 0.3, power: 16, speed: 45, sky: true, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['鳴る神の', '少しとよみて', 'さし曇り', '雨も降らぬか', '君を留めむ'], by: 'Man’yoshu, Book 11' },
+    { key: 0, name: 'Fire', note: 'Can’t be guarded, explodes', cast: 0.3, power: 13, speed: 16, pierce: true, burn: 2, pop: { r: 1.6, push: 3 }, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
+    { key: 0, name: 'Thunder', note: 'Can’t be guarded, spreads', cast: 0.3, power: 16, speed: 45, sky: true, pierce: true, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['鳴る神の', '少しとよみて', 'さし曇り', '雨も降らぬか', '君を留めむ'], by: 'Man’yoshu, Book 11' },
     { key: 0, name: 'Ice', note: 'Splits in 3 and slows', cast: 0.3, power: 7.5, speed: 18, n: 3, spread: 0.07, slow: 2, uta: ['田子の浦に', 'うち出でてみれば', '白妙の', '富士の高嶺に', '雪は降りつつ'], by: 'Yamabe no Akahito' },
     { key: 0, name: 'Blast', note: '2 or 3 shots, knocks back', cast: 0.3, power: 8, speed: 14, push: 4, fat: 0.3, n: 2, luck: 0.35, gap: [0.12, 0.42], uta: ['吹くからに', '秋の草木の', 'しをるれば', 'むべ山風を', '嵐といふらむ'], by: 'Fun’ya no Yasuhide' },
     { key: 1, name: 'Slow', note: 'Slows the enemy', cast: 0.3, speed: 16, home: 3, fx: 'slow', time: 9, uta: ['瀬を早み', '岩にせかるる', '滝川の', 'われても末に', '逢はむとぞ思ふ'], by: 'Emperor Sutoku' },
@@ -346,16 +347,17 @@
     const v = hyp(s.vx, s.vz) || 1, ux = s.vx / v, uz = s.vz / v, ev = { by: a.id, to: d.id, dir: 'shoot', shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, ux, uz };
     if (d.state === 'dodge' && d.t <= CFG.dodgeSafe) { s.missed.push(d.id); w.events.push({ type: 'evade', ...ev }); if (s.spec.sky) fallAt(w, s, s.x, s.z); return !!s.spec.sky; }      // 雷は、避けた所に落ちる
     const from = Math.abs(wrap(d.yaw - Math.atan2(ux, uz))) * 180 / Math.PI;      // 飛んできた方を向いているか
-    if (d.guard && from <= CFG.guardArc && !s.spec.pierce && !s.mist) {
+    const held = d.guard && from <= CFG.guardArc; if (held && s.spec.pierce) ev.pierced = true;      // 受けていたのに、貫かれた
+    if (held && !s.spec.pierce && !s.mist) {
       const p = d.canParry && d.guardT <= CFG.parryWindow; if (p) { d.lock = 0; d.dodgeCd = 0; } else { d.kx += ux * 1.2; d.kz += uz * 1.2; }
-      w.events.push({ type: p ? 'deflect' : 'block', ...ev }); pop(w, s, a, d, ux, uz); return true;
+      w.events.push({ type: p ? 'deflect' : 'block', ...ev }); return true;
     }
     if (s.spec.fx) { hex(d, s.spec); d.kx += ux * 1.2; d.kz += uz * 1.2; w.events.push({ type: 'hex', waka: s.waka, ...ev }); return true; }
     const head = s.y - d.y > 1.5, r = damage(s.power, atkOf(a, s.mag), defOf(d, s.mag, s.mist), 1, 1, w.rng, head ? 1 : 0);      // 頭に当たれば必ず会心
     d.hp = Math.max(d.floor || 0, d.hp - r.amount); a.hits++; const push = 3.4 * (s.spec.push ?? 1) * sway(d); d.kx += ux * push; d.kz += uz * push; if (s.spec.slow) d.slowT = Math.max(d.slowT, s.spec.slow);
     if (s.spec.burn) { if (d.burnT <= 0) d.burnTick = BURN.every; d.burnT = Math.max(d.burnT, s.spec.burn); d.burnBy = a.id; kindle(w, d.x, d.z, a.id); }
     pop(w, s, a, d, ux, uz); hurt(w, a, d, s.spec); w.events.push({ type: fate(d), amount: r.amount, crit: r.crit, head, waka: s.waka, ...ev });
-    if (s.spec.arc && !w.over) for (const e of foesOf(w, a).filter(e => e !== d && dist(e, d) < s.spec.arc && (s.mist || !barred(w, a.team, d, e))).sort((p, q) => dist(p, d) - dist(q, d)).slice(0, 2)) {      // 雷は、近くの敵2人まで伝わる（威力は半分）
+    if (s.spec.arc && !w.over) for (const e of foesOf(w, a).filter(e => e !== d && dist(e, d) < s.spec.arc && !(e.state === 'dodge' && e.t <= CFG.dodgeSafe) && (s.mist || !barred(w, a.team, d, e))).sort((p, q) => dist(p, d) - dist(q, d)).slice(0, 2)) {      // 雷は、近くの敵2人まで伝わる（威力は半分）
       const n = dist(e, d) || 1, q = damage(s.power * 0.5, atkOf(a, true), defOf(e, true, s.mist), 1, 1, w.rng, 0), far = { waka: s.waka, by: a.id, to: e.id, dir: 'shoot', shot: 'card', from2: d.id, x: e.x, y: 1.2 + e.y, z: e.z, ux: (e.x - d.x) / n, uz: (e.z - d.z) / n };
       e.hp = Math.max(e.floor || 0, e.hp - q.amount); hurt(w, a, e, s.spec);
       w.events.push({ type: fate(e), amount: q.amount, crit: false, ...far }); if (w.over) break;
@@ -957,11 +959,12 @@
     if (shot && o.state === 'ready' && b.seen !== 'ready' && rng() < b.lv.guard * 1.2) { b.duck = 0.2 + rng() * 0.5; b.side = rng() < 0.5 ? -1 : 1; }
     if (b.duck > 0 && (b.duck -= dt) <= 0 && f.state !== 'strike') { inp.dodge = true; inp.mx = b.side; inp.mz = 0.4; b.seen = o.state; return inp; }
     // 相手が振った瞬間に、受けるかどうかを一度だけ決める
-    if (o.state === 'strike' && b.seen !== 'strike' && d < far0 && !(shot && (d < 1.6 || o.weapon === 'gun')) && f.state === 'idle' && rng() < b.lv.guard) {
-      b.guardT = 0.35 + rng() * 0.35; b.parry = rng() < b.lv.parry;
+    if (o.state === 'strike' && b.seen !== 'strike' && d < far0 && !(shot && (d < 1.6 || o.weapon === 'gun' || o.chant?.sky)) && f.state === 'idle' && rng() < b.lv.guard) {
+      if (shot && o.chant?.pierce) { b.duck = Math.max(0.01, d / o.chant.speed - 0.12); b.side = rng() < 0.5 ? -1 : 1; }      // 火球は受けられないので、届く直前に横へ跳ぶ
+      else { b.guardT = 0.35 + rng() * 0.35; b.parry = rng() < b.lv.parry; }
     }
-    // 雷も、放たれてからでは間に合わない。詠んでいるのに気づいた者は、落ちる直前に受ける
-    if (!(o.state === 'ready' && o.chant?.sky)) b.hark = undefined; else if ((b.hark ??= rng() < b.lv.guard) && f.state === 'idle' && b.guardT <= 0 && readyTime(o) - o.t < 0.12) { b.guardT = 0.35 + rng() * 0.35; b.parry = rng() < b.lv.parry; }
+    // 雷は、放たれてからでは間に合わず、受けられもしない。詠んでいるのに気づいた者は、落ちる直前に横へ跳ぶ
+    if (!(o.state === 'ready' && o.chant?.sky)) b.hark = undefined; else if ((b.hark ??= rng() < b.lv.guard) && f.state === 'idle' && b.guardT <= 0 && readyTime(o) - o.t < 0.12 && f.dodgeCd <= 0) { b.duck = 0; b.seen = o.state; b.side = rng() < 0.5 ? -1 : 1; inp.dodge = true; inp.mx = b.side; inp.mz = 0.4; return inp; }
     // 居合と突きは、放たれてからでは間に合わない。納めた・引いたのを見て気づいた者は、手を止めて下がり、放つ直前に受ける
     if (o.state !== 'rite' || !FEATS[o.rite]?.strike) b.wary = undefined; else if (d < farOf(o.rite) + 0.6 && (b.wary ??= rng() < b.lv.guard * 0.8) && f.state === 'idle' && b.guardT <= 0) { b.seen = o.state; if (castTime(o) - o.t > 0.1) { inp.mz = -0.5; return inp; } b.guardT = 0.4; b.parry = rng() < b.lv.parry; }
     b.seen = o.state;

@@ -144,7 +144,7 @@ test('雷: 札は飛ばず、詠み終わった瞬間に、狙った先へ落ち
   let L = cast(field()), c = at(L, 'cast'), h = at(L, 'hit'); assert.equal(h.waka, T); assert.equal(h.i, c.i, '16 m 先でも、詠み終わりと同時');
   L = cast(field({ x: 6 })); let l = at(L, 'land'); assert.ok(!at(L, 'hit') && l.i === at(L, 'cast').i); assert.ok(Math.abs(l.x) < 0.01 && Math.abs(l.z + S.CFG.arena) < 0.01, '外れたら、狙った線の先。相手の脇へは寄らない');
   L = cast(field({ x: 6 }), { pitch: -0.2 }); l = at(L, 'land'); assert.ok(Math.abs(l.x) < 0.01 && Math.abs(l.z - (8 - 1.55 / Math.tan(0.2))) < 0.9, `地面を狙えば、その地面 ${l.z}`);
-  L = cast(field(), {}, () => ({ yaw: Math.PI, guard: true })); assert.equal(at(L, 'block').waka, T); assert.ok(!at(L, 'hit'));
+  L = cast(field(), {}, () => ({ yaw: Math.PI, guard: true })); h = at(L, 'hit'); assert.ok(h.waka === T && h.pierced && !at(L, 'block'), '受けても防げない');
   L = cast(field({ z: 4 }), {}, i => ({ yaw: Math.PI, dodge: i === 34, mx: i === 34 ? 1 : 0 })); assert.ok(at(L, 'evade') && at(L, 'land') && !at(L, 'hit'), '避けた所に落ちる');
 });
 test('AI同士の決闘が、どの難易度でも決着する', () => {
@@ -374,9 +374,23 @@ test('気弾: 2発、くじで3発になり、放つ間隔は毎回ちがう。�
 test('気弾: 途中でよろめくと、残りは出ない', () => {
   const w = poet(20), key = nth(w, 'Blast'); let i = 0; run(w, 1 / 60, say(key)); while (!w.shots.length && i++ < 60) run(w, 1 / 60); assert.ok(w.shots.some(s => s.wait > 0)); w.a.state = 'stagger'; w.a.t = 0; w.a.stun = 1; assert.equal(got(run(w, 1), 'loose').length, 0);
 });
-test('火球: 当たっても受けられても弾けて、相手を押しのける。ダメージは増えず、外れたときは弾けない', () => {
+test('火球: 当たると弾けて、相手を押しのける。受けていても同じ。ダメージは増えず、外れたときは弾けない', () => {
   const push = (guard, pop) => { const k = S.WAKA[0], p = k.pop; if (!pop) k.pop = undefined; try { const [w, ev] = chant('Fire', { d: 5, sec: 1, fb: () => ({ guard }) }); return [Math.abs(w.b.z - w.a.z), (got(ev, 'hit')[0] || {}).amount, got(ev, 'block').length]; } finally { k.pop = p; } };
-  for (const guard of [false, true]) { const on = push(guard, true), off = push(guard, false); assert.ok(on[0] > off[0] + 0.05, String([guard, on, off])); assert.equal(on[1], off[1]); assert.equal(on[2], guard ? 1 : 0); }
+  for (const guard of [false, true]) { const on = push(guard, true), off = push(guard, false); assert.ok(on[0] > off[0] + 0.05, String([guard, on, off])); assert.equal(on[1], off[1]); assert.equal(on[2], 0); assert.ok(on[1] > 0); }
+});
+test('火球と雷は、受けても弾いても防げず、回避と光の壁でなら防げる。氷と気弾は、受けで防げる', () => {
+  for (const name of ['Fire', 'Thunder', 'Ice', 'Blast']) { const no = name === 'Fire' || name === 'Thunder';
+    for (const parry of [false, true]) { const ev = chant(name, { fb: () => ({ guard: true, parry }) })[1], hit = got(ev, 'hit'); assert.equal(hit.length > 0, no, name); assert.ok(hit.every(e => e.pierced)); if (no) assert.equal(got(ev, 'block').length + got(ev, 'deflect').length, 0); else assert.ok(got(ev, 'block').length + got(ev, 'deflect').length > 0); }
+    assert.ok(got(chant(name)[1], 'hit').every(e => !e.pierced), '受けていなければ、貫いたとは言わない');
+    if (no) { let safe = 0; for (let i = 0; i < 100; i += 2) { const ev = chant(name, { fb: k => ({ dodge: k === i, mx: k === i ? 1 : 0 }) })[1]; safe += got(ev, 'cast').length === 1 && !got(ev, 'hit').length; } assert.ok(safe >= 10 && safe < 45, `${name} ${safe}`); }      // 早すぎても遅すぎても当たる
+    const w = lit(8, { kind: 'kuge', weapon: 'fan' }), hp = w.a.hp; w.b.turn[0] = S.SPELLS[0].findIndex(k => k.name === name); const ev = run(w, 1.6, undefined, i => ({ yaw: Math.PI, pitch: -0.06, spell: i === 0 ? 0 : undefined })); assert.ok(got(ev, 'soak').length > 0, name); assert.equal(w.a.hp, hp, '光の壁は、どの攻撃の和歌も止める'); }
+});
+test('雷: 伝わる先の相手も、ちょうど回避していれば当たらない', () => {
+  const go = i0 => { const w = S.createFight(seeded(4), { weapon: 'fan', kind: 'kuge' }, {}, 1), e0 = w.all.find(f => f.id === 'e0'), f0 = w.all.find(f => f.id === 'f0'); for (const m of w.all) m.mind = null; Object.assign(w.a, { x: 0, z: 5 }); Object.assign(w.b, { x: 0, z: 0 }); Object.assign(e0, { x: 1.5, z: 0 }); Object.assign(f0, { x: 9, z: 9 }); w.a.turn[0] = 1; const L = []; for (let i = 0; i < 50; i++) { if (i === i0) Object.assign(e0, { state: 'dodge', t: 0, dodgeX: 0, dodgeZ: 0 }); S.step(w, { yaw: 0, pitch: -0.05, spell: i === 0 ? 0 : undefined }, {}, DT); L.push(...w.events.splice(0)); } return L.filter(e => e.type === 'hit').map(e => e.to); };
+  assert.deepEqual(go(-1), ['enemy', 'e0']); assert.deepEqual(go(15), ['enemy']);
+});
+test('敵は、火球と雷を受けようとせず、横へ跳んで避ける', () => {
+  for (const turn of [0, 1]) { let hop = 0, hit = 0, blocked = 0; for (let s = 1; s <= 40; s++) { const r = seeded(s * 31), w = S.createFight(r, { kind: 'kuge', weapon: 'fan' }, { kind: 'samurai', weapon: 'katana' }, 0), b = S.brain('hard', ['katana'], true); Object.assign(w.a, { x: 0, z: 5 }); Object.assign(w.b, { x: 0, z: -3, yaw: Math.PI }); w.a.turn[0] = turn; for (let i = 0; i < 150; i++) { const d = S.dist(w.a, w.b); S.step(w, { yaw: Math.atan2(w.a.x - w.b.x, w.a.z - w.b.z), pitch: Math.atan2(-0.45, d), spell: i === 0 ? 0 : undefined }, S.think(b, w.b, w.a, r, DT, w), DT); for (const e of w.events.splice(0)) { hop += e.type === 'dodge' && e.by === 'enemy'; hit += e.type === 'hit' && e.waka !== undefined; blocked += e.type === 'block' || e.type === 'deflect'; } } } assert.equal(blocked, 0); assert.ok(hop >= 16 && hit >= 5 && hit <= 30, `${turn} 跳んだ${hop} 当たった${hit}`); }
 });
 test('霧: 受けている相手にも通り、術への守りが高い相手にも大きく効く', () => {
   const blow = (mist, fb, foe) => got(chant('Blast', { foe, fb, set: w => { w.a.fx.mist = mist; } })[1], 'hit'); const guard = () => ({ guard: true });
