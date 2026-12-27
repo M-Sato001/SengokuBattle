@@ -612,6 +612,7 @@
       f.rite = f.riteQ; f.riteQ = null; f.guard = false; f.wantReady = f.wantRelease = false; setState(f, 'rite'); w.events.push({ type: 'rite', by: f.id, rite: f.rite }); }
     if (f.state === 'rite' && f.t >= castTime(f)) { setState(f, 'idle'); perform(w, f, f.rite); }
     // 和歌。詠み終わる前に斬られたり、回避や受けを出したりすると、詠めずに終わる（息継ぎはいらず、歌も替わらない）
+    if (inp.skip !== undefined && f.kind === 'kuge' && f.state !== 'dead') { const k = inp.skip; f.turn[k] = (f.turn[k] + 1) % SPELLS[k].length; w.events.push({ type: 'skip', by: f.id, key: k, waka: WAKA.indexOf(spellOf(f, k)) }); }      // 詠まずに、その番号を次の歌へ進める。代償はない。詠んでいる途中や息継ぎの間でもできる。敵の頭脳は使わない
     if (inp.spell !== undefined) { const why = refuseSpell(f); if (why && !(why === 'rest' && f.breath < 0.4)) w.events.push({ type: 'refuse', by: f.id, spell: inp.spell, why }); else { f.spellQ = inp.spell; f.spellT = 0.5; } } else f.spellT -= dt;
     if (f.spellQ !== null && f.spellT <= 0) f.spellQ = null;
     if (f.spellQ !== null && ['idle', 'recover'].includes(f.state) && !refuseSpell(f)) { f.chant = spellOf(f, f.spellQ); f.spellQ = null; f.guard = false; f.wantReady = f.wantRelease = f.counter = false; f.through = !!inp.guard; f.dir = 'shoot'; setState(f, 'ready'); w.events.push({ type: 'chant', by: f.id, waka: WAKA.indexOf(f.chant), key: f.chant.key }); }

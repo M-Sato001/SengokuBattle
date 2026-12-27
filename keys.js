@@ -3,13 +3,13 @@
    左クリックの攻撃、ホイールの持ち替え、Esc は、操作できなくなるのを防ぐために固定で、ここでは扱わない */
 (function (root) {
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), node = typeof module !== 'undefined' && module.exports;
-  // use: その操作を使う身分。all は全員、item は公家以外、waka は公家、rite は農民、tactic は足軽、feat は侍。使う身分が重ならない操作どうしは、同じキーでよい
+  // use: その操作を使う身分。all は全員、item と arm は公家以外（公家は扇子だけなので、持ち替えもしない）、waka は公家、rite は農民、tactic は足軽、feat は侍。使う身分が重ならない操作どうしは、同じキーでよい
   // はじめの割り当ては、ユーザーが実際に指を動かして決めたもの（2026-12-26）。身分ごとの技（和歌・儀式・戦法・武芸）は 1〜4、道具は 5〜0
   const LIST = [
     ['forward', 'Move forward', 'KeyW'], ['left', 'Move left', 'KeyA'], ['back', 'Move back', 'KeyS'], ['right', 'Move right', 'KeyD'],
-    ['attack', 'Attack', 'KeyF'], ['guard', 'Guard', 'KeyG'], ['dodge', 'Dodge', 'KeyV'], ['jump', 'Jump', 'Space'], ['swap', 'Switch weapons', 'KeyC'], ['target', 'Switch targets', 'Tab'],
+    ['attack', 'Attack', 'KeyF'], ['guard', 'Guard', 'KeyG'], ['dodge', 'Dodge', 'KeyV'], ['jump', 'Jump', 'Space'], ['swap', 'Switch weapons', 'KeyC', 'arm'], ['target', 'Switch targets', 'Tab'],
     ['hyoro', 'Ration Ball', 'Digit5', 'item'], ['ume', 'Pickled Plum', 'Digit6', 'item'], ['hoshii', 'Dried Rice', 'Digit7', 'item'], ['oil', 'Oil', 'Digit8', 'item'], ['flint', 'Flint', 'Digit9', 'item'], ['powder', 'Gunpowder', 'Digit0', 'item'],
-    ['waka0', 'Attack waka', 'Digit1', 'waka'], ['waka1', 'Debuff waka', 'Digit2', 'waka'], ['waka2', 'Buff waka', 'Digit3', 'waka'], ['waka3', 'Protection waka', 'Digit4', 'waka'],
+    ['waka0', 'Attack waka', 'Digit1', 'waka'], ['waka1', 'Debuff waka', 'Digit2', 'waka'], ['waka2', 'Buff waka', 'Digit3', 'waka'], ['waka3', 'Protection waka', 'Digit4', 'waka'], ['pass', 'Skip a waka (hold)', 'KeyC', 'waka'],
     ['rain', 'Rain Prayer', 'Digit1', 'rite'], ['torch', 'Torch Rite', 'Digit2', 'rite'], ['dance', 'Harvest Dance', 'Digit3', 'rite'], ['oath', 'Oath Water', 'Digit4', 'rite'],
     ['stone', 'Stone Throw', 'Digit1', 'tactic'], ['brace', 'Spear Wall', 'Digit2', 'tactic'], ['dash', 'Sprint', 'Digit3', 'tactic'], ['cheer', 'War Cry', 'Digit4', 'tactic'],
     ['iai', 'Iai Draw', 'Digit1', 'feat'], ['thrust', 'Thrust', 'Digit2', 'feat'], ['roar', 'Roar', 'Digit3', 'feat'], ['firm', 'Stand Firm', 'Digit4', 'feat'],
@@ -19,7 +19,7 @@
   const GROUPS = [['Basics', LIST.slice(0, 10).map(a => a.id)], ['Items', pick(a => a.use === 'item')], ['Other', ['again', 'skip', 'tune']], ['Waka (Kuge)', pick(a => a.use === 'waka')], ['Rituals (Noumin)', pick(a => a.use === 'rite')], ['Tactics (Ashigaru)', pick(a => a.use === 'tactic')], ['Martial Arts (Samurai)', pick(a => a.use === 'feat')]];
   const ARROWS = { ArrowUp: 'forward', ArrowLeft: 'left', ArrowDown: 'back', ArrowRight: 'right' };      // ほかに割り当てていなければ、矢印でも動ける
 
-  const OWNER = { waka: 'kuge', rite: 'noumin', tactic: 'ashigaru', feat: 'samurai' }, usable = (id, kind) => { const u = BY[id].use; return u === 'all' || (u === 'item' ? kind !== 'kuge' : kind === OWNER[u]); };
+  const OWNER = { waka: 'kuge', rite: 'noumin', tactic: 'ashigaru', feat: 'samurai' }, usable = (id, kind) => { const u = BY[id].use; return u === 'all' || (u === 'item' || u === 'arm' ? kind !== 'kuge' : kind === OWNER[u]); };
   const clash = (a, b) => a !== b && KINDS.some(k => usable(a, k) && usable(b, k));      // 同じキーにすると、どちらか分からなくなる組
   const has = id => own(BY, id), create = () => ({ keys: Object.fromEntries(LIST.map(a => [a.id, a.code])), caps: {} });
   const reset = b => { for (const a of LIST) b.keys[a.id] = a.code; }, isDefault = b => LIST.every(a => b.keys[a.id] === a.code);
