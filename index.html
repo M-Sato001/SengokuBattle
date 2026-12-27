@@ -31,9 +31,9 @@
   #lootTag { left:0; top:0; padding:2px 10px; font-size:15px; white-space:nowrap; background:#143d2ad9; border:1px solid #cfe6c0aa; border-radius:4px; opacity:0; } #lootTag.no { background:#2a211cd9; border-color:#ffffff66; }
   #fire2 { inset:0; opacity:0; box-shadow:inset 0 -40px 170px 30px #ff6a14; }
   #gauge { left:50%; top:calc(50% + 34px); transform:translateX(-50%); text-align:center; font-size:16px; text-shadow:0 0 4px #000,0 1px 3px #000; opacity:0; } #gauge div { width:110px; height:5px; margin:0 auto 5px; background:#0009; border-radius:3px; overflow:hidden; } #gauge i { display:block; height:100%; background:#ffffff8c; } #gauge.ok i { background:#fff; }
-  #waka, #songs i { font-style:normal; font-family:"Yu Gothic UI","Yu Gothic","Hiragino Sans",Meiryo,var(--sans); }      /* 和歌だけは日本語 */
-  #waka { right:4vw; top:8vh; writing-mode:vertical-rl; font-size:clamp(22px,4.3vh,42px); font-weight:700; line-height:1.55; opacity:0; text-shadow:0 0 14px var(--c),0 0 3px #000,0 2px 6px #000; } #waka span { display:block; opacity:0; } #waka span:nth-child(2) { margin-top:.8em; } #waka span:nth-child(3) { margin-top:1.6em; }
-  #waka.go { animation:waka 2.6s forwards; } #waka.go span { animation:uta .45s forwards; } #waka.go span:nth-child(2) { animation-delay:.14s; } #waka.go span:nth-child(3) { animation-delay:.28s; } @keyframes waka { 0%,72% { opacity:1; } 100% { opacity:0; } } @keyframes uta { from { opacity:0; filter:blur(6px); } to { opacity:1; filter:none; } }
+  #waka, #songs i { font-style:normal; font-family:"Yu Mincho",YuMincho,"Hiragino Mincho ProN","Noto Serif JP","MS PMincho",serif; }      /* 和歌だけは日本語で、明朝体 */
+  #waka { right:4vw; top:5vh; writing-mode:vertical-rl; font-size:clamp(20px,4vh,40px); font-weight:700; line-height:1.55; opacity:0; text-shadow:0 0 14px var(--c),0 0 3px #000,0 2px 6px #000; } #waka span { display:block; opacity:0; } #waka span:nth-child(2) { margin-top:.8em; } #waka span:nth-child(3) { margin-top:1.6em; } #waka span:nth-child(4) { margin:.4em .5em 0 0; } #waka span:nth-child(5) { margin-top:1.2em; }      /* 上の句3行と、少し間をあけて下の句2行 */
+  #waka.go { animation:waka 3.6s forwards; } #waka.go span { animation:uta .45s forwards; } #waka.go span:nth-child(2) { animation-delay:.14s; } #waka.go span:nth-child(3) { animation-delay:.28s; } #waka.go span:nth-child(4) { animation-delay:.56s; } #waka.go span:nth-child(5) { animation-delay:.7s; } @keyframes waka { 0%,78% { opacity:1; } 100% { opacity:0; } } @keyframes uta { from { opacity:0; filter:blur(6px); } to { opacity:1; filter:none; } }
     #spells { left:28px; bottom:86px; display:flex; gap:8px; text-shadow:0 1px 3px #000; } #spells > div { position:relative; overflow:hidden; min-width:162px; padding:5px 10px 8px; border:1px solid #fff4; border-left:4px solid var(--c); border-radius:4px; background:#000a; } #spells small { position:relative; z-index:1; display:flex; align-items:center; gap:7px; font-size:13px; } #spells kbd { padding:0 5px; font:inherit; font-size:12px; border:1px solid #fff8; border-radius:3px; }
   #spells b { position:relative; z-index:1; display:block; font-size:20px; line-height:1.4; white-space:nowrap; } #spells p { position:relative; z-index:1; margin:3px 0 0; display:flex; gap:4px; } #spells p i { width:17px; height:4px; border-radius:2px; background:#fff3; } #spells p i.on { background:var(--c); } #spells u { position:absolute; left:0; top:0; bottom:0; background:#ffffff40; } #spells .on { border-color:var(--c); box-shadow:0 0 12px var(--c); } #spells em { margin-left:auto; font-style:normal; } #spells.up { bottom:118px; } #items.up { bottom:196px; }
   .fx { display:flex; gap:6px; font-size:14px; line-height:1.4; text-shadow:0 1px 2px #000; } .fx span { position:relative; overflow:hidden; padding:1px 9px 4px; border-radius:3px; background:#1f5a34e0; white-space:nowrap; } .fx .bad { background:#7a2320e0; } .fx i { position:absolute; left:0; bottom:0; height:3px; background:#fffc; } #fxMe { left:calc(44px + min(34vw,420px)); bottom:22px; } #foe .fx { justify-content:center; margin:8px 0 0; } #foe .fx i { width:0; height:3px; background:#fffc; transition:none; }
@@ -186,6 +186,7 @@ a{color:#fff}
 <script src="stages.js"></script>
 <script src="scenery.js"></script>
 <script src="noh.js"></script>
+<script src="spells.js"></script>
 <script>
   // 部品を読み込めなかったときに、黙って止まらないようにする
   const bootSay = s => { const e = document.getElementById('bootMsg'); if (e && !window.__ready) e.textContent = s; };
@@ -663,13 +664,12 @@ function stepBits(dt) { for (let i = bits.length - 1; i >= 0; i--) { const b = b
 const puffTex = M.kit.canvasTex(64, 64, (x, w) => { x.clearRect(0, 0, w, w); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
 const puffs = [];
 { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0, depthWrite: false })); o.scale.setScalar(0.001); o.frustumCulled = false; scene.add(o); }      // 見えない1粒。これが残っていれば、撃つたびに描画の準備をやり直さずにすむ（0.3秒止まるのを防ぐ）
-function puff(p, v, color, size, life, grow = 1.5, alpha = 0.6, glow = false) {      // 煙と、札の尾
-  if (puffs.length > 220) return; const m = new THREE.SpriteMaterial({ map: puffTex, color, transparent: true, opacity: alpha, depthWrite: false, depthTest: !(glow && size > 2), blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, rotation: rnd(0, 6) }), o = new THREE.Sprite(m); o.position.copy(p); o.scale.setScalar(size); scene.add(o); puffs.push({ o, v, life, max: life, size, grow, alpha });
+function puff(p, v, color, size, life, grow = 1.5, alpha = 0.6, glow = false, tex = puffTex) {      // 煙と、札の尾
+  if (puffs.length > 220) return; const m = new THREE.SpriteMaterial({ map: tex, color, transparent: true, opacity: alpha, depthWrite: false, depthTest: !(glow && size > 2), blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, rotation: rnd(0, 6) }), o = new THREE.Sprite(m); o.position.copy(p); o.scale.setScalar(size); scene.add(o); puffs.push({ o, v, life, max: life, size, grow, alpha });
 }
 function stepPuffs(dt) { for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i], k = 1 - (p.life -= dt) / p.max; if (p.life <= 0) { scene.remove(p.o); p.o.material.dispose(); puffs.splice(i, 1); continue; } p.v.multiplyScalar(Math.exp(-2.6 * dt)); p.o.position.addScaledVector(p.v, dt); p.o.scale.setScalar(p.size * (1 + p.grow * k)); p.o.material.opacity = p.alpha * (1 - k) * (1 - k); } }
 const WAKA_C = [0xff6a2c, 0xffe25a, 0xa8e2ff, 0x8ff0c8, 0x6fb4ff, 0xff9ec4, 0xd0a684, 0xb794f0, 0x8fe8a0, 0xff8a4a, 0xffd27a, 0xcfd6e6, 0x5aa8ff, 0x9be08a], WAKA_CSS = WAKA_C.map(c => '#' + c.toString(16).padStart(6, '0'));      // 歌ごとの色
-const FIRE = 0, BOLT = 1, ICE = 2, KI = 3, iceGeo = new THREE.OctahedronGeometry(1).scale(0.055, 0.26, 0.055), iceMat = new THREE.MeshStandardMaterial({ color: 0xbfe9ff, emissive: 0x3f8fc0, emissiveIntensity: 0.7, roughness: 0.1, transparent: true, opacity: 0.88, flatShading: true });
-const kiGeo = new THREE.SphereGeometry(1, 20, 14), kiMat = new THREE.MeshBasicMaterial({ color: 0x8ff0c8, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), kiBall = () => { const g = new THREE.Group(), a = new THREE.Mesh(kiGeo, kiMat), b = new THREE.Mesh(kiGeo, kiMat); a.scale.setScalar(0.3); b.scale.setScalar(0.17); g.add(a, b); return g; };
+const FIRE = 0, BOLT = 1, ICE = 2, KI = 3;      // 火球・氷・気弾の姿は spells.js
 const boltGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 5), boltMat = [[0xffffff, 1], [0xffd84a, 0.45]].map(([color, opacity]) => new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), bolts = [];
 function bolt(a, b, w = 0.05, life = 0.22, jag = 0.35) {      // 稲妻。折れ線を、白い芯と黄色い光の2重で描く
   const g = new THREE.Group(), L = a.distanceTo(b), n = Math.max(2, Math.round(L * 1.7)); let p = a.clone(); for (let i = 1; i <= n; i++) { const q = a.clone().lerp(b, i / n); if (i < n) q.add(V(rnd(-jag, jag), rnd(-jag, jag) * 0.4, rnd(-jag, jag))); const v = q.clone().sub(p), l = v.length() || 0.01; for (const [k, m] of [[1, 0], [3.4, 1]]) { const o = new THREE.Mesh(boltGeo, boltMat[m]); o.position.copy(p).addScaledVector(v, 0.5); o.quaternion.setFromUnitVectors(UP, v.clone().divideScalar(l)); o.scale.set(w * k, l * 1.04, w * k); g.add(o); } p = q; }
@@ -708,31 +708,33 @@ function stepLights(dt) {
     for (const r of [...e.rings]) { r.t += dt; const k = r.t / 0.45; if (k >= 1) { e.rise.remove(r.o); r.m.dispose(); e.rings.splice(e.rings.indexOf(r), 1); continue; } r.o.scale.setScalar(0.1 + 0.75 * (1 - (1 - k) * (1 - k))); r.m.opacity = 0.9 * (1 - k); }
   }
 }
-const cardOf = i => i === ICE ? new THREE.Mesh(iceGeo, iceMat) : i === KI ? kiBall() : M.props.card();
+const cardOf = i => MAGIC.has(i) ? MAGIC.make(i) : M.props.card();
 const pebble = () => { const o = itemModel('stone'); o.scale.setScalar(1.7); return o; };
 const flying = new Map(), stuck = [], ballGeo = new THREE.CylinderGeometry(0.012, 0.004, 1, 6).translate(0, -0.5, 0), ballMat = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.85, fog: false });
 let warm = new THREE.Group(), warmN = 0; warm.add(W.arrow(), M.props.card(), new THREE.Mesh(ballGeo, ballMat)); warm.scale.setScalar(0.0005); warm.traverse(o => { o.frustumCulled = false; o.castShadow = o.material !== ballMat; }); scene.add(warm);      // 最初の1発で止まらないよう、起動してすぐ見えない大きさで描いておく
 const muzzle = (f, mine) => { const o = mine ? vSword : foe.sword, y = f.weapon === 'gun' ? 1.0 : f.weapon === 'bow' ? 0.05 : 0.1; if (f.weapon === 'fan') { const g = mine ? vHand[0] : foe.hands[0]; return g.getWorldPosition(V(0, 0, 0)); } o.updateWorldMatrix(true, false); return V(0, y, 0).applyMatrix4(o.matrixWorld); };
 function stick(o, parent) { if (parent) parent.attach(o); stuck.push(o); if (stuck.length > 18) stuck.shift().removeFromParent(); }
-function clearShots() { clearWorld(); for (const e of fireRings.splice(0)) discard(e.o); for (const e of flashes.splice(0)) { scene.remove(e.o); e.o.material.dispose(); } for (const b of bolts.splice(0)) scene.remove(b.o); for (const e of flying.values()) e.o.removeFromParent(); flying.clear(); for (const o of stuck.splice(0)) o.removeFromParent(); }
-function dropShot(id) { const e = flying.get(id); if (e) { e.o.removeFromParent(); flying.delete(id); } }
+function clearShots() { clearWorld(); MAGIC.clear(); for (const e of fireRings.splice(0)) discard(e.o); for (const e of flashes.splice(0)) { scene.remove(e.o); e.o.material.dispose(); } for (const b of bolts.splice(0)) scene.remove(b.o); for (const id of [...flying.keys()]) dropShot(id); for (const o of stuck.splice(0)) o.removeFromParent(); }
+function dropShot(id) { const e = flying.get(id); if (e) { if (e.glow) { MAGIC.done(e.o); MAGIC.done(e.glow); } else e.o.removeFromParent(); flying.delete(id); } }
 const arrowAt = (p, dir, deep) => { const o = W.arrow(); o.traverse(m => { m.castShadow = true; }); o.quaternion.setFromUnitVectors(UP, dir); o.position.copy(p).addScaledVector(dir, deep - 0.86); scene.add(o); return o; };
 function drawShots(dt) {
   const live = new Set();
   for (const s of fight.shots) { if (s.wait > 0) continue; live.add(s.id); const mine = s.by === 'player', f = mine ? fight.a : fight.b; let e = flying.get(s.id);
-    if (!e) { const o = s.kind === 'arrow' ? W.arrow() : s.kind === 'stone' ? pebble() : s.kind === 'card' ? cardOf(s.waka) : new THREE.Mesh(ballGeo, ballMat); if (s.kind === 'card' && s.waka !== ICE && s.waka !== KI) o.children[0].position.y = 0; o.traverse(m => { m.castShadow = s.kind !== 'ball' && s.waka !== KI; }); scene.add(o); e = { o, from: s.kind === 'stone' ? (mine ? vHand : foe.hands)[0].getWorldPosition(V(0, 0, 0)) : muzzle(f, mine), spin: rnd(0, 6) }; flying.set(s.id, e); }
+    if (!e) { const o = s.kind === 'arrow' ? W.arrow() : s.kind === 'stone' ? pebble() : s.kind === 'card' ? cardOf(s.waka) : new THREE.Mesh(ballGeo, ballMat); const spell = s.kind === 'card' && MAGIC.has(s.waka); if (s.kind === 'card' && !spell) o.children[0].position.y = 0; o.traverse(m => { m.castShadow = s.kind !== 'ball' && !spell; }); scene.add(o); e = { glow: spell && MAGIC.shine(s.waka), o, from: s.kind === 'stone' ? (mine ? vHand : foe.hands)[0].getWorldPosition(V(0, 0, 0)) : muzzle(f, mine), spin: rnd(0, 6) }; flying.set(s.id, e); if (e.glow) scene.add(e.glow); }
     const k = Math.min(1, s.t / (s.kind === 'ball' ? 0.05 : 0.16)), dir = V(s.vx, s.vy, s.vz).normalize(), p = e.from.clone().lerp(V(s.x, s.y, s.z), k);      // 手元から出て、すぐに狙いの線へ乗る
     if (s.kind === 'arrow') { e.o.quaternion.setFromUnitVectors(UP, dir); e.o.position.copy(p).addScaledVector(dir, -0.86); if (dt) puff(p, V(0, 0, 0), 0xffffff, 0.05, 0.18, 0.4, 0.25); }
     else if (s.kind === 'ball') { e.o.quaternion.setFromUnitVectors(UP, dir); e.o.position.copy(p); e.o.scale.y = Math.min(4, Math.max(0.3, p.distanceTo(e.from))); }
     else if (s.kind === 'stone') { e.spin += dt * 14; e.o.position.copy(p); e.o.rotation.set(e.spin, e.spin * 0.6, 0); }
-    else { e.spin += dt * 17; e.o.position.copy(p); e.o.quaternion.setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, e.spin)); e.o.scale.setScalar(s.waka === KI ? Math.min(1.15, 0.12 + p.distanceTo(camera.position) * 0.3) : s.waka === ICE ? 1 : 1.25);      // 気弾は、飛びながら膨らむ
-      if (dt && s.waka === FIRE) { const far = Math.min(1, p.distanceTo(camera.position) / 4); for (let i = 0; i < (far < 0.5 ? 1 : 2); i++) flameBit(p.clone().add(V(rnd(-0.08, 0.08), rnd(-0.12, 0.06), rnd(-0.08, 0.08))), rnd(0.18, 0.36) * far, 0.12 + 0.18 * far); }      // 目の前では小さく。大きいと画面が光で埋まる
-      if (dt && s.waka !== FIRE) if (s.t > 0.08) puff(p.clone().add(V(rnd(-0.06, 0.06), rnd(-0.06, 0.06), rnd(-0.06, 0.06))), V(rnd(-0.4, 0.4), rnd(-0.1, 0.5), rnd(-0.4, 0.4)), WAKA_C[s.waka], rnd(0.05, 0.12), 0.5, 1.4, 0.6); }
+    else if (e.glow) {      // 火球・氷・気弾。目の前では小さくする（大きいと、画面が光で埋まる）。気弾は、飛びながら膨らむ
+      const far = p.distanceTo(camera.position), g = highAt(p.x, p.z), h = p.y - g; e.spin += dt * (s.waka === ICE ? 9 : 3); e.o.position.copy(p); e.o.quaternion.setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, e.spin)); e.o.scale.setScalar(s.waka === KI ? Math.min(1.1, 0.12 + far * 0.3) : s.waka === FIRE ? S.clamp(far / 2.4, 0.2, 1.1) : S.clamp(far / 1.4, 0.4, 1.15));
+      e.glow.position.set(p.x, g + 0.04, p.z); e.glow.scale.setScalar(1.1 + h * 0.25); e.glow.material.opacity = 0.6 * S.clamp(1.4 - h / 2.2, 0, 1); MAGIC.whirl(e.o, dt); if (dt && s.t > 0.05) MAGIC.trail(s.waka, p, dir, dt);
+    }
+    else { e.spin += dt * 17; e.o.position.copy(p); e.o.quaternion.setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, e.spin)); e.o.scale.setScalar(1.25); if (dt && s.t > 0.08) puff(p.clone().add(V(rnd(-0.06, 0.06), rnd(-0.06, 0.06), rnd(-0.06, 0.06))), V(rnd(-0.4, 0.4), rnd(-0.1, 0.5), rnd(-0.4, 0.4)), WAKA_C[s.waka], rnd(0.05, 0.12), 0.5, 1.4, 0.6); }
   }
   for (const id of [...flying.keys()]) if (!live.has(id)) dropShot(id); stepBolts(dt);
 }
 // 和歌を縦書きで見せる
-let wakaT = 0; function showWaka(i) { const k = S.WAKA[i], e = $('waka'); e.textContent = ''; k.uta.slice(0, 3).forEach(t => put('span', '', e, t)); e.style.setProperty('--c', WAKA_CSS[i]); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
+let wakaT = 0; function showWaka(i) { const k = S.WAKA[i], e = $('waka'); e.textContent = ''; k.uta.forEach(t => put('span', '', e, t)); e.style.setProperty('--c', WAKA_CSS[i]); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 // 弾込め・引き絞り・詠んでいる歌を、照準の下に出す
 function gauge() {
   const f = fight.a, g = S.WEAPONS[f.weapon], k = f.state === 'ready' && f.chant, rite = f.state === 'rite' && f.rite, e = $('gauge'), aim = f.state === 'ready' && f.dir === 'shoot' && g.shot, gasp = g.cast && !k && f.breath > 0, show = mode === 'play' && (k || rite || aim || g.load || gasp); e.style.opacity = show ? 1 : 0; if (!show) return;
@@ -812,7 +814,7 @@ function onLoot(e) {      // 包みが転がった・拾われた
   tone('triangle', 660, 662, 0.1, 0.22, 0.04); tone('triangle', 990, 992, 0.16, 0.22, 0.12); kickv.vp -= 0.35; const g = $('got'); g.textContent = 'Picked up: ' + listOf(e.got) + (e.left ? ' (can’t carry the rest)' : ''); g.classList.remove('go'); void g.offsetWidth; g.classList.add('go'); hint();
 }
 
-for (const o of [...Object.keys({ ...S.ITEMS, ...S.ARTS }).filter(itemModel.has).map(itemModel), new THREE.Mesh(blobGeo, oilMat), new THREE.Mesh(flatGeo, scorchMat), new THREE.Mesh(flatGeo, glowMat), new THREE.Mesh(iceGeo, iceMat), kiBall(), lightOf({ x: 0, z: 0, yaw: 0, c: 1, s: 0 }, true, g => g).o, ...boltMat.map(m => new THREE.Mesh(boltGeo, m))]) { o.traverse(m => { m.frustumCulled = false; m.castShadow = !m.material?.transparent; m.receiveShadow = m.material === oilMat; }); warm.add(o); }      // これも起動直後に一度描いておく
+for (const o of [...Object.keys({ ...S.ITEMS, ...S.ARTS }).filter(itemModel.has).map(itemModel), new THREE.Mesh(blobGeo, oilMat), new THREE.Mesh(flatGeo, scorchMat), new THREE.Mesh(flatGeo, glowMat), lightOf({ x: 0, z: 0, yaw: 0, c: 1, s: 0 }, true, g => g).o, ...boltMat.map(m => new THREE.Mesh(boltGeo, m))]) { o.traverse(m => { m.frustumCulled = false; m.castShadow = !m.material?.transparent; m.receiveShadow = m.material === oilMat; }); warm.add(o); }      // これも起動直後に一度描いておく
 
 /* ---------- 音（すべてその場で合成） ---------- */
 let ac = null, master, noiseBuf, hush = false;      // hush: タイトルの映像の間は、戦いの音を出さない
@@ -841,6 +843,7 @@ const SND = {
   bite: () => { for (let i = 0; i < 4; i++) noise('bandpass', rnd(500, 900), rnd(250, 500), 0.07, 0.34, 3, i * 0.16); }, gulp: () => { tone('sine', 330, 130, 0.16, 0.4); tone('triangle', 520, 780, 0.22, 0.14, 0.12); },
   jar: () => { for (let i = 0; i < 5; i++) tone('triangle', rnd(1500, 3400), rnd(900, 1500), 0.08, 0.16, i * 0.018); noise('highpass', 2600, 1200, 0.14, 0.5); noise('lowpass', 900, 200, 0.45, 0.4, 1, 0.05); }, click: () => { noise('highpass', 6000, 3500, 0.05, 0.6); tone('square', 2600, 1700, 0.03, 0.14); noise('highpass', 7000, 4000, 0.06, 0.4, 1, 0.07); },
   conch: () => { for (const [f, k] of [[1, 0.13], [2, 0.09], [3, 0.05], [4.02, 0.03]]) { tone('sawtooth', 146 * f, 220 * f, 0.34, k); tone('sawtooth', 219 * f, 221 * f, 1.3, k, 0.22); } noise('bandpass', 500, 700, 1.1, 0.07, 3); },
+  pop: v => { noise('lowpass', 2800, 90, 0.55, 1.1 * v, 0.7); noise('highpass', 2200, 700, 0.07, 0.6 * v); tone('sine', 160, 38, 0.34, 0.9 * v); }, loose: v => { tone('sine', 520, 210, 0.16, 0.3 * v); noise('bandpass', 500, 1900, 0.16, 0.35 * v, 1.2); },
   whoomp: () => { noise('lowpass', 1500, 180, 0.8, 0.9); tone('sine', 90, 45, 0.5, 0.6); }, boom: () => { noise('lowpass', 3200, 50, 1.5, 1.6, 0.7); noise('highpass', 1800, 500, 0.12, 0.9); tone('sine', 105, 24, 1.0, 1.4); noise('lowpass', 500, 60, 2.2, 0.5, 0.7, 0.25); }, slip: () => tone('sine', 420, 1300, 0.22, 0.3),
   bolt: () => { noise('highpass', 7500, 1200, 0.1, 1.1); noise('bandpass', 2600, 300, 0.3, 0.8, 0.8, 0.02); noise('lowpass', 900, 50, 1.3, 1, 0.7, 0.05); }, ice: () => { for (let i = 0; i < 6; i++) tone('triangle', rnd(2300, 4600), rnd(1900, 3000), 0.18, 0.13, i * 0.025); noise('highpass', 5000, 8000, 0.12, 0.3); }, ki: () => { tone('sine', 190, 46, 0.4, 0.9); noise('bandpass', 260, 1300, 0.28, 0.6, 1.2); }, flare: () => { noise('lowpass', 2000, 240, 0.5, 0.7); noise('bandpass', 900, 2600, 0.2, 0.3, 1.5); },
   down: () => [587, 466, 349, 262].forEach((f, i) => tone('triangle', f, f * 0.94, 0.2, 0.2, i * 0.07)), up: () => [392, 523, 659, 880].forEach((f, i) => tone('triangle', f, f * 1.01, 0.22, 0.17, i * 0.06)), heal: () => [523, 659, 784, 1047].forEach((f, i) => tone('sine', f, f, 0.45, 0.16, i * 0.09)),
@@ -998,13 +1001,14 @@ const ringOf = (f, color, n, r, v, size, glow = true) => { for (let i = 0; i < n
 const glowEdge = i => { const e = $('aura'); e.style.setProperty('--c', WAKA_CSS[i] || i); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); };
 function splash(e, at) {      // 札が当たった所。炎・雷・氷・気弾で見え方を変える
   const i = e.waka, v = quiet(Math.hypot(at.x - fight.a.x, at.z - fight.a.z)), low = onGround(at.x, 0.05, at.z);
-  if (i === FIRE) { for (let k = 0; k < 14; k++) flameBit(at.clone().add(V(rnd(-0.35, 0.35), rnd(-0.5, 0.4), rnd(-0.35, 0.35))), rnd(0.25, 0.6), rnd(0.3, 0.6)); burst(at, 12, 0xffa040, 4, 0.025, true); if (v > 0.1) SND.flare(); }
+  const soak = e.type === 'soak', near = !soak && at.distanceTo(camera.position) < 1.8, miss = e.type === 'land', big = soak ? 0.75 : 1;
+  if (i === FIRE) { if (miss) { MAGIC.flare(at); if (v > 0.1) SND.flare(); return; } MAGIC.explode(at, near, big); if (v > 0.05) SND.pop(v); shake = Math.max(shake, 0.6 * v); if (!soak && at.y - low.y < 1.9) scorch(at.x, at.z, 0.75); }      // 人に当たるか受けられると、小さく爆発する。外れたら燃え散るだけ
   else if (i === BOLT) { const from = e.from2 && fight.all.find(f => f.id === e.from2); if (from) { const o = V(from.x, 1.2 + from.y, from.z); bolt(o, at.distanceTo(camera.position) < 1.8 ? at.clone().lerp(o, 0.4) : at, 0.07, 0.25, 0.22); }
     else if (at.distanceTo(camera.position) < 1.8) {      // 自分に落ちた。目の前に描くと光で何も見えなくなるので、少し前の左右に落とし、画面のふちを光らせる
       const d = camera.getWorldDirection(V(0, 0, 0)).setY(0).normalize(); for (const g of [-1, 1]) { const q = onGround(at.x + d.x * 2.6 - d.z * 1.7 * g, 0.05, at.z + d.z * 2.6 + d.x * 1.7 * g); bolt(V(q.x + rnd(-1, 1), q.y + 9, q.z + rnd(-1, 1)), q, 0.08, 0.3); } glowEdge(BOLT); SND.bolt(); shake = Math.max(shake, 0.7); }
     else { bolt(V(at.x + rnd(-1.4, 1.4), low.y + 9, at.z + rnd(-1.4, 1.4)), low, 0.14, 0.3); bolt(V(at.x + rnd(-2, 2), low.y + 8, at.z + rnd(-2, 2)), at, 0.06, 0.2); puff(at, V(0, 0, 0), 0xfff2b0, 3.4, 0.16, 0.8, 0.8, true); SND.bolt(); shake = Math.max(shake, 0.7 * v); } burst(at, 14, 0xfff0a0, 6, 0.02, true); }
-  else if (i === ICE) { burst(at, 14, 0xd4f1ff, 4.5, 0.045); for (let k = 0; k < 6; k++) puff(at, V(rnd(-1.4, 1.4), rnd(-0.4, 1.2), rnd(-1.4, 1.4)), 0xe6f6ff, 0.22, 0.7, 1.8, 0.6); if (v > 0.1) SND.ice(); }
-  else if (i === KI) { puff(at, V(0, 0, 0), 0xb8ffe2, 0.7, 0.3, 4, 0.8, true); for (let k = 0; k < 18; k++) { const g = k / 18 * 6.283; puff(low, V(Math.cos(g) * 7, 0.4, Math.sin(g) * 7), k % 2 ? 0x8ff0c8 : 0xcdbb98, 0.3, 0.5, 1.8, 0.6); } if (v > 0.1) SND.ki(); shake = Math.max(shake, 0.6 * v); }
+  else if (i === ICE) { MAGIC.shatter(at, near, miss ? 0.6 : big, e.type === 'hit' || (miss && !e.wall)); if (v > 0.1) SND.ice(); }
+  else if (i === KI) { MAGIC.gust(at, near, big); if (v > 0.1) SND.ki(); shake = Math.max(shake, 0.5 * v); }
   else { if (at.distanceTo(camera.position) > 1.6) puff(at, V(0, 0, 0), WAKA_C[i], 0.9, 0.3, 2.4, 0.7, true); for (let k = 0; k < 10; k++) puff(at, V(rnd(-1.8, 1.8), rnd(-1, 2), rnd(-1.8, 1.8)), WAKA_C[i], 0.2, 0.6, 1.8, 0.85); }
 }
 function onChant(e, mine) {      // 詠み始め。敵の歌は、名前で知らせる
@@ -1060,7 +1064,9 @@ function onOrder(e, mine, f) {      // 戦法を行った
 /* 侍の武芸の見せ方 */
 const flashes = [], arcGeo = new THREE.RingGeometry(0.5, 1, 48, 5, Math.PI * 0.1, Math.PI * 0.8).rotateX(-Math.PI / 2), waveGeo = new THREE.RingGeometry(0.9, 1, 64, 3).rotateX(-Math.PI / 2), sheen = color => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, vertexColors: true, fog: false, toneMapped: false });
 for (const [g, r0] of [[arcGeo, 0.5], [waveGeo, 0.9]]) { const p = g.attributes.position, c = new Float32Array(p.count * 4).fill(1); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), q = S.clamp((Math.hypot(x, z) - r0) / (1 - r0), 0, 1), a = Math.atan2(-z, x) / Math.PI; c[i * 4 + 3] = q ** 1.5 * (g === arcGeo ? S.clamp(Math.min(a - 0.1, 0.9 - a) / 0.2, 0, 1) : 1); } g.setAttribute('color', new THREE.BufferAttribute(c, 4)); }      // 外の縁だけが濃く、内側と両端は消えていく
-function flashOf(geo, m, life, step) { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; scene.add(o); flashes.push({ o, t: 0, life, step }); step(o, 0); return o; }
+function flashOf(geo, m, life, step, end) { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; scene.add(o); flashes.push({ o, t: 0, life, step, end }); step(o, 0); return o; }
+const MAGIC = window.Spells({ THREE, M, scene, camera, puff, burst, highAt, onGround, flashOf, waveGeo, sheen });
+const spellKit = new THREE.Group(); spellKit.add(...MAGIC.samples()); spellKit.traverse(o => { o.frustumCulled = false; }); spellKit.scale.setScalar(0.0005);      // 起動を遅らせないよう、タイトルを見ている間に裏で準備する
 function slashArc(f, mine) { const m = sheen(0xf2f9ff); flashOf(arcGeo, m, 0.24, (o, k) => { o.position.set(f.x, f.y + (mine ? 1.2 : 1), f.z); o.rotation.set(0, f.yaw + 1.1 * (1 - Math.min(1, k * 2.4)), 0); o.scale.setScalar((S.FEATS.iai.reach + 0.35) * (0.86 + 0.14 * k)); m.opacity = (1 - k) ** 1.2; }); }
 // 突きの筋。切っ先のまわりを、細い筋が束になって前へ走る
 const stabGeo = new THREE.BufferGeometry(); { const p = [], c = [], one = (x, y, z0, z1, w) => { const n = Math.hypot(x, y) || 1, u = x || y ? -y / n * w : w, v = x || y ? x / n * w : 0, z = z0 + (z1 - z0) * 0.65; for (const [a, b, k0, k1] of [[z0, z, 0, 1], [z, z1, 1, 0]]) for (const [e, q, k] of [[-1, a, k0], [1, a, k0], [1, b, k1], [-1, a, k0], [1, b, k1], [-1, b, k1]]) { p.push(x + u * e, y + v * e, -q); c.push(1, 1, 1, k); } };
@@ -1072,7 +1078,7 @@ function stabLine(f, mine) {
   flashOf(waveGeo, wave, 0.3, (o, k) => { const g = far * (0.55 + 0.45 * Math.min(1, k * 2.4)); o.position.set(x - s * g, y, z - c * g); o.rotation.set(Math.PI / 2, yaw, 0, 'YXZ'); o.scale.setScalar(0.12 + 0.6 * k); wave.opacity = 0.6 * (1 - k); });
 }
 function shoutWave(f, c) { for (let i = 0; i < 3; i++) { const m = sheen(c); flashOf(waveGeo, m, 0.5 + i * 0.14, (o, k) => { const q = S.clamp((k - i * 0.14) / (1 - i * 0.14), 0, 1); o.position.set(f.x, f.g + 0.12 + i * 0.5, f.z); o.scale.setScalar(0.4 + (S.FEATS.roar.r - 0.4) * (1 - (1 - q) ** 2)); m.opacity = q > 0 ? 0.75 * (1 - q) : 0; }); } }
-function stepFlashes(dt) { for (let i = flashes.length - 1; i >= 0; i--) { const e = flashes[i]; e.t += dt; if (e.t >= e.life) { scene.remove(e.o); e.o.material.dispose(); flashes.splice(i, 1); } else e.step(e.o, e.t / e.life); } }
+function stepFlashes(dt) { for (let i = flashes.length - 1; i >= 0; i--) { const e = flashes[i]; e.t += dt; if (e.t >= e.life) { scene.remove(e.o); e.o.material.dispose(); flashes.splice(i, 1); e.end?.(); } else e.step(e.o, e.t / e.life); } }
 function onFeat(e, mine, f) {
   const k = e.rite, c = RITE[k].c, near = quiet(S.dist(f, fight.a)); if (mine) { glowEdge(RITE_CSS(k)); kickv.vp += 0.4; }
   if (k === 'iai') { SND.swing(1); tone('triangle', 2600, 4200, 0.22, 0.2 * (mine ? 1 : near)); noise('highpass', 3000, 9000, 0.16, 0.35 * (mine ? 1 : near)); VOICE.yell(); slashArc(f, mine); if (mine) shake = Math.max(shake, 0.3); return; }
@@ -1132,7 +1138,7 @@ const hopOf = f => f.y - f.g < 0.05;
 function onSoak(e) {      // 光の壁が受け止めた。当たった所から、輪が広がる
   const at = V(e.x, e.y, e.z), l = lights.get(e.wall), mine = e.by === 'player', v = quiet(at.distanceTo(camera.position)); if (v > 0.1) SND.soak(v); burst(at, 12, 0xb8dcff, 4, 0.026, true);
   if (l) { l.flash = 1; const m = seeThrough({ color: 0xe4f2ff }), o = new THREE.Mesh(rippleGeo, m), b = l.b, side = (camera.position.x - b.x) * b.s + (camera.position.z - b.z) * b.c < 0 ? -1 : 1; o.position.set((e.x - b.x) * b.c - (e.z - b.z) * b.s, e.y - highAt(b.x, b.z), side * 0.05); o.renderOrder = 7; l.rise.add(o); l.rings.push({ o, m, t: 0 }); }
-  if (e.waka === BOLT) splash(e, at); if (e.waka === FIRE) for (let k = 0; k < 8; k++) flameBit(at.clone().add(V(rnd(-0.3, 0.3), rnd(-0.4, 0.3), rnd(-0.3, 0.3))), rnd(0.2, 0.45), rnd(0.25, 0.5));
+  if (e.waka <= KI) { const d = V(e.vx || 0, e.vy || 0, e.vz || 0).normalize(); MAGIC.inFrontOf(mine ? 8 : 0, () => splash(e, e.waka === BOLT ? at : at.clone().addScaledVector(d, -0.3))); }
   if (mine) { stop = FEEL.hitstop * 0.5; say('Their wall of light stopped it', 0.7); } else if (l?.own && v > 0.45) say('Your wall of light held', 0.6);
 }
 // 効き目が続いている間の、小さな光の粒と、封じの札
@@ -1143,10 +1149,15 @@ function aural(dt) {
   const a = fight.a, b = fight.b; sealMe.visible = a.fx.seal > 0; sealFoe.visible = b.fx.seal > 0 && b.state !== 'dead'; if (sealFoe.visible) { if (sealFoe.parent !== foe.sword) foe.sword.add(sealFoe); sealFoe.position.set(0, b.weapon === 'fan' ? 0.02 : 0.2, 0.04); }
   if (!dt) return; for (const f of fight.all) { if (f === a || f.state === 'dead') continue; for (const [k, , good] of FXS) if (k !== 'mud' && fxLeft(f, k) > 0 && Math.random() < (f === b ? 0.22 : 0.1)) { if (k === 'mist') puff(V(f.x + rnd(-0.7, 0.7), rnd(0.1, 1.5), f.z + rnd(-0.7, 0.7)), V(rnd(-0.2, 0.2), 0.1, rnd(-0.2, 0.2)), 0xe4e9f2, rnd(0.5, 0.9), 1.3, 0.8, 0.35); else puff(V(f.x + rnd(-0.5, 0.5), good ? rnd(0.1, 0.9) : rnd(1, 2), f.z + rnd(-0.5, 0.5)), V(0, good ? 1.2 : -0.9, 0), fxC[k], 0.13, 0.9, 0.2, 0.95, true); } }
   if (a.fx.mist > 0 && Math.random() < 0.35) { const g = look.yaw + rnd(-1.1, 1.1), r = rnd(0.9, 2.2); puff(V(a.x - Math.sin(g) * r, rnd(0.1, 1), a.z - Math.cos(g) * r), V(rnd(-0.3, 0.3), 0.08, rnd(-0.3, 0.3)), 0xe4e9f2, rnd(0.4, 0.8), 1.6, 0.9, 0.22); }
+  for (const f of [a, b]) {      // 詠んでいる間、札の先で火球・氷・気弾が育つ。気弾は、残りを放つまで手元に見せる
+    const i = f.state === 'ready' && f.chant ? S.WAKA.indexOf(f.chant) : -1, next = i < 0 && fight.shots.find(s => s.by === f.id && s.wait > 0 && MAGIC.has(s.waka) && !s.done);
+    if (MAGIC.has(i) || next) MAGIC.charge(f, next ? next.waka : i, next ? S.clamp(1 - next.wait / 0.4, 0.15, 1) : Math.min(1, f.t / S.readyTime(f)), f === a ? muzzle(f, true).add(V(0.12, 0.15, -0.06).applyQuaternion(camera.quaternion)) : muzzle(f, false).add(V(0, 0.26, 0))); else MAGIC.charge(f, 0, null);
+  }
   for (const f of [a, b]) if (f.state === 'ready' && f.chant && !(f === a && f.chant.sky) && Math.random() < 0.7) puff(muzzle(f, f === a).add(V(rnd(-0.12, 0.12), rnd(0, 0.24), rnd(-0.12, 0.12))), V(0, 0.7, 0), WAKA_C[S.WAKA.indexOf(f.chant)], f === a ? 0.035 : 0.1, 0.4, 0.8, 0.9, true);      // 詠んでいる間、札が歌の色に光る。自分の雷だけは、手元から光を出さない
 }
 function onEvent(e) {
-  if ((e.type === 'block' || e.type === 'deflect') && e.waka === BOLT) splash(e, V(e.x, e.y, e.z));      // 雷は手元から飛ばないので、受けられたときも、そこに落ちたことを見せる
+  if ((e.type === 'block' || e.type === 'deflect') && e.waka <= KI) splash(e, V(e.x, e.y, e.z));      // 受けられても、雷は落ち、火球は爆発し、氷は砕け、気弾は弾ける
+  if (e.type === 'loose') { const mine = e.by === 'player', v = mine ? 1 : quiet(S.dist(fight.b, fight.a)); if (v > 0.1) SND.loose(v); if (mine) kickv.vp += 0.4; return; }      // 気弾の2発目と3発目
   if (e.type === 'thump' || e.type === 'loot' || e.type === 'full') return onLoot(e);
   if (e.type === 'kill') { crowd.release(); if (!bossId(e.from || e.by)) fight.help = true, e = { ...e, by: e.to === 'player' ? 'enemy' : 'player', help: true, shot: e.shot || 'spear', x: (e.to === 'player' ? fight.a : fight.b).x, y: 1.3, z: (e.to === 'player' ? fight.a : fight.b).z }; }      // 足軽が大将を討ったときも、締めくくりは同じ
   else if (e.type === 'fall' || !bossId(e.by || 'player') || !bossId(e.to || 'player')) return onCrew(e);
@@ -1315,7 +1326,7 @@ function ask() {
   return true;
 }
 // 裏で先に済ませておく仕事。使う順に、人物 → 戦場 → 武器 → 各ステージ
-const chores = (function* () { buildCast(); while (dressing < CAST.length) yield; can(scene); for (const n in ARM) { can(arm(n), rack); yield; } while (building || !can(scene)) yield; })();
+const chores = (function* () { buildCast(); while (dressing < CAST.length) yield; can(scene); for (const n in ARM) { can(arm(n), rack); yield; } while (building || !can(scene)) yield; while (!can(spellKit)) yield; scene.add(spellKit); yield; yield; yield; scene.remove(spellKit); })();
 // ステージのあとに、タイトルの映像と合戦に出る敵の体を仕上げる。初めて映る瞬間に止まらないよう、部品を1つずつ、画面の隅の4点に描いておく
 const extras = (function* () {
   for (const [k, ...l] of [['samurai', 'katana', 'spear'], ['kuge', 'fan'], ['noumin', 'hoe', 'sickle'], ['ashigaru', 'gun']]) {
@@ -1552,7 +1563,7 @@ function titleFrame(real) {
   drawn = true; if (master) master.gain.value = FEEL.volume; if (p >= 1) { const n = nextOf(); if (n >= 0 && n !== shotN) nextShot(n, true); }
 }
 // 倒れた体・矢・炎・雨・煙を進める。合戦とタイトルの映像で同じものを使う
-function effects(dt) { for (const d of dolls) d.update(dt); stepBits(dt); drawShots(dt); drawWorld(dt); drawLoot(dt); stepPit(dt); drawRites(dt); stepRings(dt); stepRain(dt); wading(dt); stepPuffs(dt); }
+function effects(dt) { for (const d of dolls) d.update(dt); stepBits(dt); drawShots(dt); drawWorld(dt); drawLoot(dt); stepPit(dt); drawRites(dt); stepRings(dt); stepRain(dt); wading(dt); stepPuffs(dt); MAGIC.step(dt); }
 function newBattle() { go('pause'); $('menu').hidden = true; mode = 'over'; become(fighterKind()); start(); }
 
 /* 起動の画面を切り開く。始められて、最初の映像も描けてから。映像だけが遅いときは、1.5秒で待つのをやめる */

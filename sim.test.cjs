@@ -354,9 +354,24 @@ test('バフ: 俊足・攻撃上昇・防御上昇が自分に付き、時間で
   const [m] = chant('Attack Up', { sec: 1 }); assert.ok(Math.abs(S.atkOf(m.a, true) - 200 * S.FX.might) < 1e-9); const [g] = chant('Defense Up', { sec: 1 }); assert.equal(S.defOf(g.a), 100 * S.FX.ward); run(g, 15); assert.equal(S.defOf(g.a), 100);
   const hurt = ward => { const w = duel(1.6); w.b.fx.ward = ward; return got(run(w, 1, tap('diag')), 'hit')[0].amount; }; assert.ok(hurt(5) < hurt(0) * 0.7);
 });
+test('気弾: 2発、くじで3発になり、放つ間隔は毎回ちがう。次の1発は、そのとき向いている方へ飛ぶ', () => {
+  const k = S.WAKA.find(q => q.name === 'Blast'), gaps = [], N = 200; let three = 0, seed = 7; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let s = 0; s < N; s++) {
+    const w = poet(20), key = nth(w, 'Blast'); w.rng = rng; let from = 0, c, l = []; for (let i = 0; i < 90; i++) { const yaw = l.length || c ? 0.5 : 0; for (const e of run(w, 1 / 60, () => ({ spell: i ? undefined : key, yaw }))) { if (e.type === 'cast') { c = e; from = i; } if (e.type === 'loose') { l.push(e); if (l.length === 1) gaps.push(i - from); const q = w.shots.filter(x => !(x.wait > 0)).at(-1); assert.ok(Math.abs(Math.atan2(-q.vx, -q.vz) - 0.5) < 1e-6); } } }
+    assert.ok(c.n === 2 || c.n === 3, String(c.n)); assert.equal(l.length, c.n - 1); if (c.n === 3) three++;
+  }
+  assert.ok(Math.abs(three / N - k.luck) < 0.1, String(three)); assert.ok(Math.min(...gaps) / 60 < k.gap[0] + 0.05 && Math.max(...gaps) / 60 > k.gap[1] - 0.05 && new Set(gaps).size > 8, String([...new Set(gaps)]));
+});
+test('気弾: 途中でよろめくと、残りは出ない', () => {
+  const w = poet(20), key = nth(w, 'Blast'); let i = 0; run(w, 1 / 60, say(key)); while (!w.shots.length && i++ < 60) run(w, 1 / 60); assert.ok(w.shots.some(s => s.wait > 0)); w.a.state = 'stagger'; w.a.t = 0; w.a.stun = 1; assert.equal(got(run(w, 1), 'loose').length, 0);
+});
+test('火球: 当たっても受けられても弾けて、相手を押しのける。ダメージは増えず、外れたときは弾けない', () => {
+  const push = (guard, pop) => { const k = S.WAKA[0], p = k.pop; if (!pop) k.pop = undefined; try { const [w, ev] = chant('Fire', { d: 5, sec: 1, fb: () => ({ guard }) }); return [Math.abs(w.b.z - w.a.z), (got(ev, 'hit')[0] || {}).amount, got(ev, 'block').length]; } finally { k.pop = p; } };
+  for (const guard of [false, true]) { const on = push(guard, true), off = push(guard, false); assert.ok(on[0] > off[0] + 0.05, String([guard, on, off])); assert.equal(on[1], off[1]); assert.equal(on[2], guard ? 1 : 0); }
+});
 test('霧: 受けている相手にも通り、術への守りが高い相手にも大きく効く', () => {
   const blow = (mist, fb, foe) => got(chant('Blast', { foe, fb, set: w => { w.a.fx.mist = mist; } })[1], 'hit'); const guard = () => ({ guard: true });
-  assert.equal(blow(0, guard).length, 0); assert.equal(blow(8, guard).length, 1); const kuge = { kind: 'kuge', weapon: 'fan' }; assert.ok(blow(8, undefined, kuge)[0].amount > blow(0, undefined, kuge)[0].amount * 3);
+  assert.equal(blow(0, guard).length, 0); assert.ok(blow(8, guard).length >= 1); const kuge = { kind: 'kuge', weapon: 'fan' }; assert.ok(blow(8, undefined, kuge)[0].amount > blow(0, undefined, kuge)[0].amount * 3);
 });
 test('体力回復: 決まった量だけ戻り、上限を超えない', () => {
   const [w, ev] = chant('Heal', { d: 9, set: w => { w.a.hp = 30; } }); assert.equal(w.a.hp, 70); assert.equal(got(ev, 'cast')[0].amount, 40);

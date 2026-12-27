@@ -87,14 +87,16 @@
   /* 和歌。公家が詠む。番号は 0 攻撃・1 デバフ・2 バフ・3 回復で、詠むたびに同じ番号の次の歌へ替わる
      speed があれば札が飛び、なければ自分に効く。威力は MAT と MDF で決まる。cast: 詠み終わるまでの秒数。詠み終わると、どの番号も BREATH 秒は詠めない（息継ぎ）
      sky: 札を飛ばさず、離れた所に空から落とす。詠み終わった瞬間に、狙った先へ必ず落ちる
+     pop: 人に当たるか受けられると小さく爆発し、r m 以内の敵を押しのける（ダメージは増えない）
+     luck: この割合で、もう1発出る  gap: 次の1発までの間（秒）。毎回くじで決まり、放つたびに、そのとき向いている方へ飛ぶ。途中でよろめくと、残りは出ない
      fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の全文で、画面には上の句を出す。画面の文字は英語だが、和歌と札だけは日本語（ユーザー指定） */
   const BREATH = 1.5;      // 息継ぎ。どの和歌も、詠み終わってから次を詠み始められるまでの秒数
   const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, mud: 0.65, dash: 1.5, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
   const WAKA = [
-    { key: 0, name: 'Fire', note: 'Sets the target ablaze', cast: 0.3, power: 13, speed: 16, burn: 2, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
+    { key: 0, name: 'Fire', note: 'Explodes and sets ablaze', cast: 0.3, power: 13, speed: 16, burn: 2, pop: { r: 1.6, push: 3 }, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
     { key: 0, name: 'Thunder', note: 'Fast, jumps to others', cast: 0.3, power: 16, speed: 45, sky: true, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['鳴る神の', '少しとよみて', 'さし曇り', '雨も降らぬか', '君を留めむ'], by: 'Man’yoshu, Book 11' },
     { key: 0, name: 'Ice', note: 'Splits in 3 and slows', cast: 0.3, power: 7.5, speed: 18, n: 3, spread: 0.07, slow: 2, uta: ['田子の浦に', 'うち出でてみれば', '白妙の', '富士の高嶺に', '雪は降りつつ'], by: 'Yamabe no Akahito' },
-    { key: 0, name: 'Blast', note: 'Knocks enemies back', cast: 0.3, power: 16, speed: 14, push: 6, fat: 0.3, uta: ['吹くからに', '秋の草木の', 'しをるれば', 'むべ山風を', '嵐といふらむ'], by: 'Fun’ya no Yasuhide' },
+    { key: 0, name: 'Blast', note: '2 or 3 shots, knocks back', cast: 0.3, power: 8, speed: 14, push: 4, fat: 0.3, n: 2, luck: 0.35, gap: [0.12, 0.42], uta: ['吹くからに', '秋の草木の', 'しをるれば', 'むべ山風を', '嵐といふらむ'], by: 'Fun’ya no Yasuhide' },
     { key: 1, name: 'Slow', note: 'Slows the enemy', cast: 0.3, speed: 16, home: 3, fx: 'slow', time: 9, uta: ['瀬を早み', '岩にせかるる', '滝川の', 'われても末に', '逢はむとぞ思ふ'], by: 'Emperor Sutoku' },
     { key: 1, name: 'Attack Down', note: 'Lowers enemy attack', cast: 0.3, speed: 16, home: 3, fx: 'weak', time: 12, uta: ['花の色は', '移りにけりな', 'いたづらに', 'わが身世にふる', 'ながめせしまに'], by: 'Ono no Komachi' },
     { key: 1, name: 'Defense Down', note: 'Lowers enemy defense', cast: 0.3, speed: 16, home: 3, fx: 'frail', time: 12, uta: ['風をいたみ', '岩うつ波の', 'おのれのみ', 'くだけて物を', '思ふころかな'], by: 'Minamoto no Shigeyuki' },
@@ -304,14 +306,14 @@
 
   /* 飛び道具。w.shots に入れて、相手か地面に当たるまで飛ばす */
   const EYE = 1.6;
+  const aimed = (f, v, off = 0) => { const c = Math.cos(f.pitch), yaw = f.yaw + off; return { x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(yaw) * c * v, vy: Math.sin(f.pitch) * v, vz: -Math.cos(yaw) * c * v }; };      // いま向いている方へ、目の高さから飛ばす
   function shoot(w, f) {
-    const g = arm(f), k = f.chant || g.shot, n = k.n || 1, waka = f.chant ? WAKA.indexOf(k) : undefined;
+    const g = arm(f), k = f.chant || g.shot, n = (k.n || 1) + (k.luck && w.rng() < k.luck ? 1 : 0), waka = f.chant ? WAKA.indexOf(k) : undefined; let wait = 0;
     for (let i = 0; i < n; i++) {
-      const yaw = f.yaw + (k.spread ? (i - (n - 1) / 2) * k.spread : 0), c = Math.cos(f.pitch);
-      w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: k.kind || 'card', waka, spec: k, power: f.chant ? k.power : g.power, mag: !!f.chant, mist: f.fx.mist > 0, wait: (k.gap || 0) * i, t: 0,
-        x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(yaw) * c * k.speed, vy: Math.sin(f.pitch) * k.speed, vz: -Math.cos(yaw) * c * k.speed });
+      if (i && k.gap) wait += lerp(...k.gap, w.rng());
+      w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: k.kind || 'card', waka, spec: k, power: f.chant ? k.power : g.power, mag: !!f.chant, mist: f.fx.mist > 0, wait, t: 0, ...aimed(f, k.speed, k.spread ? (i - (n - 1) / 2) * k.spread : 0) });
     }
-    if (f.chant) return; w.events.push({ type: 'shoot', by: f.id, kind: k.kind });
+    if (f.chant) return n; w.events.push({ type: 'shoot', by: f.id, kind: k.kind });
     if (g.load) f.loads[f.weapon] = 0;
   }
   function hurl(w, f, k) {      // 投石。腕を振って投げるので、弓のように狙った先へ、少し落ちながら飛ぶ
@@ -323,7 +325,7 @@
   // 詠み終わったとき。ここで息継ぎが始まり、同じ番号の次の歌へ替わる
   function recite(w, f) {
     const k = f.chant, ev = { type: 'cast', by: f.id, waka: WAKA.indexOf(k), key: k.key }; f.breath = BREATH; f.turn[k.key] = (f.turn[k.key] + 1) % SPELLS[k.key].length;
-    if (k.speed) shoot(w, f);
+    if (k.speed) ev.n = shoot(w, f);
     else if (k.heal) { const h = f.hp; f.hp = Math.min(f.stats.hp, f.hp + k.heal); ev.amount = Math.round(f.hp - h); }
     else if (k.wall) { const [b, gone] = raise(w, f); ev.wall = b.id; if (gone) ev.gone = gone.id; }
     else f.fx[k.fx] = k.time;
@@ -336,19 +338,23 @@
   const cure = f => { f.burnT = f.slowT = f.fx.weak = f.fx.frail = f.fx.seal = 0; };
   const kindle = (w, x, z, by) => { for (const q of w.zones) if (q.kind === 'oil' && hyp(q.x - x, q.z - z) < q.r) ignite(w, q, by); };      // 炎の札は、油に火をつける
   const fallAt = (w, s, x, z) => w.events.push({ type: 'land', by: s.by, shot: s.kind, waka: s.waka, x, y: levelAt(w, x, z), z, vx: s.vx, vy: s.vy, vz: s.vz });      // だれにも当たらなかった雷が落ちる
+  function pop(w, s, a, d, ux, uz) {      // 火球が弾けて、まわりを押しのける。油にも火がつく
+    const k = s.spec.pop; if (!k) return; kindle(w, s.x, s.z, a.id); d.kx += ux * k.push * 0.5 * sway(d); d.kz += uz * k.push * 0.5 * sway(d);
+    for (const e of foesOf(w, a)) { const n = hyp(e.x - s.x, e.z - s.z) || 1; if (e === d || n > k.r || barred(w, a.team, s, e)) continue; const v = k.push * (1 - 0.5 * n / k.r) * sway(e); e.kx += (e.x - s.x) / n * v; e.kz += (e.z - s.z) / n * v; }
+  }
   function strikeShot(w, s, a, d) {      // 当たったときの処理。false なら、そのまま飛んでいく
     const v = hyp(s.vx, s.vz) || 1, ux = s.vx / v, uz = s.vz / v, ev = { by: a.id, to: d.id, dir: 'shoot', shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, ux, uz };
     if (d.state === 'dodge' && d.t <= CFG.dodgeSafe) { s.missed.push(d.id); w.events.push({ type: 'evade', ...ev }); if (s.spec.sky) fallAt(w, s, s.x, s.z); return !!s.spec.sky; }      // 雷は、避けた所に落ちる
     const from = Math.abs(wrap(d.yaw - Math.atan2(ux, uz))) * 180 / Math.PI;      // 飛んできた方を向いているか
     if (d.guard && from <= CFG.guardArc && !s.spec.pierce && !s.mist) {
       const p = d.canParry && d.guardT <= CFG.parryWindow; if (p) { d.lock = 0; d.dodgeCd = 0; } else { d.kx += ux * 1.2; d.kz += uz * 1.2; }
-      w.events.push({ type: p ? 'deflect' : 'block', ...ev }); return true;
+      w.events.push({ type: p ? 'deflect' : 'block', ...ev }); pop(w, s, a, d, ux, uz); return true;
     }
     if (s.spec.fx) { hex(d, s.spec); d.kx += ux * 1.2; d.kz += uz * 1.2; w.events.push({ type: 'hex', waka: s.waka, ...ev }); return true; }
     const head = s.y - d.y > 1.5, r = damage(s.power, atkOf(a, s.mag), defOf(d, s.mag, s.mist), 1, 1, w.rng, head ? 1 : 0);      // 頭に当たれば必ず会心
     d.hp = Math.max(d.floor || 0, d.hp - r.amount); a.hits++; const push = 3.4 * (s.spec.push ?? 1) * sway(d); d.kx += ux * push; d.kz += uz * push; if (s.spec.slow) d.slowT = Math.max(d.slowT, s.spec.slow);
     if (s.spec.burn) { if (d.burnT <= 0) d.burnTick = BURN.every; d.burnT = Math.max(d.burnT, s.spec.burn); d.burnBy = a.id; kindle(w, d.x, d.z, a.id); }
-    hurt(w, a, d, s.spec); w.events.push({ type: fate(d), amount: r.amount, crit: r.crit, head, waka: s.waka, ...ev });
+    pop(w, s, a, d, ux, uz); hurt(w, a, d, s.spec); w.events.push({ type: fate(d), amount: r.amount, crit: r.crit, head, waka: s.waka, ...ev });
     if (s.spec.arc && !w.over) for (const e of foesOf(w, a).filter(e => e !== d && dist(e, d) < s.spec.arc && (s.mist || !barred(w, a.team, d, e))).sort((p, q) => dist(p, d) - dist(q, d)).slice(0, 2)) {      // 雷は、近くの敵2人まで伝わる（威力は半分）
       const n = dist(e, d) || 1, q = damage(s.power * 0.5, atkOf(a, true), defOf(e, true, s.mist), 1, 1, w.rng, 0), far = { waka: s.waka, by: a.id, to: e.id, dir: 'shoot', shot: 'card', from2: d.id, x: e.x, y: 1.2 + e.y, z: e.z, ux: (e.x - d.x) / n, uz: (e.z - d.z) / n };
       e.hp = Math.max(e.floor || 0, e.hp - q.amount); hurt(w, a, e, s.spec);
@@ -360,7 +366,8 @@
   const flyOn = (w, dt) => w.shots.flatMap(s => s.spec.sky ? Array(150).fill([s, 1 / 60]) : [[s, dt]]);
   function stepShots(w, dt0) {
     for (const [s, dt] of flyOn(w, dt0)) {
-      const a = who(w, s.by); if (s.done) continue; if (s.wait > 0) { s.wait -= dt; s.x = a.x; s.z = a.z; continue; }
+      const a = who(w, s.by); if (s.done) continue;
+      if (s.wait > 0) { if (a.state === 'dead' || a.state === 'stagger' || sealed(a)) { s.done = true; continue; } if ((s.wait -= dt) <= 0) { Object.assign(s, aimed(a, s.spec.speed)); w.events.push({ type: 'loose', by: s.by, waka: s.waka }); } continue; }
       const foes = foesOf(w, a); s.t += dt; s.missed ??= [];
       if (s.spec.home && foes.length && s.t > 0.12) {      // 追いかける札は、飛んでいく先にいちばん近い相手を選ぶ
         const v = hyp(s.vx, s.vz), now = Math.atan2(s.vx, s.vz), k = s.spec.home * dt, off = o => Math.abs(wrap(Math.atan2(o.x - s.x, o.z - s.z) - now));
