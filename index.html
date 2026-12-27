@@ -99,10 +99,26 @@
   #tune[hidden] { display:none; } #tune label { display:block; margin:9px 0; } #tune span { float:right; } #tune input { width:100%; accent-color:#fff; }
   #tune button { font-size:13px; padding:6px 12px; }
 a{color:#fff}
+  /* ---------- 起動の画面 ----------
+     緑の板は、刀に沿った斜めの線で上下2枚に分かれていて、準備ができたら切り開いてスタート画面を見せる。
+     読み込みの計算中でもなめらかに動くよう、動かすのは transform と opacity だけにする */
+  #boot { --g:#2f4a35; --s:min(78vmin,720px); position:fixed; inset:0; z-index:20; overflow:hidden; } #boot > div { position:absolute; left:50%; top:50%; width:0; height:0; transform:rotate(-30deg); }
+  #boot u { position:absolute; left:-150vmax; width:300vmax; height:150vmax; background:var(--g); } #boot u.up { bottom:-1px; } #boot u.lo { top:-1px; }
+  #boot svg { position:absolute; left:calc(var(--s) / -2); top:calc(var(--s) / -2); width:var(--s); height:var(--s); overflow:visible; fill:none; stroke:#fff; stroke-width:7; } #boot svg.katana { fill:#fff; stroke:none; animation:bootDraw .6s cubic-bezier(.15,.8,.25,1) both; }
+  #boot svg.up, #boot svg.lo { animation:bootRing .6s ease-out both; } #boot .glint { transform-box:fill-box; transform-origin:center; animation:bootGlint 1.9s .55s ease-in-out infinite both; }
+  #boot i { position:absolute; left:-150vmax; top:-1.5px; width:300vmax; height:3px; background:#fff; opacity:0; } #bootMsg { position:absolute; left:8vw; right:8vw; bottom:7vh; margin:0; text-align:center; font-size:clamp(16px,2.4vh,21px); line-height:1.6; }
+  #boot.cut { pointer-events:none; } #boot.cut .glint, #boot.cut #bootMsg { display:none; } #boot.cut .katana { animation:bootThrust .3s cubic-bezier(.6,0,.9,.5) forwards; } #boot.cut i { animation:bootLine .5s .1s ease-out both; }
+  #boot.cut .up { animation:bootUp .8s .3s cubic-bezier(.7,0,.25,1) both; } #boot.cut .lo { animation:bootLo .8s .3s cubic-bezier(.7,0,.25,1) both; }
+  @keyframes bootDraw { from { opacity:0; transform:translateX(-12vmin); } } @keyframes bootRing { from { opacity:0; transform:scale(.9); } } @keyframes bootGlint { 0%,55%,100% { opacity:0; transform:scale(.1) rotate(-30deg); } 72% { opacity:1; transform:scale(1) rotate(30deg); } }
+  @keyframes bootThrust { to { transform:translateX(130vmax); } } @keyframes bootLine { 0% { opacity:1; transform:scaleX(0); } 45% { opacity:1; transform:none; } 100% { opacity:0; transform:none; } }
+  @keyframes bootUp { from { transform:none; } to { transform:translate(-7vmax,-74vmax); } } @keyframes bootLo { from { transform:none; } to { transform:translate(7vmax,74vmax); } }
+  @media (prefers-reduced-motion:reduce) { #boot *, #boot.cut * { animation:none !important; } #boot .glint { display:none; } #boot.cut { opacity:0; transition:opacity .4s; } }      /* 動きを減らす設定の人には、静かに消す */
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 </head>
-<body>
+<body class="menu">
+<div id="boot" role="status" aria-label="Loading"><div><u class="up"></u><u class="lo"></u><svg class="up" viewBox="-200 -200 400 400"><path d="M-101.9 -20.6A104 104 0 0 1 101.9 -20.6"/></svg><svg class="lo" viewBox="-200 -200 400 400"><path d="M-103.1 13.6A104 104 0 0 0 103.1 13.6"/></svg><i></i>
+<svg class="katana" viewBox="-200 -200 400 400"><path d="M-62.7 -17.1L-47.1 -18.5L-31.5 -19.5L-15.9 -20.0L-0.3 -20.2L15.3 -19.8L30.9 -19.1L46.5 -17.9L62.0 -16.3L77.5 -14.3L92.9 -11.8L108.3 -8.9L123.5 -5.6L138.7 -1.9L153.7 2.2L156.1 3.0L158.3 4.1L160.5 5.4L162.6 7.1L164.5 9.1L166.4 11.4L168.1 14.0L169.8 16.9L171.2 20.2L150.4 13.9L135.7 10.0L120.8 6.6L105.8 3.6L90.8 1.0L75.7 -1.2L60.6 -3.0L45.4 -4.3L30.2 -5.2L15.0 -5.7L-0.3 -5.8L-15.5 -5.5L-30.7 -4.8L-45.9 -3.6L-61.0 -2.0ZM-73.9 -16.8L-64.8 -17.9L-62.9 -0.8L-71.7 0.3ZM-84.5 -25.8L-83.2 -28.0L-80.1 -28.4L-78.3 -26.7L-73.2 11.0L-74.4 13.2L-77.2 13.6L-78.9 11.8ZM-173.1 4.6L-162.3 1.6L-151.5 -1.2L-140.7 -4.0L-129.8 -6.6L-118.9 -9.1L-108.0 -11.5L-97.1 -13.7L-86.1 -15.9L-83.2 2.8L-94.0 4.2L-104.7 5.9L-115.3 7.9L-125.9 10.2L-136.4 12.8L-146.8 15.7L-157.2 18.9L-167.4 22.5L-171.1 20.6L-175.1 8.2Z"/><path fill="#2f4a35" d="M-167.6 12.7L-163.0 6.4L-155.7 9.1L-160.3 15.2ZM-152.8 8.3L-148.1 2.2L-140.9 5.0L-145.7 11.0ZM-138.0 4.3L-133.0 -1.7L-125.9 1.3L-130.9 7.2ZM-123.0 0.7L-117.9 -5.2L-110.9 -1.9L-116.0 3.8ZM-107.9 -2.5L-102.7 -8.2L-95.7 -4.8L-101.0 0.9Z"/><path fill="none" stroke="#2f4a35" stroke-width="1.3" d="M-57.7 -8.4L-40.2 -10.0L-22.6 -10.9L-5.0 -11.4L12.6 -11.3L30.2 -10.6L47.8 -9.3L65.3 -7.6L82.8 -5.2L100.2 -2.3L117.4 1.1L134.6 5.1L151.6 9.6L166.9 17.5M151.6 9.6L155.4 1.7"/><path class="glint" d="M186.9 18.5L171.7 20.3L169.9 35.5L168.1 20.3L152.9 18.5L168.1 16.7L169.9 1.5L171.7 16.7Z"/></svg></div><p id="bootMsg"></p></div>
 <div class="hud bar" id="foe"><b>Enemy</b><div><i></i></div><p class="men" id="theirs"></p><p class="fx" id="fxFoe"></p></div>
 <div class="hud bar" id="me"><b>You<span class="men" id="mine"></span></b><div><i></i></div></div><div class="hud fx" id="fxMe"></div><div class="hud" id="spells"></div><div class="hud" id="aura"></div><div class="hud" id="haze"></div>
 <div class="hud" id="tag">General</div><div class="hud" id="aim"></div>
@@ -171,9 +187,10 @@ a{color:#fff}
 <script src="noh.js"></script>
 <script>
   // 部品を読み込めなかったときに、黙って止まらないようにする
-  setTimeout(() => { if (!window.__ready) document.getElementById('go').textContent = 'Can’t load (internet connection needed)'; }, 20000);
+  const bootSay = s => { const e = document.getElementById('bootMsg'); if (e && !window.__ready) e.textContent = s; };
+  setTimeout(bootSay, 20000, 'This is taking a while. Please check your internet connection.');
 </script>
-<script type="module">
+<script type="module" onerror="bootSay('Can’t load the game. Check your internet connection and reload the page.')">
 import * as THREE from 'three';
 const S = window.Sim, C = S.CFG, $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const RAD = Math.PI / 180;
@@ -1528,13 +1545,20 @@ function titleFrame(real) {
     trailMe.update(me.sword, !s.solo && demo.a.state === 'strike', real); trailFoe.update(foe.sword, demo.b.state === 'strike' && demo.b.dir !== 'shoot', real);
     if (odd = !odd) renderer.shadowMap.needsUpdate = true; paint(scene, camera);
   }
-  if (master) master.gain.value = FEEL.volume; if (p >= 1) { const n = nextOf(); if (n >= 0 && n !== shotN) nextShot(n, true); }
+  drawn = true; if (master) master.gain.value = FEEL.volume; if (p >= 1) { const n = nextOf(); if (n >= 0 && n !== shotN) nextShot(n, true); }
 }
 // 倒れた体・矢・炎・雨・煙を進める。合戦とタイトルの映像で同じものを使う
 function effects(dt) { for (const d of dolls) d.update(dt); stepBits(dt); drawShots(dt); drawWorld(dt); drawLoot(dt); stepPit(dt); drawRites(dt); stepRings(dt); stepRain(dt); wading(dt); stepPuffs(dt); }
 function newBattle() { go('pause'); $('menu').hidden = true; mode = 'over'; become(fighterKind()); start(); }
 
+/* 起動の画面を切り開く。始められて、最初の映像も描けてから。映像だけが遅いときは、1.5秒で待つのをやめる */
+let lifted = false, drawn = false, readyAt = 0;
+function lift() {
+  const t = performance.now(); if (lifted || !window.__ready) return; readyAt ||= t; if (t < 900 || !drawn && mode === 'menu' && t - readyAt < 1500) return;      // t < 900: 刀が収まりきる前に切らない
+  lifted = true; $('boot').classList.add('cut'); setTimeout(() => $('boot').remove(), 1400);
+}
 function frame(real) {
+  lift();
   if (mode === 'menu' || mode === 'page') { clock += real; if (page !== 'stage' && window.__ready) preparing = chore(); else if (!window.__ready) ask(); land.update(clock); mode === 'menu' ? titleFrame(real) : pageFrame(real); return; }
   const run = mode === 'play' || mode === 'end' || mode === 'over';
   clock += real; land.update(clock); nudge *= Math.exp(-8 * real);
