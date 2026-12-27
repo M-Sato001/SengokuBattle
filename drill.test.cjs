@@ -96,4 +96,5 @@ test('練習場の味方は、ふだんは戦わず、鬨の声の間だけ攻�
   for (const f of g.w.all) if (f.team && !f.lead) { f.hp = 0; f.state = 'dead'; } g.run(3.4); assert.equal(g.w.all.filter(f => !f.team && !f.lead).length, 2); assert.equal(g.w.all.filter(f => f.team && !f.lead && S.alive(f)).length, 3);
 });
 test('豊年踊りの課題では、体力が半分に減ってから始まる', () => { const g = dojo('noumin', { skipTo: 'dance' }); g.run(0.1); assert.equal(g.w.a.hp, 62); g.run(1.6, (g, i) => ({ rite: i === 0 ? 'dance' : undefined })); assert.equal(g.d.done.dance, 'ok'); assert.equal(g.w.a.hp, 62 + S.RITES.dance.heal); });
-test('画面に出す名前と説明は、すべて英語', () => { const s = JSON.stringify([D.lessonsFor('kuge'), ...['samurai', 'ashigaru', 'noumin'].map(k => D.lessonsFor(k)), S.WAKA, S.ITEMS, S.ARTS]); assert.ok(!/[\u3000-\u30ff\u3400-\u9fff\uff01-\uff5e]/.test(s), s.match(/.{0,20}[\u3000-\u30ff\u3400-\u9fff].{0,20}/)?.[0]); });
+test('画面に出す名前と説明は英語。和歌の文だけは日本語', () => { const s = JSON.stringify([D.lessonsFor('kuge'), ...['samurai', 'ashigaru', 'noumin'].map(k => D.lessonsFor(k)), S.WAKA.map(({ uta, ...k }) => k), S.ITEMS, S.ARTS]); assert.ok(!/[\u3000-\u30ff\u3400-\u9fff\uff01-\uff5e]/.test(s), s.match(/.{0,20}[\u3000-\u30ff\u3400-\u9fff].{0,20}/)?.[0]);
+  for (const k of S.WAKA) for (const u of k.uta) assert.match(u, /^[\u3040-\u309f\u3005\u4e00-\u9fff]{3,8}$/, k.name); });

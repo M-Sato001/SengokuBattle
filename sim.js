@@ -86,24 +86,25 @@
   });
   /* 和歌。公家が詠む。番号は 0 攻撃・1 デバフ・2 バフ・3 回復で、詠むたびに同じ番号の次の歌へ替わる
      speed があれば札が飛び、なければ自分に効く。威力は MAT と MDF で決まる。cast: 詠み終わるまでの秒数。詠み終わると、どの番号も BREATH 秒は詠めない（息継ぎ）
-     fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の英訳（自作）の全文で、画面には上の句を出す */
+     sky: 札を飛ばさず、離れた所に空から落とす。詠み終わった瞬間に、狙った先へ必ず落ちる
+     fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の全文で、画面には上の句を出す。画面の文字は英語だが、和歌と札だけは日本語（ユーザー指定） */
   const BREATH = 1.5;      // 息継ぎ。どの和歌も、詠み終わってから次を詠み始められるまでの秒数
   const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, mud: 0.65, dash: 1.5, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
   const WAKA = [
-    { key: 0, name: 'Fire', note: 'Sets the target ablaze', cast: 0.3, power: 13, speed: 16, burn: 2, uta: ['Even the age of gods', 'never heard of such a sight', 'on Tatsuta River', 'its water dyed and bound', 'in deep autumn crimson'], by: 'Ariwara no Narihira' },
-    { key: 0, name: 'Thunder', note: 'Fast, jumps to others', cast: 0.3, power: 16, speed: 45, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['A faint roll of thunder', 'echoes in the distance', 'and clouds gather', 'If only the rain would fall', 'and keep you here with me'], by: 'Man’yoshu, Book 11' },
-    { key: 0, name: 'Ice', note: 'Splits in 3 and slows', cast: 0.3, power: 7.5, speed: 18, n: 3, spread: 0.07, slow: 2, uta: ['Out on Tago shore', 'I look up, and there it is', 'pure white', 'On the high peak of Fuji', 'the snow keeps falling'], by: 'Yamabe no Akahito' },
-    { key: 0, name: 'Blast', note: 'Knocks enemies back', cast: 0.3, power: 16, speed: 14, push: 6, fat: 0.3, uta: ['The moment it blows', 'the autumn grass and trees', 'bend and wither', 'No wonder the mountain wind', 'is what we call a storm'], by: 'Fun’ya no Yasuhide' },
-    { key: 1, name: 'Slow', note: 'Slows the enemy', cast: 0.3, speed: 16, home: 3, fx: 'slow', time: 9, uta: ['In the swift rapids', 'a boulder splits the stream', 'into two', 'Though we are parted now', 'I know we will meet again'], by: 'Emperor Sutoku' },
-    { key: 1, name: 'Attack Down', note: 'Lowers enemy attack', cast: 0.3, speed: 16, home: 3, fx: 'weak', time: 12, uta: ['The blossoms’ color', 'has faded away', 'all in vain', 'while I watched the long rain', 'and my years went by'], by: 'Ono no Komachi' },
-    { key: 1, name: 'Defense Down', note: 'Lowers enemy defense', cast: 0.3, speed: 16, home: 3, fx: 'frail', time: 12, uta: ['In the fierce wind', 'waves crash on the rock', 'and they alone', 'are broken to pieces', 'as I am by this love'], by: 'Minamoto no Shigeyuki' },
-    { key: 1, name: 'Disarm', note: 'Stops weapon use', cast: 0.3, speed: 16, home: 3, fx: 'seal', time: 4, uta: ['The waterfall’s sound', 'stopped long, long ago', 'and even so', 'its name still flows on', 'and is heard to this day'], by: 'Fujiwara no Kinto' },
-    { key: 2, name: 'Speed Up', note: 'Makes you faster', cast: 0.35, fx: 'haste', time: 15, uta: ['Over the wide sea', 'toward the countless islands', 'I have rowed out', 'Go and tell them at home', 'you boats of the fishermen'], by: 'Ono no Takamura' },
-    { key: 2, name: 'Attack Up', note: 'Raises your attack', cast: 0.35, fx: 'might', time: 15, uta: ['The fires that guards light', 'at the palace gate', 'blaze by night', 'and fade away by day', 'and so it is with my heart'], by: 'Onakatomi no Yoshinobu' },
-    { key: 2, name: 'Defense Up', note: 'Raises your defense', cast: 0.35, fx: 'ward', time: 15, uta: ['In the dead of night', 'a false rooster’s crow', 'may fool others', 'but the gate of Osaka', 'will never let you through'], by: 'Sei Shonagon' },
-    { key: 2, name: 'Mist', note: 'Ignores enemy defense', cast: 0.35, fx: 'mist', time: 12, uta: ['At the break of dawn', 'the mist on Uji River', 'thins and parts', 'and one by one appear', 'the stakes in the shallows'], by: 'Fujiwara no Sadayori' },
-    { key: 3, name: 'Barrier', note: 'Raises a wall of light', cast: 0.5, wall: true, uta: ['Eight clouds rise', 'An eightfold fence in Izumo', 'to shelter my wife', 'I build an eightfold fence', 'Oh, that eightfold fence'], by: 'Susanoo (Kojiki)' },
-    { key: 3, name: 'Heal', note: 'Restores 40 HP', cast: 0.6, heal: 40, uta: ['All for your sake', 'I walk the spring fields', 'picking young greens', 'while on my sleeves', 'the snow keeps falling'], by: 'Emperor Koko' },
+    { key: 0, name: 'Fire', note: 'Sets the target ablaze', cast: 0.3, power: 13, speed: 16, burn: 2, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
+    { key: 0, name: 'Thunder', note: 'Fast, jumps to others', cast: 0.3, power: 16, speed: 45, sky: true, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['鳴る神の', '少しとよみて', 'さし曇り', '雨も降らぬか', '君を留めむ'], by: 'Man’yoshu, Book 11' },
+    { key: 0, name: 'Ice', note: 'Splits in 3 and slows', cast: 0.3, power: 7.5, speed: 18, n: 3, spread: 0.07, slow: 2, uta: ['田子の浦に', 'うち出でてみれば', '白妙の', '富士の高嶺に', '雪は降りつつ'], by: 'Yamabe no Akahito' },
+    { key: 0, name: 'Blast', note: 'Knocks enemies back', cast: 0.3, power: 16, speed: 14, push: 6, fat: 0.3, uta: ['吹くからに', '秋の草木の', 'しをるれば', 'むべ山風を', '嵐といふらむ'], by: 'Fun’ya no Yasuhide' },
+    { key: 1, name: 'Slow', note: 'Slows the enemy', cast: 0.3, speed: 16, home: 3, fx: 'slow', time: 9, uta: ['瀬を早み', '岩にせかるる', '滝川の', 'われても末に', '逢はむとぞ思ふ'], by: 'Emperor Sutoku' },
+    { key: 1, name: 'Attack Down', note: 'Lowers enemy attack', cast: 0.3, speed: 16, home: 3, fx: 'weak', time: 12, uta: ['花の色は', '移りにけりな', 'いたづらに', 'わが身世にふる', 'ながめせしまに'], by: 'Ono no Komachi' },
+    { key: 1, name: 'Defense Down', note: 'Lowers enemy defense', cast: 0.3, speed: 16, home: 3, fx: 'frail', time: 12, uta: ['風をいたみ', '岩うつ波の', 'おのれのみ', 'くだけて物を', '思ふころかな'], by: 'Minamoto no Shigeyuki' },
+    { key: 1, name: 'Disarm', note: 'Stops weapon use', cast: 0.3, speed: 16, home: 3, fx: 'seal', time: 4, uta: ['滝の音は', '絶えて久しく', 'なりぬれど', '名こそ流れて', 'なほ聞こえけれ'], by: 'Fujiwara no Kinto' },
+    { key: 2, name: 'Speed Up', note: 'Makes you faster', cast: 0.35, fx: 'haste', time: 15, uta: ['わたの原', '八十島かけて', '漕ぎ出でぬと', '人には告げよ', '海人の釣舟'], by: 'Ono no Takamura' },
+    { key: 2, name: 'Attack Up', note: 'Raises your attack', cast: 0.35, fx: 'might', time: 15, uta: ['みかきもり', '衛士のたく火の', '夜は燃え', '昼は消えつつ', '物をこそ思へ'], by: 'Onakatomi no Yoshinobu' },
+    { key: 2, name: 'Defense Up', note: 'Raises your defense', cast: 0.35, fx: 'ward', time: 15, uta: ['夜をこめて', '鳥のそら音は', 'はかるとも', 'よに逢坂の', '関はゆるさじ'], by: 'Sei Shonagon' },
+    { key: 2, name: 'Mist', note: 'Ignores enemy defense', cast: 0.35, fx: 'mist', time: 12, uta: ['朝ぼらけ', '宇治の川霧', 'たえだえに', 'あらはれわたる', '瀬々の網代木'], by: 'Fujiwara no Sadayori' },
+    { key: 3, name: 'Barrier', note: 'Raises a wall of light', cast: 0.5, wall: true, uta: ['八雲立つ', '出雲八重垣', '妻籠みに', '八重垣作る', 'その八重垣を'], by: 'Susanoo (Kojiki)' },
+    { key: 3, name: 'Heal', note: 'Restores 40 HP', cast: 0.6, heal: 40, uta: ['君がため', '春の野に出でて', '若菜摘む', 'わが衣手に', '雪は降りつつ'], by: 'Emperor Koko' },
   ];
   const SPELLS = [0, 1, 2, 3].map(k => WAKA.filter(s => s.key === k));      // 番号ごとの、替わっていく順番
   const spellOf = (f, k) => SPELLS[k][f.turn[k]];      // その番号で、次に詠む歌
@@ -334,9 +335,10 @@
   }
   const cure = f => { f.burnT = f.slowT = f.fx.weak = f.fx.frail = f.fx.seal = 0; };
   const kindle = (w, x, z, by) => { for (const q of w.zones) if (q.kind === 'oil' && hyp(q.x - x, q.z - z) < q.r) ignite(w, q, by); };      // 炎の札は、油に火をつける
+  const fallAt = (w, s, x, z) => w.events.push({ type: 'land', by: s.by, shot: s.kind, waka: s.waka, x, y: levelAt(w, x, z), z, vx: s.vx, vy: s.vy, vz: s.vz });      // だれにも当たらなかった雷が落ちる
   function strikeShot(w, s, a, d) {      // 当たったときの処理。false なら、そのまま飛んでいく
-    const v = hyp(s.vx, s.vz) || 1, ux = s.vx / v, uz = s.vz / v, ev = { by: a.id, to: d.id, dir: 'shoot', shot: s.kind, x: s.x, y: s.y, z: s.z, ux, uz };
-    if (d.state === 'dodge' && d.t <= CFG.dodgeSafe) { s.missed.push(d.id); w.events.push({ type: 'evade', ...ev }); return false; }
+    const v = hyp(s.vx, s.vz) || 1, ux = s.vx / v, uz = s.vz / v, ev = { by: a.id, to: d.id, dir: 'shoot', shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, ux, uz };
+    if (d.state === 'dodge' && d.t <= CFG.dodgeSafe) { s.missed.push(d.id); w.events.push({ type: 'evade', ...ev }); if (s.spec.sky) fallAt(w, s, s.x, s.z); return !!s.spec.sky; }      // 雷は、避けた所に落ちる
     const from = Math.abs(wrap(d.yaw - Math.atan2(ux, uz))) * 180 / Math.PI;      // 飛んできた方を向いているか
     if (d.guard && from <= CFG.guardArc && !s.spec.pierce && !s.mist) {
       const p = d.canParry && d.guardT <= CFG.parryWindow; if (p) { d.lock = 0; d.dodgeCd = 0; } else { d.kx += ux * 1.2; d.kz += uz * 1.2; }
@@ -354,9 +356,11 @@
     }
     return true;
   }
-  function stepShots(w, dt) {
-    for (const s of w.shots) {
-      const a = who(w, s.by); if (s.wait > 0) { s.wait -= dt; s.x = a.x; s.z = a.z; continue; }
+  // 雷は、放った瞬間に、狙った線の先（人・木・壁・地面・戦場の端）まで一気にたどって、そこへ落とす
+  const flyOn = (w, dt) => w.shots.flatMap(s => s.spec.sky ? Array(150).fill([s, 1 / 60]) : [[s, dt]]);
+  function stepShots(w, dt0) {
+    for (const [s, dt] of flyOn(w, dt0)) {
+      const a = who(w, s.by); if (s.done) continue; if (s.wait > 0) { s.wait -= dt; s.x = a.x; s.z = a.z; continue; }
       const foes = foesOf(w, a); s.t += dt; s.missed ??= [];
       if (s.spec.home && foes.length && s.t > 0.12) {      // 追いかける札は、飛んでいく先にいちばん近い相手を選ぶ
         const v = hyp(s.vx, s.vz), now = Math.atan2(s.vx, s.vz), k = s.spec.home * dt, off = o => Math.abs(wrap(Math.atan2(o.x - s.x, o.z - s.z) - now));
@@ -377,7 +381,7 @@
       if (s.y <= levelAt(w, s.x, s.z)) {
         if (w.land) { let lo = 0, hi = 1; const k = Math.min(1, wall), x = s.x - mx * k, y = s.y - my * k, z = s.z - mz * k; for (let i = 0; i < 7; i++) { const u = (lo + hi) / 2; if (y + my * k * u <= levelAt(w, x + mx * k * u, z + mz * k * u)) hi = u; else lo = u; } s.x = x + mx * k * hi; s.z = z + mz * k * hi; }      // 地面にちょうど当たった所まで戻す
         s.y = levelAt(w, s.x, s.z); s.done = true; if (s.spec.burn) kindle(w, s.x, s.z, s.by); w.events.push({ type: 'land', by: s.by, shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz }); }
-      else if (s.t > 3 || hyp(s.x, s.z) > 45) s.done = true;
+      else if (s.spec.sky ? hyp(s.x, s.z) > w.arena : s.t > 3 || hyp(s.x, s.z) > 45) { s.done = true; if (s.spec.sky) { const k = w.arena / hyp(s.x, s.z); fallAt(w, s, s.x * k, s.z * k); } }
     }
     w.shots = w.shots.filter(s => !s.done);
   }
@@ -948,6 +952,8 @@
     if (o.state === 'strike' && b.seen !== 'strike' && d < far0 && !(shot && (d < 1.6 || o.weapon === 'gun')) && f.state === 'idle' && rng() < b.lv.guard) {
       b.guardT = 0.35 + rng() * 0.35; b.parry = rng() < b.lv.parry;
     }
+    // 雷も、放たれてからでは間に合わない。詠んでいるのに気づいた者は、落ちる直前に受ける
+    if (!(o.state === 'ready' && o.chant?.sky)) b.hark = undefined; else if ((b.hark ??= rng() < b.lv.guard) && f.state === 'idle' && b.guardT <= 0 && readyTime(o) - o.t < 0.12) { b.guardT = 0.35 + rng() * 0.35; b.parry = rng() < b.lv.parry; }
     // 居合と突きは、放たれてからでは間に合わない。納めた・引いたのを見て気づいた者は、手を止めて下がり、放つ直前に受ける
     if (o.state !== 'rite' || !FEATS[o.rite]?.strike) b.wary = undefined; else if (d < farOf(o.rite) + 0.6 && (b.wary ??= rng() < b.lv.guard * 0.8) && f.state === 'idle' && b.guardT <= 0) { b.seen = o.state; if (castTime(o) - o.t > 0.1) { inp.mz = -0.5; return inp; } b.guardT = 0.4; b.parry = rng() < b.lv.parry; }
     b.seen = o.state;
@@ -995,7 +1001,7 @@
   // 飛び道具を持ったとき: 離れて、狙って、放つ。近づかれたら刀などに持ち替える
   function snipe(b, f, o, rng, dt, inp, d, rel) {
     const g = arm(f), k = g.shot || (f.chant?.speed ? f.chant : spellOf(f, 0)), slap = !!g.cast && !f.chant;
-    const v = k.speed, T = d / v, L = b.foe ? (T + b.lv.still) * Math.min(1, b.lv.lead + (b.track || 0)) : T * 0.7, lx = o.x + o.vx * L - f.x, lz = o.z + o.vz * L - f.z,      // L 秒先の居場所を狙う
+    const T = k.sky ? 0 : d / k.speed, L = b.foe ? (T + b.lv.still) * Math.min(1, b.lv.lead + (b.track || 0)) : T * 0.7, lx = o.x + o.vx * L - f.x, lz = o.z + o.vz * L - f.z,      // L 秒先の居場所を狙う
       aim = wrap(f.yaw - Math.atan2(-lx, -lz)) + (f.state === 'ready' ? b.err[0] : 0);
     if (!slap || f.state !== 'ready') inp.yaw = wrap(f.yaw - clamp(aim, -4 * dt, 4 * dt));
     inp.pitch = Math.atan2(o.y + 1.15 - EYE - f.y + 0.5 * (k.g || 0) * T * T, d) + b.err[1];
@@ -1055,7 +1061,7 @@
       else if (!m) { g.lost = (g.lost || 0) + dt; if (g.lost > GAZE.seek) { m = closer(foes); g.seek = true; } }      // 視界に誰もいなければ、少し待ってから、いちばん近い敵へ振り向く
     }
     if (m && m.id !== g.mark) g.ease = g.out = 0; g.mark = m ? m.id : null; if (!m) return; g.ease = Math.min(1, (g.ease || 0) + dt / 0.25);      // 相手が変わったら、ゆっくり動き出す
-    const d = Math.max(0.6, dist(f, m)), k = f.state === 'rite' && ARTS[f.rite].shot ? ARTS[f.rite].shot : arm(f).shot || (arm(f).cast ? f.chant?.speed ? f.chant : spellOf(f, 0) : null), T = k ? d / k.speed : 0, soft = 1 - Math.exp(-GAZE.follow * dt), turn = (f.state === 'strike' ? 1 : GAZE.turn) * dt * lerp(0.15, 1, g.ease);      // 振っている間はあまり曲げない。敵の避けが効くように
+    const d = Math.max(0.6, dist(f, m)), k = f.state === 'rite' && ARTS[f.rite].shot ? ARTS[f.rite].shot : arm(f).shot || (arm(f).cast ? f.chant?.speed ? f.chant : spellOf(f, 0) : null), T = k && !k.sky ? d / k.speed : 0, soft = 1 - Math.exp(-GAZE.follow * dt), turn = (f.state === 'strike' ? 1 : GAZE.turn) * dt * lerp(0.15, 1, g.ease);      // 振っている間はあまり曲げない。敵の避けが効くように
     const throwing = f.state === 'use' && ITEMS[f.using].throws, pitch = throwing ? lob(w, f, Math.atan2(f.x - m.x, f.z - m.z), clamp(d + 0.3, 1.4, 7.8)) : k ? Math.atan2(m.y + 1.15 - EYE - f.y + 0.5 * (k.g || 0) * T * T, d) : clamp(Math.atan2(m.y + 1.3 - EYE - f.y, d), -0.3, 0.3);
     look.yaw = wrap(look.yaw - clamp(wrap(look.yaw - Math.atan2(f.x - m.x, f.z - m.z)) * soft, -turn, turn)); look.pitch += clamp((pitch - look.pitch) * soft, -turn, turn);
   }

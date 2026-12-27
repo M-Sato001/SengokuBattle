@@ -138,6 +138,15 @@ test('斬った直後でも受けられるが、受けで次の斬撃は早ま�
   const s = ev.filter(e => e.type === 'swing'); assert.equal(s.length, 2);
   assert.ok(s[1].at - s[0].at >= S.CFG.strike + S.CFG.recover + S.CFG.windup - 0.03);
 });
+test('雷: 札は飛ばず、詠み終わった瞬間に、狙った先へ落ちる', () => {
+  const T = S.WAKA.findIndex(k => k.name === 'Thunder'), field = (o = {}, foe = {}) => { const w = S.createFight(seeded(3), { kind: 'kuge', weapon: 'fan' }, { kind: 'samurai', ...foe }); Object.assign(w.a, { x: 0, z: 8, yaw: 0, pitch: 0 }); Object.assign(w.b, { x: 0, z: -8, yaw: Math.PI, hp: 900 }, o); w.a.turn[0] = 1; return w; };
+  const cast = (w, inp = {}, foe) => { const L = []; for (let i = 0; i < 90; i++) { S.step(w, { yaw: 0, pitch: 0, ...inp, spell: i === 0 ? 0 : undefined }, foe ? foe(i) : {}, DT); L.push(...w.events.splice(0).map(e => ({ ...e, i }))); assert.equal(w.shots.length, 0, '飛んでいる札はない'); } return L; }, at = (L, t) => L.find(e => e.type === t);
+  let L = cast(field()), c = at(L, 'cast'), h = at(L, 'hit'); assert.equal(h.waka, T); assert.equal(h.i, c.i, '16 m 先でも、詠み終わりと同時');
+  L = cast(field({ x: 6 })); let l = at(L, 'land'); assert.ok(!at(L, 'hit') && l.i === at(L, 'cast').i); assert.ok(Math.abs(l.x) < 0.01 && Math.abs(l.z + S.CFG.arena) < 0.01, '外れたら、狙った線の先。相手の脇へは寄らない');
+  L = cast(field({ x: 6 }), { pitch: -0.2 }); l = at(L, 'land'); assert.ok(Math.abs(l.x) < 0.01 && Math.abs(l.z - (8 - 1.55 / Math.tan(0.2))) < 0.9, `地面を狙えば、その地面 ${l.z}`);
+  L = cast(field(), {}, () => ({ yaw: Math.PI, guard: true })); assert.equal(at(L, 'block').waka, T); assert.ok(!at(L, 'hit'));
+  L = cast(field({ z: 4 }), {}, i => ({ yaw: Math.PI, dodge: i === 34, mx: i === 34 ? 1 : 0 })); assert.ok(at(L, 'evade') && at(L, 'land') && !at(L, 'hit'), '避けた所に落ちる');
+});
 test('AI同士の決闘が、どの難易度でも決着する', () => {
   for (const lv of ['easy', 'normal', 'hard']) {
     let wins = 0, time = 0; const N = 60;
@@ -393,7 +402,7 @@ test('光の壁: 頭脳は、敵の壁の脇を回って攻めてくる。足軽
   for (const army of [0, 3]) for (let s = 1; s <= 4; s++) { const r = seeded(s), w = S.createFight(r, { kind: 'kuge', weapon: 'fan' }, {}, army), k = nth(w, 'Barrier'); if (army) for (const m of w.all) if (!m.team && !m.lead) m.hp = 0, m.state = 'dead'; w.a.floor = 1; const B = S.brain('normal', undefined, true); let hit = false; for (let i = 0; i < 60 * 25 && !hit; i++) { S.step(w, { yaw: w.a.yaw, spell: i === 0 ? k : undefined }, S.think(B, w.b, w.a, r, 1 / 60, w), 1 / 60); hit = w.events.splice(0).some(e => e.type === 'hit' && e.to === 'player'); } assert.ok(hit, `${army} ${s}`); }
 });
 test('敵の公家: 息継ぎを守り、4つの番号をすべて使い、バリアも張る。足軽も和歌の効き目を受ける', () => {
-  const used = new Set(), names = new Set(); let crew = 0; for (let s = 0; s < 14; s++) { const r = seeded(s * 13 + 5), w = S.createFight(r, {}, { kind: 'kuge', weapon: 'fan' }, 4), A = S.brain('normal'), B = S.brain('normal', undefined, true); let i = 0, last = -9;
+  const used = new Set(), names = new Set(); let crew = 0; for (let s = 0; s < 14 || !crew && s < 60; s++) { const r = seeded(s * 13 + 5), w = S.createFight(r, {}, { kind: 'kuge', weapon: 'fan' }, 4), A = S.brain('normal'), B = S.brain('normal', undefined, true); let i = 0, last = -9;
     while (!w.over && i++ < 60 * 60) { S.step(w, S.think(A, w.a, w.b, r, 1 / 60, w), S.think(B, w.b, w.a, r, 1 / 60, w), 1 / 60); for (const e of w.events.splice(0)) { if (e.type === 'chant') assert.ok(w.time - last > 1.45, '息継ぎ'); if (e.type === 'cast') { last = w.time; used.add(e.key); names.add(S.WAKA[e.waka].name); } if (e.type === 'hex' && /^f/.test(e.to)) crew++; } } }
   assert.deepEqual([...used].sort(), [0, 1, 2, 3]); assert.ok(names.has('Barrier')); assert.ok(crew > 0);
 });

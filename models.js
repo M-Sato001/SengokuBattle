@@ -308,8 +308,8 @@
     let cardKeep; const props = {
       card() {      // 和歌の札
         const g = new THREE.Group(); if (cardKeep) { add(g, ...cardKeep, 0, 0.12, 0); return g; }      // 絵と形は1つを使い回す
-        const t = canvasTex(160, 512, (x, w, h) => { x.fillStyle = '#26305e'; x.fillRect(0, 0, w, h); x.fillStyle = '#7a2f4e'; x.fillRect(0, 0, w, 70); x.fillStyle = '#d8b566'; for (let i = 0; i < 60; i++) x.fillRect(Math.random() * w, Math.random() * h, 5, 5); x.strokeStyle = '#b98d3c'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = '#fff'; x.font = '600 27px "Segoe UI","Helvetica Neue",Arial,sans-serif'; x.rotate(Math.PI / 2);
-          ['On a day in spring, when the light', 'is so calm, why do the cherry', 'blossoms fall so restlessly'].forEach((s, c) => x.fillText(s, 84, 40 - w + c * 44, 412)); });
+        const t = canvasTex(160, 512, (x, w, h) => { x.fillStyle = '#26305e'; x.fillRect(0, 0, w, h); x.fillStyle = '#7a2f4e'; x.fillRect(0, 0, w, 70); x.fillStyle = '#d8b566'; for (let i = 0; i < 60; i++) x.fillRect(Math.random() * w, Math.random() * h, 5, 5); x.strokeStyle = '#b98d3c'; x.lineWidth = 6; x.strokeRect(3, 3, w - 6, h - 6); x.fillStyle = '#fff'; x.font = '600 34px "Yu Gothic UI","Yu Gothic","Hiragino Sans",Meiryo,sans-serif'; x.textAlign = 'center';
+          ['ひさかたの光のどけき', '春の日にしづ心なく', '花の散るらむ'].forEach((s, c) => [...s].forEach((k, i) => x.fillText(k, w - 32 - c * 46, 112 + c * 24 + i * 37))); });      // 縦書き。英語の画面の中でも、札は日本語
         cardKeep = [new THREE.BoxGeometry(0.075, 0.24, 0.0022), std(0xffffff, { map: t, roughness: 0.85 })]; add(g, ...cardKeep, 0, 0.12, 0); return g;
       },
     };
