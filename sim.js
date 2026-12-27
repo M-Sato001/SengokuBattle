@@ -187,7 +187,7 @@
     const stats = CLASSES[kind];
     return { id, kind, team, lead, floor: 0, taken: 0, downs: 0, struck: [], burnBy: null, x, z, y: 0, g: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw, hp: stats.hp, stats, pace: Math.sqrt(stats.spd / SAMURAI.spd) * (heavy ? HEAVY : 1),
       state: 'idle', t: 0, stun: 0, short: false, dir: WEAPONS[weapon].combo[0], pitch: 0, loads: {}, slowT: 0, fx: { haste: 0, might: 0, ward: 0, mist: 0, weak: 0, frail: 0, seal: 0, brace: 0, dash: 0, zeal: 0, firm: 0 },
-      turn: [0, 0, 0, 0], breath: 0, chant: null, spellQ: null, spellT: 0, rites: Object.fromEntries(artsOf(kind).map(k => [k, 0])), jab: false, jabAt: 0, jabbed: -9, slot: 0, file: 0, skill: null, slid: false, rite: null, riteQ: null, riteQT: 0, wet: false, mud: false, wade: false, weapon, swapTo: null, swapT: 0, windup: WEAPONS[weapon].windup, hitDone: false,
+      turn: [0, 0, 0, 0], breath: 0, chant: null, spellQ: null, spellT: 0, last: [null, null, null, null], heldK: undefined, holdT: 0, repeat: false, rites: Object.fromEntries(artsOf(kind).map(k => [k, 0])), jab: false, jabAt: 0, jabbed: -9, slot: 0, file: 0, skill: null, slid: false, rite: null, riteQ: null, riteQT: 0, wet: false, mud: false, wade: false, weapon, swapTo: null, swapT: 0, windup: WEAPONS[weapon].windup, hitDone: false,
       wantReady: false, wantRelease: false, queueT: 0,
       lock: 0, riposte: 0, counter: false, guardKey: false, through: false, dodgeQ: 0, dodgeCd: 0, dodgeX: 0, dodgeZ: 0, combo: 0, comboT: 9,
       guard: false, guardT: 0, guardOffT: 9, canParry: false, blocks: [], flinchT: 9, hits: 0,
@@ -324,9 +324,12 @@
   }
   // 詠めないときは、その理由
   const refuseSpell = f => !arm(f).cast ? 'none' : sealed(f) ? 'seal' : f.breath > 0 ? 'rest' : null;
-  // 詠み終わったとき。ここで息継ぎが始まり、同じ番号の次の歌へ替わる
+  /* 長押し。和歌のキーを LINGER 秒押し続けると、その番号で直前に詠んだ歌を、離すまで息継ぎのたびに繰り返す。順番は進まない。敵の頭脳は使わない
+     押した瞬間に次の歌を詠み始め、長押しだと分かったところで直前の歌へ替える。だから、短く押したときに遅れは出ない */
+  const LINGER = 0.22, again = (f, k) => f.heldK === k && f.holdT >= LINGER && !!f.last[k];
+  // 詠み終わったとき。ここで息継ぎが始まり、同じ番号の次の歌へ替わる（長押しなら替わらない）
   function recite(w, f) {
-    const k = f.chant, ev = { type: 'cast', by: f.id, waka: WAKA.indexOf(k), key: k.key }; f.breath = BREATH; f.turn[k.key] = (f.turn[k.key] + 1) % SPELLS[k.key].length;
+    const k = f.chant, ev = { type: 'cast', by: f.id, waka: WAKA.indexOf(k), key: k.key, again: f.repeat }; f.breath = BREATH; f.last[k.key] = k; if (!f.repeat) f.turn[k.key] = (f.turn[k.key] + 1) % SPELLS[k.key].length;
     if (k.speed) ev.n = shoot(w, f);
     else if (k.heal) { const h = f.hp; f.hp = Math.min(f.stats.hp, f.hp + k.heal); ev.amount = Math.round(f.hp - h); }
     else if (k.wall) { const [b, gone] = raise(w, f); ev.wall = b.id; if (gone) ev.gone = gone.id; }
@@ -615,10 +618,13 @@
       f.rite = f.riteQ; f.riteQ = null; f.guard = false; f.wantReady = f.wantRelease = false; setState(f, 'rite'); w.events.push({ type: 'rite', by: f.id, rite: f.rite }); }
     if (f.state === 'rite' && f.t >= castTime(f)) { setState(f, 'idle'); perform(w, f, f.rite); }
     // 和歌。詠み終わる前に斬られたり、回避や受けを出したりすると、詠めずに終わる（息継ぎはいらず、歌も替わらない）
-    if (inp.skip !== undefined && f.kind === 'kuge' && f.state !== 'dead') { const k = inp.skip; f.turn[k] = (f.turn[k] + 1) % SPELLS[k].length; w.events.push({ type: 'skip', by: f.id, key: k, waka: WAKA.indexOf(spellOf(f, k)) }); }      // 詠まずに、その番号を次の歌へ進める。代償はない。詠んでいる途中や息継ぎの間でもできる。敵の頭脳は使わない
+    if (f.heldK !== inp.held) { f.heldK = inp.held; f.holdT = 0; } else if (inp.held !== undefined) f.holdT += dt;
+    const keep = inp.held !== undefined && again(f, inp.held) ? inp.held : null;
+    if (keep !== null && f.state === 'ready' && f.chant && f.chant.key === keep && !f.repeat) { f.chant = f.last[keep]; f.repeat = true; f.t = Math.min(f.t, readyTime(f) - 0.15); w.events.push({ type: 'again', by: f.id, key: keep, waka: WAKA.indexOf(f.chant) }); }
     if (inp.spell !== undefined) { const why = refuseSpell(f); if (why && !(why === 'rest' && f.breath < 0.4)) w.events.push({ type: 'refuse', by: f.id, spell: inp.spell, why }); else { f.spellQ = inp.spell; f.spellT = 0.5; } } else f.spellT -= dt;
     if (f.spellQ !== null && f.spellT <= 0) f.spellQ = null;
-    if (f.spellQ !== null && ['idle', 'recover'].includes(f.state) && !refuseSpell(f)) { f.chant = spellOf(f, f.spellQ); f.spellQ = null; f.guard = false; f.wantReady = f.wantRelease = f.counter = false; f.through = !!inp.guard; f.dir = 'shoot'; setState(f, 'ready'); w.events.push({ type: 'chant', by: f.id, waka: WAKA.indexOf(f.chant), key: f.chant.key }); }
+    if (keep !== null && f.spellQ === null && !inp.guard && !inp.dodge && !w.over && ['idle', 'recover'].includes(f.state) && !refuseSpell(f)) { f.spellQ = keep; f.spellT = 0.5; }
+    if (f.spellQ !== null && ['idle', 'recover'].includes(f.state) && !refuseSpell(f)) { f.repeat = f.spellQ === keep; f.chant = f.repeat ? f.last[keep] : spellOf(f, f.spellQ); f.spellQ = null; f.guard = false; f.wantReady = f.wantRelease = f.counter = false; f.through = !!inp.guard; f.dir = 'shoot'; setState(f, 'ready'); w.events.push({ type: 'chant', by: f.id, waka: WAKA.indexOf(f.chant), key: f.chant.key, again: f.repeat }); }
     if (inp.pressed && (sealed(f) || jammed(f)) && w.time - (f.sealAt ?? -9) > 0.7) { f.sealAt = w.time; w.events.push({ type: 'refuse', by: f.id, why: sealed(f) ? 'seal' : 'jam' }); }      // 武器を封じられている
     // 早押しは覚えておく。斬っている間に押した分は必ず次の一撃になり、よろめき中や回避中の分は0.5秒まで有効
     if (f.wantReady && f.wantRelease && f.queueT > 0.5 && f.state !== 'ready') f.wantReady = f.wantRelease = false;
@@ -1078,7 +1084,7 @@
     look.yaw = wrap(look.yaw - clamp(wrap(look.yaw - Math.atan2(f.x - m.x, f.z - m.z)) * soft, -turn, turn)); look.pitch += clamp((pitch - look.pitch) * soft, -turn, turn);
   }
 
-  const Sim = { SIZE, READ, gaze, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
+  const Sim = { LINGER, again, SIZE, READ, gaze, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
     damage, bearing, dist, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

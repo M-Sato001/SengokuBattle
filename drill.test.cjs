@@ -16,7 +16,7 @@ const onRing = (key, off = 0) => { let last = 9, on = 0; return g => { const r =
 
 test('課題は身分に合ったものだけが並ぶ', () => {
   const ids = (k, a) => D.lessonsFor(k, a).map(l => l.id); assert.ok(ids('samurai').includes('shoot') && !ids('samurai').some(i => i.startsWith('waka'))); assert.ok(!ids('noumin').includes('shoot'));
-  assert.deepEqual(ids('kuge'), ['move', 'look', 'slap', 'waka0', 'waka1', 'waka2', 'waka3', 'pass', 'jump', 'guard', 'parry', 'dodge', 'tab']); assert.ok(!ids('samurai', false).includes('tab'));
+  assert.deepEqual(ids('kuge'), ['move', 'look', 'slap', 'waka0', 'waka1', 'waka2', 'waka3', 'repeat', 'jump', 'guard', 'parry', 'dodge', 'tab']); assert.ok(!ids('samurai', false).includes('tab'));
 });
 test('課題は上から順に出て、できると少し間をおいて次へ進む', () => {
   const g = dojo(); g.run(0.1); assert.equal(g.d.now.id, 'move'); g.run(1.6, () => ({ mx: 1 })); assert.equal(g.d.done.move, 'ok'); g.run(1); assert.equal(g.d.now.id, 'look'); g.d.turn = 3; g.run(1.1); assert.equal(g.d.now.id, 'cut');
@@ -60,7 +60,7 @@ test('公家は、番号を押すだけで4つの和歌の課題が順に済み�
   const g = dojo('kuge', { skipTo: 'waka0' }), at = []; g.run(40, (g, i) => { const k = g.d.now?.id.startsWith('waka') ? +g.d.now.id.slice(4) : undefined; if (k !== at.at(-1)) at.push(k); return { spell: k !== undefined && i % 20 === 0 ? k : undefined, pitch: -0.08 }; });
   for (let k = 0; k < 4; k++) assert.equal(g.d.done['waka' + k], 'ok', String(k)); assert.deepEqual(at.filter(k => k !== undefined), [0, 1, 2, 3]); assert.equal(new Set(g.ev.filter(e => e.type === 'cast').map(e => e.waka)).size, 14);
 });
-test('和歌を飛ばす課題は、3回飛ばすとできたことになる', () => { const g = dojo('kuge', { skipTo: 'pass' }); g.run(0.2); assert.equal(g.d.now.id, 'pass'); g.run(1, (g, i) => ({ skip: i % 20 === 0 && i < 60 ? i / 20 : undefined })); assert.equal(g.d.done.pass, 'ok'); });
+test('同じ和歌を繰り返す課題は、長押しで2回詠むとできたことになる', () => { const g = dojo('kuge', { skipTo: 'repeat' }); g.run(0.2); assert.equal(g.d.now.id, 'repeat'); g.run(6.5, (g, i) => ({ spell: i === 0 ? 0 : undefined, held: 0, yaw: 0 })); assert.equal(g.d.done.repeat, 'ok'); });
 test('氷は3つに分かれて当たっても、1回と数える', () => { const g = dojo('kuge', { skipTo: 'waka0' }); g.run(0.1); g.w.a.turn[0] = 2; g.run(1.2, (g, i) => ({ spell: i === 0 ? 0 : undefined, pitch: -0.08 })); assert.equal(g.ev.filter(e => e.type === 'hit' && e.shot).length, 3); assert.equal(g.d.got.waka0, 1); });
 test('扇子で5回叩くと済む', () => {
   const g = dojo('kuge', { skipTo: 'slap' }); g.run(5, g => ({ mz: S.dist(g.w.a, g.w.b) > 1.3 ? 1 : 0, pressed: true })); assert.equal(g.d.done.slap, 'ok');

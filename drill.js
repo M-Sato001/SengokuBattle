@@ -15,7 +15,7 @@
     { id: 'waka1', key: ['waka1'], name: 'Debuff waka', how: 'Lower your partner’s speed, attack and defense, then disarm them. Land 4.', need: 4, only: 'kuge' },
     { id: 'waka2', key: ['waka2'], name: 'Buff waka', how: 'Raise your speed, attack and defense, then call the mist that ignores defense. Recite 4.', need: 4, only: 'kuge' },
     { id: 'waka3', key: ['waka3'], name: 'Protection waka', how: 'First raise a wall of light that only you and your allies can pass. Then heal, as your HP was cut in half. Recite 2.', need: 2, only: 'kuge' },
-    { id: 'pass', key: ['pass', 'waka0'], name: 'Skip a waka', how: 'Hold {pass} and press any waka key. It moves on to its next poem without reciting. Skip 3.', need: 3, only: 'kuge' },
+    { id: 'repeat', key: ['waka0'], name: 'Repeat a waka', how: 'Recite once, then hold the same key. You recite that poem again instead of the next one. Repeat 2.', need: 2, only: 'kuge' },
     { id: 'jump', key: ['jump'], name: 'Jump', how: 'Jump once.', need: 1 },
     { id: 'swap', key: ['swap'], name: 'Switch weapons', how: 'Each press moves to the next weapon. Press twice.', need: 2, not: 'kuge' },
     { id: 'shoot', key: ['Left click', 'attack'], name: 'Aim and shoot', how: 'Press {swap} for the longbow or matchlock. Hold to aim, release to shoot. Land 1.', need: 1, only: 'samurai' },
@@ -104,7 +104,7 @@
     if (mine && (e.type === 'hit' || e.type === 'fall')) { if (e.shot === 'torch' || e.shot === 'stone') gain(d, e.shot); else if (e.jab) gain(d, 'brace'); else if (e.shot === 'card') { if (e.waka !== d.last) gain(d, 'waka0'); d.last = e.waka; } else if (e.shot === 'arrow' || e.shot === 'ball') gain(d, 'shoot'); else if (!e.shot) { gain(d, 'cut'); gain(d, 'slap'); if (e.feat) gain(d, e.feat); } }
     if (mine && e.type === 'hex') gain(d, 'waka1'); if (mine && e.type === 'cast' && e.key > 1) gain(d, 'waka' + e.key);      // 氷は3つに分かれて当たるので、同じ歌は1回と数える
     if (mine && e.type === 'rited' && !['torch', 'stone', 'brace', 'dash', 'iai', 'thrust', 'firm'].includes(e.rite) && (e.hits || [0]).length) gain(d, e.rite); if (e.jab && e.type === 'hit' && e.to === 'enemy') gain(d, 'brace');      // 味方の槍が止めても、できたと数える
-    if (mine) { const id = { swap: 'swap', skip: 'pass', eat: 'eat', spark: 'fire', loot: 'loot' }[e.type]; if (id) gain(d, id); if (e.type === 'dodge') d.slid = w.time; }
+    if (mine) { const id = { swap: 'swap', eat: 'eat', spark: 'fire', loot: 'loot' }[e.type]; if (id) gain(d, id); if (e.type === 'dodge') d.slid = w.time; if (e.type === 'cast' && e.again) gain(d, 'repeat'); }
     if (e.type === 'spill') gain(d, 'oil'); if (e.type === 'boom') gain(d, 'bomb');
     if (!me || e.shot) return;
     if (e.type === 'block' || e.type === 'break') { gain(d, 'guard'); if (timing && d.now.id === 'parry') tip(w.a.canParry ? 'Too early' : 'Let go, wait a moment, then press'); }

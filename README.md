@@ -27,9 +27,9 @@
 | G | 受け（火球・雷の和歌と、火縄銃の弾は防げない） |
 | V | 回避 |
 | Space | ジャンプ |
-| C | 武器の持ち替え（公家は、押しながら 1〜4 で、その番号の和歌を1つ飛ばす） |
+| C | 武器の持ち替え |
 | Tab | 狙う相手の切り替え |
-| 1〜4 | 身分ごとの技 |
+| 1〜4 | 身分ごとの技（公家は、長押しで直前と同じ和歌を繰り返す） |
 | 5〜0 | 道具 |
 | Esc | 一時停止 |
 
@@ -48,5 +48,7 @@ node --test
 ```
 
 ## 音源について
+
+和歌の崩し字は、[Yuji Hentaigana Akari](https://fonts.google.com/specimen/Yuji+Hentaigana+Akari)（変体仮名）、[Liu Jian Mao Cao](https://fonts.google.com/specimen/Liu+Jian+Mao+Cao)（草書）、[Yuji Mai](https://fonts.google.com/specimen/Yuji+Mai) で表示しています。どれも SIL Open Font License 1.1 の書体で、和歌に出る字だけを Google Fonts から読み込みます。読み込めないときは明朝体で表示します。
 
 画面が切り替わるときの拍子木の音は、NaruIDEA さんの「[火の用心！雅楽の拍子木](https://opentracks.com/se/detail/1252)」（OpenTracks）です。このゲームの中で使うために組み込んでいるもので、**取り出しや再配布はできません**。

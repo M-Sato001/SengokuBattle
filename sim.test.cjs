@@ -315,14 +315,19 @@ test('和歌: 詠み終わる前に斬られるか、受けや回避を出すと
   for (const inp of [{ guard: true }, { dodge: true }]) { const w = poet(9), ev = run(w, 1, i => ({ ...say(0)(i), ...(i === 15 ? inp : {}) })); assert.equal(got(ev, 'cast').length, 0); assert.equal(w.a.breath, 0); assert.equal(w.a.turn[0], 0); assert.equal(w.a.chant, null); }
   const w = poet(1.6), ev = run(w, 1, say(3), i => ({ pressed: i === 0, released: true, dir: 'diag' })); assert.ok(got(ev, 'hit').length); assert.equal(got(ev, 'cast').length, 0); assert.equal(w.a.turn[3], 0);
 });
-test('和歌を飛ばす: 詠まずに、その番号だけ次の歌へ進む。最後まで行くと最初に戻り、息継ぎは要らない', () => {
-  const w = poet(12), order = []; w.b.z = -40; for (let i = 0; i < 5; i++) { const ev = run(w, DT, () => ({ skip: 0 })); order.push(S.spellOf(w.a, 0).name); assert.deepEqual(got(ev, 'skip').map(e => [e.by, e.key, S.WAKA[e.waka].name]), [['player', 0, order.at(-1)]]); }
-  assert.deepEqual(order, ['Thunder', 'Ice', 'Blast', 'Fire', 'Thunder']); assert.deepEqual(w.a.turn, [1, 0, 0, 0]); assert.equal(w.a.breath, 0); assert.equal(w.a.state, 'idle');
-  const ev = run(w, 0.6, say(0)); assert.equal(S.WAKA[got(ev, 'cast')[0].waka].name, 'Thunder'); assert.ok(w.a.breath > 0.5); const b = w.a.breath; run(w, DT, () => ({ skip: 3 })); assert.equal(S.spellOf(w.a, 3).name, 'Heal'); assert.ok(w.a.breath < b, '息継ぎの間も飛ばせて、長くはならない');
+const casts = ev => got(ev, 'cast').map(e => S.WAKA[e.waka].name + (e.again ? '*' : '')), press = (k, from, sec) => i => { const t = i * DT; return { spell: i === Math.round(from / DT) ? k : undefined, held: t >= from - 1e-9 && t < from + sec ? k : undefined, pitch: -0.08 }; };
+test('長押し: 直前に詠んだ歌を、離すまで息継ぎのたびに繰り返す。順番は進まない', () => {
+  const w = poet(12); w.b.z = -40; assert.deepEqual(casts(run(w, 2.2, press(0, 0, 0.08))), ['Fire']); assert.deepEqual(w.a.turn, [1, 0, 0, 0]);
+  const ev = run(w, 4, press(0, 0, 4)); assert.deepEqual(casts(ev), ['Fire*', 'Fire*', 'Fire*'], '次は雷の番でも、火球を繰り返す'); assert.deepEqual(w.a.turn, [1, 0, 0, 0]); const t = got(ev, 'cast').map(e => e.at); assert.ok(t[0] < 0.5 && t[1] - t[0] > S.BREATH + 0.25, '息継ぎは短くならない');
+  run(w, 2); assert.deepEqual(casts(run(w, 2.2, press(0, 0, 0.08))), ['Thunder'], '短く押せば、順番の続き'); assert.deepEqual(casts(run(w, 0.8, press(0, 0, 0.8))), ['Thunder*']);
 });
-test('和歌を飛ばす: 詠んでいる歌はそのまま出て、その次の歌が1つ飛ぶ。公家でなければ何も起きない', () => {
-  const w = poet(12); run(w, 0.1, say(0)); assert.equal(w.a.chant.name, 'Fire'); run(w, DT, () => ({ skip: 0 })); const ev = run(w, 0.6); assert.equal(S.WAKA[got(ev, 'cast')[0].waka].name, 'Fire'); assert.equal(S.spellOf(w.a, 0).name, 'Ice');
-  const d = duel(12); assert.equal(got(run(d, 0.2, () => ({ skip: 0 })), 'skip').length, 0);
+test('長押し: 短く押したときに遅れは出ない。まだ詠んでいない番号は、ふつうに詠んでから繰り返す', () => {
+  const at = sec => { const w = poet(12); w.b.z = -40; w.a.last[0] = S.WAKA[3]; return got(run(w, 1, press(0, 0, sec)), 'cast')[0]; }; assert.ok(Math.abs(at(0.1).at - 0.3) < 0.02); assert.equal(S.WAKA[at(0.1).waka].name, 'Fire'); assert.equal(S.WAKA[at(0.5).waka].name, 'Blast'); assert.ok(at(0.5).at < 0.45);
+  const w = poet(12); w.b.z = -40; assert.deepEqual(casts(run(w, 3.6, press(1, 0, 3.6))), ['Slow', 'Slow*']); assert.deepEqual(casts(run(w, 3.9, press(3, 2, 0.1))), ['Barrier']);
+});
+test('長押し: 息継ぎの間から押していても、終わると直前の歌が出る。受けている間は出ず、公家でなければ何も起きない', () => {
+  const w = poet(12); w.b.z = -40; run(w, 0.4, press(0, 0, 0.08)); assert.ok(w.a.breath > 1); assert.deepEqual(casts(run(w, 2, press(0, 0.2, 1.8))), ['Fire*']); run(w, 2);
+  assert.deepEqual(casts(run(w, 1.5, i => ({ held: 0, guard: true }))), []); const d = duel(12); assert.equal(got(run(d, 2, () => ({ held: 0 })), 'chant').length, 0);
 });
 test('和歌: 公家でなければ詠めない', () => { const w = duel(5); assert.equal(got(run(w, 1, say(0)), 'refuse')[0].why, 'none'); });
 test('左クリックは、いつでも扇子で叩く', () => { const ev = run(poet(1.4), 1, () => ({ pressed: true, released: true, combo: true })); assert.ok(got(ev, 'swing').length > 3); assert.equal(got(ev, 'cast').length, 0); });
