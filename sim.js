@@ -88,20 +88,21 @@
      speed があれば札が飛び、なければ自分に効く。威力は MAT と MDF で決まる。cast: 詠み終わるまでの秒数。詠み終わると、どの番号も BREATH 秒は詠めない（息継ぎ）
      sky: 札を飛ばさず、離れた所に空から落とす。詠み終わった瞬間に、狙った先へ必ず落ちる
      pierce: 受けても弾いても防げない。避けるか、光の壁でなら防げる（火球と雷。ユーザー指定）
+     fat: 弾の大きさ。当たる範囲（ふつうは 0.12 m）を、この分だけ広げる
      pop: 人に当たると小さく爆発し、r m 以内の敵を押しのける（ダメージは増えない）
      luck: この割合で、もう1発出る  gap: 次の1発までの間（秒）。毎回くじで決まり、放つたびに、そのとき向いている方へ飛ぶ。途中でよろめくと、残りは出ない
      fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の全文で、画面には上の句を出す。画面の文字は英語だが、和歌と札だけは日本語（ユーザー指定） */
   const BREATH = 1.5;      // 息継ぎ。どの和歌も、詠み終わってから次を詠み始められるまでの秒数
   const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, mud: 0.65, dash: 1.5, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
   const WAKA = [
-    { key: 0, name: 'Fire', note: 'Can’t be guarded, explodes', cast: 0.3, power: 13, speed: 16, pierce: true, burn: 2, pop: { r: 1.6, push: 3 }, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
+    { key: 0, name: 'Fire', note: 'Can’t be guarded, explodes', cast: 0.3, power: 13, speed: 32, fat: 0.12, pierce: true, burn: 2, pop: { r: 1.6, push: 3 }, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
     { key: 0, name: 'Thunder', note: 'Can’t be guarded, spreads', cast: 0.3, power: 16, speed: 45, sky: true, pierce: true, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['鳴る神の', '少しとよみて', 'さし曇り', '雨も降らぬか', '君を留めむ'], by: 'Man’yoshu, Book 11' },
-    { key: 0, name: 'Ice', note: 'Splits in 3 and slows', cast: 0.3, power: 7.5, speed: 18, n: 3, spread: 0.07, slow: 2, uta: ['田子の浦に', 'うち出でてみれば', '白妙の', '富士の高嶺に', '雪は降りつつ'], by: 'Yamabe no Akahito' },
-    { key: 0, name: 'Blast', note: '2 or 3 shots, knocks back', cast: 0.3, power: 8, speed: 14, push: 4, fat: 0.3, n: 2, luck: 0.35, gap: [0.12, 0.42], uta: ['吹くからに', '秋の草木の', 'しをるれば', 'むべ山風を', '嵐といふらむ'], by: 'Fun’ya no Yasuhide' },
-    { key: 1, name: 'Slow', note: 'Slows the enemy', cast: 0.3, speed: 16, home: 3, fx: 'slow', time: 9, uta: ['瀬を早み', '岩にせかるる', '滝川の', 'われても末に', '逢はむとぞ思ふ'], by: 'Emperor Sutoku' },
-    { key: 1, name: 'Attack Down', note: 'Lowers enemy attack', cast: 0.3, speed: 16, home: 3, fx: 'weak', time: 12, uta: ['花の色は', '移りにけりな', 'いたづらに', 'わが身世にふる', 'ながめせしまに'], by: 'Ono no Komachi' },
-    { key: 1, name: 'Defense Down', note: 'Lowers enemy defense', cast: 0.3, speed: 16, home: 3, fx: 'frail', time: 12, uta: ['風をいたみ', '岩うつ波の', 'おのれのみ', 'くだけて物を', '思ふころかな'], by: 'Minamoto no Shigeyuki' },
-    { key: 1, name: 'Disarm', note: 'Stops weapon use', cast: 0.3, speed: 16, home: 3, fx: 'seal', time: 4, uta: ['滝の音は', '絶えて久しく', 'なりぬれど', '名こそ流れて', 'なほ聞こえけれ'], by: 'Fujiwara no Kinto' },
+    { key: 0, name: 'Ice', note: 'Splits in 3 and slows', cast: 0.3, power: 7.5, speed: 36, fat: 0.12, n: 3, spread: 0.07, slow: 2, uta: ['田子の浦に', 'うち出でてみれば', '白妙の', '富士の高嶺に', '雪は降りつつ'], by: 'Yamabe no Akahito' },
+    { key: 0, name: 'Blast', note: '2 or 3 shots, knocks back', cast: 0.3, power: 8, speed: 28, push: 4, fat: 0.3, n: 2, luck: 0.35, gap: [0.12, 0.42], uta: ['吹くからに', '秋の草木の', 'しをるれば', 'むべ山風を', '嵐といふらむ'], by: 'Fun’ya no Yasuhide' },
+    { key: 1, name: 'Slow', note: 'Slows the enemy', cast: 0.3, speed: 32, home: 6, fx: 'slow', time: 9, uta: ['瀬を早み', '岩にせかるる', '滝川の', 'われても末に', '逢はむとぞ思ふ'], by: 'Emperor Sutoku' },
+    { key: 1, name: 'Attack Down', note: 'Lowers enemy attack', cast: 0.3, speed: 32, home: 6, fx: 'weak', time: 12, uta: ['花の色は', '移りにけりな', 'いたづらに', 'わが身世にふる', 'ながめせしまに'], by: 'Ono no Komachi' },
+    { key: 1, name: 'Defense Down', note: 'Lowers enemy defense', cast: 0.3, speed: 32, home: 6, fx: 'frail', time: 12, uta: ['風をいたみ', '岩うつ波の', 'おのれのみ', 'くだけて物を', '思ふころかな'], by: 'Minamoto no Shigeyuki' },
+    { key: 1, name: 'Disarm', note: 'Stops weapon use', cast: 0.3, speed: 32, home: 6, fx: 'seal', time: 4, uta: ['滝の音は', '絶えて久しく', 'なりぬれど', '名こそ流れて', 'なほ聞こえけれ'], by: 'Fujiwara no Kinto' },
     { key: 2, name: 'Speed Up', note: 'Makes you faster', cast: 0.35, fx: 'haste', time: 15, uta: ['わたの原', '八十島かけて', '漕ぎ出でぬと', '人には告げよ', '海人の釣舟'], by: 'Ono no Takamura' },
     { key: 2, name: 'Attack Up', note: 'Raises your attack', cast: 0.35, fx: 'might', time: 15, uta: ['みかきもり', '衛士のたく火の', '夜は燃え', '昼は消えつつ', '物をこそ思へ'], by: 'Onakatomi no Yoshinobu' },
     { key: 2, name: 'Defense Up', note: 'Raises your defense', cast: 0.35, fx: 'ward', time: 15, uta: ['夜をこめて', '鳥のそら音は', 'はかるとも', 'よに逢坂の', '関はゆるさじ'], by: 'Sei Shonagon' },
@@ -371,10 +372,10 @@
       const a = who(w, s.by); if (s.done) continue;
       if (s.wait > 0) { if (a.state === 'dead' || a.state === 'stagger' || sealed(a)) { s.done = true; continue; } if ((s.wait -= dt) <= 0) { Object.assign(s, aimed(a, s.spec.speed)); w.events.push({ type: 'loose', by: s.by, waka: s.waka }); } continue; }
       const foes = foesOf(w, a); s.t += dt; s.missed ??= [];
-      if (s.spec.home && foes.length && s.t > 0.12) {      // 追いかける札は、飛んでいく先にいちばん近い相手を選ぶ
+      if (s.spec.home && foes.length && s.t > 0.06) {      // 追いかける札は、飛んでいく先にいちばん近い相手を選ぶ
         const v = hyp(s.vx, s.vz), now = Math.atan2(s.vx, s.vz), k = s.spec.home * dt, off = o => Math.abs(wrap(Math.atan2(o.x - s.x, o.z - s.z) - now));
         let d = foes.find(o => o.id === s.mark); if (!d) { d = foes.reduce((p, q) => off(q) < off(p) ? q : p); s.mark = d.id; }
-        const y = now + clamp(wrap(Math.atan2(d.x - s.x, d.z - s.z) - now), -k, k); s.vx = Math.sin(y) * v; s.vz = Math.cos(y) * v; s.vy += clamp((d.y + 1.15 - s.y) * 6 - s.vy, -8 * dt, 8 * dt); }
+        const y = now + clamp(wrap(Math.atan2(d.x - s.x, d.z - s.z) - now), -k, k); s.vx = Math.sin(y) * v; s.vz = Math.cos(y) * v; s.vy += clamp((d.y + 1.15 - s.y) * 12 - s.vy, -32 * dt, 32 * dt); }
       s.vy -= (s.spec.g || 0) * dt; const mx = s.vx * dt, my = s.vy * dt, mz = s.vz * dt;
       let wall = 2; for (const b of w.solids) { const u = meet(b, s.x, s.z, s.x + mx, s.z + mz, s.mag ? 0.06 : 0); if (u < wall && s.y + my * u < b.h + levelAt(w, s.x + mx * u, s.z + mz * u)) wall = u; }      // 木や壁に当たる所
       let light = null; if (!s.mist) for (const b of w.bars[a.team]) { const u = meet(b, s.x, s.z, s.x + mx, s.z + mz, s.mag ? 0.06 : 0); if (u < wall && s.y + my * u < topOf(b) + levelAt(w, s.x + mx * u, s.z + mz * u)) { wall = u; light = b; } }      // 敵の光の壁に当たる所
