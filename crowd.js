@@ -7,7 +7,7 @@
   root.Crowd = function ({ THREE, M, S, scene, camera, limb, shoulder, elbow, gait, strideOf, hipAim, twistOf, groundY, slopeAt, sinkOn, EX, Pose, gripAt, drop }) {
     const V = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), UP = V(0, 1, 0);
     // ROOM: 片方の軍の人数の上限（画面で選べる最大）
-    const ROOM = 8, PARTS = ['torso', 'head', 'hat', 'uL', 'lL', 'uR', 'lR', 'tL', 'sL', 'fL', 'tR', 'sR', 'fR', 'spear'], FEET = { fL: 'sL', fR: 'sR' };
+    const ROOM = 20, PARTS = ['torso', 'head', 'hat', 'uL', 'lL', 'uR', 'lR', 'tL', 'sL', 'fL', 'tR', 'sR', 'fR', 'spear'], FEET = { fL: 'sL', fR: 'sR' };
     const body = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), shiny = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.15 });
     const SPECK = new THREE.Matrix4().makeScale(0.0005, 0.0005, 0.0005); let used = false;      // 最初の合戦の頭で止まらないよう、それまでは見えない大きさで1人ずつ描いておく
     const sides = [{ color: 0x8f1f18, sign: -1 }, { color: 0x23406b, sign: 1 }].map(o => {

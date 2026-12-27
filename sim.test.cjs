@@ -589,7 +589,7 @@ const spam = (n, rest, o = {}) => { const r = seeded(o.seed || 1), w = S.createF
 test('休まず振り続けると、敵の大将は拍子を読んで、弾くか避ける', () => { let read = 0, stopped = 0; for (let s = 1; s <= 10; s++) { const { ev } = spam(99, 0, { seed: s }); read += ev.filter(e => e.type === 'read').length; stopped += ev.filter(e => (e.type === 'parry' && e.by === 'player') || (e.type === 'evade' && e.to === 'enemy')).length; } assert.ok(read >= 20, `読み${read}`); assert.ok(stopped >= read * 0.6, `読み${read} 防ぎ${stopped}`); });
 test('2回斬って間をあける戦い方は、読まれない', () => { for (let s = 1; s <= 10; s++) assert.equal(spam(2, 1.6, { seed: s }).ev.filter(e => e.type === 'read').length, 0); });
 test('拍子を読んで弾いたあと、敵はよろめいている間に斬り返す', () => { let n = 0, back = 0; for (let s = 1; s <= 12; s++) { const { ev } = spam(99, 0, { seed: s }); for (const p of ev.filter(e => e.type === 'parry' && e.by === 'player' && e.at < 5 && ev.some(q => q.type === 'read' && q.at <= e.at && q.at > e.at - 0.3))) { n++; back += ev.some(e => e.type === 'hit' && e.by === 'enemy' && e.at > p.at && e.at < p.at + 0.85); } } assert.ok(n >= 10 && back >= n * 0.9, `弾き${n} 斬り返し${back}`); });
-test('弱い敵ほど、読まれにくい', () => { const c = lv => { let n = 0; for (let s = 1; s <= 25; s++) n += spam(3, 1.3, { seed: s, lv, sec: 5 }).ev.filter(e => e.type === 'read').length; return n; }, e = c('easy'), h = c('hard'); assert.ok(e < h * 0.7, `弱い${e} 強い${h}`); });
+test('弱い敵ほど、読まれにくい', () => { const c = lv => { let n = 0; for (let s = 1; s <= 80; s++) n += spam(3, 1.3, { seed: s, lv, sec: 5 }).ev.filter(e => e.type === 'read').length; return n; }, e = c('easy'), h = c('hard'); assert.ok(e < h * 0.7, `弱い${e} 強い${h}`); });
 test('扇子で叩く手数と、足軽の頭脳は、読みに関わらない', () => { assert.equal(spam(99, 0, { kind: 'kuge', weapon: 'fan' }).ev.filter(e => e.type === 'read').length, 0); assert.equal(S.CREW.read, undefined); });
 
 test('追っていた敵が横へ飛びのいて視界から出ても、待たずに追う', () => { const s = watch(field([[0, -1.5], [0.5, -7]]), 0.5); assert.equal(s.g.mark, s.es[0].id); Object.assign(s.es[0], { x: 2, z: 0.2 }); watch(s, 0.45); assert.equal(s.g.mark, s.es[0].id); assert.ok(facing(s, s.es[0]) < 0.2, facing(s, s.es[0])); });
@@ -641,9 +641,18 @@ test('豊年踊りと一味神水は、近くの味方にも効き、敵には�
   run(w, 1.4, does('oath')); assert.ok(w.a.fx.might > 7 && w.a.fx.ward > 7 && pal.fx.might > 7 && pal.fx.ward > 7); assert.equal(far.fx.might + w.b.fx.might, 0);
 });
 test('豊年踊りは、体力の上限を超えない', () => { const w = farm(); w.a.hp = 110; run(w, 1.4, does('dance')); assert.equal(w.a.hp, w.a.stats.hp); });
+test('敵の大将は、技か道具を使ったら、難易度ごとの秒数だけ次を使わない。止められたら、使ったことにせず、すぐやり直せる。道具の回数にも上限がある。油に火をつける続き技だけは例外', () => {
+  const lv = l => S.LEVELS[l]; assert.ok(lv('easy').lull > lv('normal').lull && lv('normal').lull > lv('hard').lull); assert.ok(lv('easy').uses < lv('normal').uses && lv('normal').uses < lv('hard').uses);
+  let total = 0, chains = 0; for (const l of ['easy', 'normal', 'hard']) for (const [kind, weapon] of [['samurai', 'katana'], ['ashigaru', 'spear'], ['noumin', 'hoe']]) for (let s = 0; s < 5; s++) {
+    const r = seeded(s * 7 + 2), w = S.createFight(r, { kind: 'samurai' }, { kind, weapon, items: S.pack(6, 4, r) }, s % 2 * 4), A = S.brain('normal'), B = S.brain(l, undefined, true); let was = null, end = -99, last = null, used = 0, had = 0; w.a.floor = 1; w.b.floor = 1;
+    for (let i = 0; i < 60 * 40; i++) { S.step(w, S.think(A, w.a, w.b, r, 1 / 60, w), S.think(B, w.b, w.a, r, 1 / 60, w), 1 / 60); w.events.length = 0; const f = w.b, now = f.state === 'rite' ? f.rite : f.state === 'use' ? f.using : null;
+      if (now && !was) { had = f.items[now]; const chain = now === 'flint' && last === 'oil'; total++; if (chain) chains++; else { assert.ok(w.time - end > (last ? lv(l).lull : 0.5) - 0.1, `${l} ${kind} ${last}→${now} ${(w.time - end).toFixed(2)}秒`); if (f.state === 'use') assert.ok(used < lv(l).uses, `${l} ${kind} 道具${used + 1}回目`); } } if (was && !now) { const item = was in S.ITEMS, done = item ? (f.items[was] || 0) < had : f.rites[was] > 0; end = w.time; last = done ? was : null; if (done && item) used++; } was = now; } }
+  assert.ok(total > 60, `${total}回`); assert.ok(chains > 0, '続き技が出ない');
+});
+test('自分の頭脳（練習やタイトルの映像で動く味方側）には、敵の手加減がかからない', () => { const w = S.createFight(seeded(1), { kind: 'ashigaru', weapon: 'spear' }), b = S.brain('hard'); w.a.state = 'rite'; w.a.rite = 'dash'; S.think(b, w.a, w.b, seeded(1), DT, w); assert.equal(b.lullT, 0); });
 test('農民の頭脳は、4つの儀式をどれも使う。侍と足軽は、自分の身分の技だけを使う', () => {
   const seen = (kind, weapon, foe, N = 16) => { const n = {}; for (let s = 1; s <= N; s++) { const r = seeded(s), w = S.createFight(r, { kind: 'samurai', weapon: foe[s % foe.length] }, { kind, weapon }, s % 2 * 3), A = S.brain('normal', w.a.weapon === 'gun' ? ['gun', 'katana'] : undefined), B = S.brain('normal', undefined, true); for (let i = 0; i < 60 * 40 && !w.over; i++) { S.step(w, S.think(A, w.a, w.b, r, 1 / 60, w), S.think(B, w.b, w.a, r, 1 / 60, w), 1 / 60); for (const e of w.events.splice(0)) if (e.type === 'rited') n[e.rite] = (n[e.rite] || 0) + 1; } } return n; };
-  const n = seen('noumin', 'hoe', ['gun', 'katana']); for (const k in S.RITES) assert.ok(n[k] >= 2, `${k} ${n[k]}`); const q = seen('samurai', 'katana', ['katana', 'spear']); assert.deepEqual(Object.keys(q).filter(k => !S.FEATS[k]), []);
+  const n = seen('noumin', 'hoe', ['gun', 'katana'], 40); for (const k in S.RITES) assert.ok(n[k] >= 2, `${k} ${n[k]}`); const q = seen('samurai', 'katana', ['katana', 'spear'], 40); assert.deepEqual(Object.keys(q).filter(k => !S.FEATS[k]), []);
   const m = seen('ashigaru', 'spear', ['bow', 'gun', 'bow', 'katana'], 40); for (const k in m) assert.ok(S.FEATS[k] || S.TACTICS[k], k); for (const k in S.TACTICS) assert.ok(m[k] >= 2, `${k} ${m[k]}`); for (const k in S.FEATS) assert.ok(q[k] >= 2, `${k} ${q[k]}`);      // 足軽は、4つの戦法を使う
 });
 /* ---------- 足軽: 戦法 ---------- */
@@ -685,6 +694,17 @@ test('槍衾: 味方の足軽が左右に並び、大将が動けば付いてい
 });
 test('槍衾: 味方の列も、突っ込んできた足軽を突く', () => { const w = foot(24, {}, {}, 3); let i = 0; const e = w.all.filter(f => f.team && !f.lead); for (const f of e) Object.assign(f, { mind: null, z: -20 }); run(w, 2, does('brace')); const l = w.all.find(f => f.slot === 1); Object.assign(e[0], { x: l.x, z: l.z - 4, yaw: Math.PI }); let hit = false; for (; i < 240 && !hit; i++) { e[0].vz = 4; S.step(w, { yaw: 0 }, {}, DT); hit = w.events.splice(0).some(q => q.jab && q.type !== 'swing' && q.by === l.id && q.to === e[0].id); } assert.ok(hit); });
 test('早駆け: 数秒だけ、とても速く走れる', () => { const go = k => { const w = foot(4); w.b.x = 15; const z = w.a.z; run(w, 1.2, i => ({ yaw: 0, mz: 1, rite: i ? undefined : k })); return [z - w.a.z, w]; }, [d, w] = go('dash'), [n] = go(); assert.ok(d > n * 1.35, `${d} ${n}`); run(w, S.TACTICS.dash.time); assert.equal(w.a.fx.dash, 0); });
+test('合戦の足軽は、3人から20人まで1人単位で選べる。8人を超えたら後ろに列を重ね、誰とも重ならない', () => {
+  assert.deepEqual([S.SIZE.min, S.SIZE.max], [3, 20]);
+  for (let n = S.SIZE.min; n <= S.SIZE.max; n++) { const w = S.createFight(seeded(n), {}, {}, n); for (const t of [0, 1]) { const l = w.all.filter(f => !f.lead && f.team === t); assert.equal(l.length, n); assert.ok(l.every(f => Math.abs(f.x) < 7.5)); assert.equal(new Set(l.map(f => Math.round((Math.abs(f.z) - 4.6) / 2 - 0.2))).size, Math.ceil(n / S.SIZE.row)); }
+    for (const p of w.all) { assert.ok(Math.hypot(p.x, p.z) < S.CFG.arena - 2); for (const q of w.all) assert.ok(p === q || S.dist(p, q) > 1.4, `${n}人 ${p.id} ${q.id} ${S.dist(p, q)}`); } }
+});
+test('槍衾: 20人いれば、8人ずつ3列に重なって並ぶ。大将が動けば、列ごと付いていく', () => {
+  const w = foot(20, {}, {}, 20); for (const f of w.all) if (f.team && !f.lead) { f.mind = null; Object.assign(f, { z: -21 }); } Object.assign(w.b, { z: -22 }); w.a.fx.brace = 0; run(w, 4.2, does('brace')); const l = w.all.filter(f => !f.lead && !f.team);
+  assert.deepEqual([0, 1, 2].map(r => l.filter(f => f.file === r).length), [8, 8, 4]); for (const r of [0, 1, 2]) assert.equal(new Set(l.filter(f => f.file === r).map(f => f.slot)).size, r < 2 ? 8 : 4);
+  const off = yaw => Math.max(...l.map(f => { const dx = f.x - w.a.x, dz = f.z - w.a.z; return Math.hypot(dx * Math.cos(yaw) - dz * Math.sin(yaw) - f.slot * S.JAB.gap, -dx * Math.sin(yaw) - dz * Math.cos(yaw) - (S.JAB.ahead - f.file * S.JAB.deep)); })); assert.ok(off(0) < 0.5, `ずれ${off(0)}`);
+  run(w, 1.4, i => ({ yaw: 0, mz: i < 90 ? 1 : 0 })); assert.ok(off(0) < 0.6, `動いた後のずれ${off(0)}`);
+});
 test('槍衾: 前から斬られた傷は4割減る。横と後ろ、矢には効かない', () => {
   const took = (yaw, brace, weapon = 'katana') => { const w = foot(1.6, {}, { kind: 'samurai', weapon }); if (brace) w.a.fx.brace = 9; w.a.jabAt = 99; const ev = run(w, 1.2, () => ({ yaw }), i => ({ yaw: Math.PI, pitch: 0, pressed: i === 0, released: i > 90 || weapon === 'katana' })); return ev.filter(e => e.to === 'player' && e.amount).reduce((s, e) => s + e.amount, 0); };
   const plain = took(0, false), front = took(0, true); assert.ok(plain > 20); assert.ok(Math.abs(front / plain - S.JAB.shield) < 0.06, `${plain} ${front}`); for (const yaw of [Math.PI / 2, Math.PI]) assert.equal(took(yaw, true), took(yaw, false)); assert.equal(took(0, true, 'bow'), took(0, false, 'bow')); assert.ok(took(0, false, 'bow') > 0);

@@ -46,7 +46,7 @@
   const VALE = { deep: 3.4, wide: 10, bend: 2.2 }, KNOLL = { x: 14.5, z: 2, h: 2.6, r: 6 };
   function woods(x, z) {
     const d = z - VALE.bend * Math.sin(x * 0.16), knoll = s => Math.exp(-((x - s * KNOLL.x) ** 2 + (z - s * KNOLL.z) ** 2) / KNOLL.r ** 2);
-    const r = Math.hypot(x, z), t = Math.min(1, Math.max(0, (r - ARENA - 8) / 38)), far = t * t * (3 - 2 * t) * (2.2 + 1.6 * Math.sin(x * 0.09) * Math.cos(z * 0.07) + r * 0.02);      // far: 戦場の外の丘
+    const r = Math.sqrt(x * x + z * z), t = Math.min(1, Math.max(0, (r - ARENA - 8) / 38)), far = t && t * t * (3 - 2 * t) * (2.2 + 1.6 * Math.sin(x * 0.09) * Math.cos(z * 0.07) + r * 0.02);      // far: 戦場の外の丘
     return VALE.deep * (1 - Math.exp(-d * d / VALE.wide ** 2)) + KNOLL.h * (knoll(1) + knoll(-1)) + 0.1 * Math.sin(x * 0.55) * Math.sin(z * 0.6) + far;
   }
   const twice = l => l.flatMap(s => [s, { ...s, x: -s.x, z: -s.z, flip: true }]);      // 真ん中について点対称に、もう1つ置く。どちらの軍にも同じ条件にする

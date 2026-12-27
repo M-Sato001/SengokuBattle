@@ -31,8 +31,8 @@ test('両軍の並ぶ所には何も置かれず、障害物は戦場の中に�
     for (let x = -7.5; x <= 7.5; x += 0.5) for (const g of [-1, 1]) for (let z = 4; z <= 9.5; z += 0.5) assert.ok(T.gap(s, x, z * g) > 0.3, `${k} ${s.kind} が開始位置 ${x},${z * g} にある`);
   }
 });
-test('兵を8人ずつ出しても、始まったときに障害物へ重なる者はいない', () => {
-  for (const k of KEYS) { const p = T.place(k), w = S.createFight(T.seeded(2), {}, {}, 8, p); for (const f of w.all) for (const s of p.solids) assert.ok(T.gap(s, f.x, f.z) > 0.3, `${k} ${f.id} ${s.kind}`); }
+test('兵を20人ずつ出しても、始まったときに障害物へ重なる者はいない', () => {
+  for (const k of KEYS) { const p = T.place(k), w = S.createFight(T.seeded(2), {}, {}, S.SIZE.max, p); for (const f of w.all) for (const s of p.solids) assert.ok(T.gap(s, f.x, f.z) > 0.3, `${k} ${f.id} ${s.kind}`); for (const f of w.all) assert.ok(T.inSpawn(f.x, f.z) && !T.inRiver(p.river, f.x, f.z), `${k} ${f.id}`); }
 });
 test('城と村は、どちらの軍から見ても同じ形', () => {
   for (const k of ['castle', 'village']) { const l = T.place(k).solids; for (const s of l) assert.ok(l.some(q => q.kind === s.kind && Math.abs(q.x + s.x) < 0.01 && Math.abs(q.z + s.z) < 0.01) || Math.hypot(s.x, s.z) < 5, `${k} ${s.kind} ${s.x},${s.z}`); }
