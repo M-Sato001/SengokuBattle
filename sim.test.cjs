@@ -288,7 +288,7 @@ const nth = (w, name) => { const k = S.WAKA.find(s => s.name === name), f = w.a;
 const chant = (name, { d = 5, foe, sec = 1.6, fb, set } = {}) => { const w = poet(d, foe), k = nth(w, name); set?.(w); return [w, run(w, sec, say(k), fb)]; };
 const got = (ev, type) => ev.filter(e => e.type === type);
 test('和歌: 14首がそろい、番号ごとに攻撃4・デバフ4・バフ4・回復2に分かれる', () => {
-  assert.deepEqual(S.SPELLS.map(l => l.map(k => k.name)), [['Fire', 'Thunder', 'Ice', 'Blast'], ['Slow', 'Attack Down', 'Defense Down', 'Disarm'], ['Speed Up', 'Attack Up', 'Defense Up', 'Mist'], ['Heal', 'Barrier']]);
+  assert.deepEqual(S.SPELLS.map(l => l.map(k => k.name)), [['Fire', 'Thunder', 'Ice', 'Blast'], ['Slow', 'Attack Down', 'Defense Down', 'Disarm'], ['Speed Up', 'Attack Up', 'Defense Up', 'Mist'], ['Barrier', 'Heal']]);
   assert.equal(new Set(S.WAKA.map(k => k.uta.join())).size, 14); for (const k of S.WAKA) { assert.equal(k.uta.length, 5, k.name); assert.ok(k.by && k.note, k.name); }
 });
 test('和歌: 詠むたびに同じ番号の次の歌へ替わり、最後まで行くと最初に戻る', () => {
@@ -353,20 +353,44 @@ test('体力回復: 決まった量だけ戻り、上限を超えない', () => 
   const [w, ev] = chant('Heal', { d: 9, set: w => { w.a.hp = 30; } }); assert.equal(w.a.hp, 70); assert.equal(got(ev, 'cast')[0].amount, 40);
   const [f, fe] = chant('Heal', { d: 9 }); assert.equal(f.a.hp, 90); assert.equal(got(fe, 'cast')[0].amount, 0);
 });
-const wall = (foe, d = 1.6) => { const w = poet(d, foe); w.a.fx.wall = 10; w.a.wall = 60; return w; };
-test('バリア: 張ると60まで受け止め、10秒で消える', () => { const [w] = chant('Barrier', { d: 9, sec: 0.6 }); assert.equal(w.a.wall, 60); assert.ok(S.walled(w.a)); run(w, 10); assert.equal(w.a.wall, 0); assert.ok(!S.walled(w.a)); });
-test('バリア: 斬られても傷を負わず、ひるまず、押されもしない', () => { const w = wall(), ev = run(w, 0.8, undefined, tap('diag')), e = got(ev, 'soak')[0]; assert.ok(e && e.amount > 20); assert.equal(got(ev, 'hit').length, 0); assert.equal(w.a.hp, 90); assert.equal(w.a.wall, 60 - e.amount); assert.equal(w.a.kx, 0); assert.notEqual(w.a.state, 'stagger'); });
-test('バリア: 受け止めきれない分は体に届き、割れて消える', () => { const w = wall(); w.a.wall = 5; const ev = run(w, 0.8, undefined, tap('diag')); assert.equal(got(ev, 'shatter')[0].amount, 5); assert.equal(w.a.hp, 90 - got(ev, 'hit')[0].amount); assert.ok(!S.walled(w.a)); });
-test('バリア: 詠んでいる最中に斬られても、守られていれば詠み終えられる', () => { const w = wall(), ev = run(w, 0.7, say(0), i => ({ pressed: i === 0, released: true, dir: 'diag' })); assert.ok(got(ev, 'soak').length); assert.equal(got(ev, 'cast').length, 1); });
-test('バリア: 矢や炎も受け止め、デバフの札も防ぐ。霧をまとった攻撃だけはすり抜ける', () => {
-  const w = wall({ weapon: 'bow' }, 5), ev = run(w, 2.5, undefined, i => ({ pressed: i === 0, released: i > 180, pitch: -0.05 })); assert.ok(got(ev, 'soak').length); assert.equal(w.a.hp, 90);
-  const f = wall(undefined, 6); f.zones.push({ id: 900, kind: 'fire', by: 'enemy', x: f.a.x, z: f.a.z, r: 1.8, t: 0, life: 3 }); const fe = run(f, 1); assert.ok(got(fe, 'soak').length); assert.equal(f.a.hp, 90); assert.notEqual(f.a.state, 'stagger');
-  const cast = mist => { const [v, ve] = chant('Attack Down', { foe: { kind: 'kuge', weapon: 'fan' }, set: w => { w.b.fx.wall = 9; w.b.wall = 60; w.a.fx.mist = mist; } }); return [v.b.fx.weak > 0, got(ve, 'soak').length]; }; assert.deepEqual(cast(0), [false, 1]); assert.deepEqual(cast(9), [true, 0]);
-  const m = wall(); m.a.hp = 500; m.b.fx.mist = 5; assert.ok(got(run(m, 0.8, undefined, tap('diag')), 'hit').length); assert.equal(m.a.wall, 60);
+/* 光の壁。lit(w) は、味方の公家の前に壁を立て終えた状態にする。壁は公家の 1.5m 前（z = w.a.z - 1.5）に立つ */
+const lit = (d = 5, foe) => { const w = poet(d, foe); run(w, 1, say(nth(w, 'Barrier'))); assert.equal(w.walls.length, 1); return w; };
+test('光の壁: 詠むと、目の前の地面からせり出す。時間がたっても、斬られても撃たれても消えない', () => {
+  const w = poet(12); run(w, 0.55, say(nth(w, 'Barrier'))); const b = w.walls[0]; assert.ok(S.topOf(b) < b.h, 'せり上がる途中'); run(w, 0.5); assert.equal(S.topOf(b), S.LIGHT.h); assert.ok(Math.abs(b.z - (6 - S.LIGHT.ahead)) < 1e-9 && Math.abs(b.x) < 1e-9);
+  w.a.x = 9; w.b.z = b.z - 1.2; w.b.x = 0; const ev = run(w, 120, undefined, i => ({ yaw: Math.PI, pressed: i % 40 === 0, released: true, dir: 'down' })); assert.ok(got(ev, 'soak').length > 20); assert.deepEqual(w.walls, [b]);
 });
-test('バリア: 雷が伝わった先でも受け止める', () => {
-  const w = S.createFight(seeded(4), { weapon: 'fan', kind: 'kuge' }, { kind: 'kuge', weapon: 'fan' }, 4), e0 = w.all.find(f => f.id === 'e0'); for (const m of w.all) if (!m.lead) Object.assign(m, { mind: null, x: 9, z: 9 }); Object.assign(w.a, { x: 0, z: 5 }); Object.assign(e0, { x: 0, z: 0 }); Object.assign(w.b, { x: 1.6, z: -0.6, wall: 60 }); w.b.fx.wall = 9;
-  const ev = run(w, 1, say(nth(w, 'Thunder'))); assert.equal(got(ev, 'hit')[0].to, 'e0'); assert.equal(got(ev, 'soak')[0].to, 'enemy'); assert.equal(w.b.hp, 100 > w.b.stats.hp ? w.b.stats.hp : w.b.hp); assert.ok(w.b.wall < 60);
+test('光の壁: 1人2枚まで。3枚目を立てると、いちばん古い壁が消える。相手の壁は数えない', () => {
+  const w = poet(16, { kind: 'kuge', weapon: 'fan' }), put = x => { w.a.x = x; w.a.breath = 0; return got(run(w, 1, say(nth(w, 'Barrier'))), 'cast')[0]; }; w.b.breath = 0; w.b.turn[3] = 0; run(w, 1, undefined, i => ({ yaw: Math.PI, spell: i === 0 ? 3 : undefined })); const foe = w.walls[0].id;
+  const [p, q, r, s] = [-6, -2, 2, 6].map(put); assert.equal(p.gone, undefined); assert.equal(q.gone, undefined); assert.equal(r.gone, p.wall); assert.equal(s.gone, q.wall); assert.deepEqual(w.walls.map(b => b.id), [foe, r.wall, s.wall]);
+});
+test('光の壁: 敵の刃は届かず、味方は壁ごしに攻撃できる', () => {
+  const near = mist => { const w = lit(5); w.b.z = w.walls[0].z - 0.6; w.a.z = w.walls[0].z + 0.6; w.b.fx.mist = mist; if (mist) w.a.hp = 500; return [w, run(w, 0.8, undefined, tap('diag'))]; };
+  const [w, ev] = near(0); assert.equal(got(ev, 'hit').length, 0); assert.equal(got(ev, 'soak')[0].wall, w.walls[0].id); assert.equal(w.a.hp, 90); assert.ok(got(near(5)[1], 'hit').length, '霧をまとった刃は、すり抜ける');
+  const m = lit(5); m.b.z = m.walls[0].z - 0.6; m.a.z = m.walls[0].z + 0.6; assert.ok(got(run(m, 1, i => ({ pressed: i % 10 === 0, released: true })), 'hit').length, '扇子'); const c = lit(8); c.a.breath = 0; assert.ok(got(run(c, 1.5, say(nth(c, 'Thunder'))), 'hit').length, '和歌');
+});
+test('光の壁: 敵の矢・弾・札は止まり、霧をまとった札だけがすり抜ける。上を越える矢は通る', () => {
+  for (const weapon of ['bow', 'gun']) { const go = pitch => { const w = lit(9, { weapon }); if (weapon === 'gun') w.b.loads.gun = 1; return [w, run(w, 4, undefined, i => ({ yaw: Math.PI, pitch, pressed: i === 0, released: i > 190 }))]; }, [w, ev] = go(-0.05); assert.ok(got(ev, 'shoot').length, weapon); assert.equal(got(ev, 'soak')[0].shot, w.b.weapon === 'gun' ? 'ball' : 'arrow'); assert.equal(w.a.hp, 90); assert.equal(got(go(0.35)[1], 'soak').length, 0, '越える'); }
+  const hexed = mist => { const w = lit(8, { kind: 'kuge', weapon: 'fan' }); w.b.fx.mist = mist; const ev = run(w, 1.6, undefined, i => ({ yaw: Math.PI, pitch: -0.06, spell: i === 0 ? 1 : undefined })); return [w.a.slowT > 0, got(ev, 'soak').length]; }; assert.deepEqual(hexed(0), [false, 1]); assert.deepEqual(hexed(5), [true, 0]);
+});
+test('光の壁: 敵の体は通れず、味方は通り抜けられる', () => {
+  const w = lit(8), z = w.walls[0].z; run(w, 2, undefined, () => ({ yaw: Math.PI, mz: 1 })); assert.ok(w.b.z < z - 0.4, String(w.b.z)); const v = lit(12), y = v.walls[0].z; run(v, 1.2, () => ({ mz: 1 })); assert.ok(v.a.z < y - 0.4, String(v.a.z));
+  const e = lit(8); Object.assign(e.b, { x: 2.6 }); run(e, 1.6, undefined, () => ({ yaw: Math.PI, mz: 1 })); assert.ok(e.b.z > e.walls[0].z + 0.4, '端の外は通れる');
+});
+test('光の壁: 斜めに立てても、同じように敵だけを止める', () => {
+  for (const yaw of [0.6, 2.2, -1.1]) { const w = poet(9), k = nth(w, 'Barrier'); Object.assign(w.a, { x: 0, z: 0 }); w.b.x = 9; w.b.z = 9; run(w, 1, i => ({ yaw, spell: i === 0 ? k : undefined })); const s = Math.sin(yaw), c = Math.cos(yaw); Object.assign(w.b, { x: -s * 4, z: -c * 4, vx: 0, vz: 0 }); run(w, 2, () => ({ yaw }), () => ({ yaw: yaw + Math.PI, mz: 1 })); const d = -(w.b.x * s + w.b.z * c); assert.ok(d > S.LIGHT.ahead + 0.4 && d < S.LIGHT.ahead + 0.7, `${yaw} ${d}`); }
+});
+test('光の壁: せり上がるとき、目の前の敵を壁の外へ押し出す', () => {
+  for (const d of [0.9, 1.2, 1.6]) { const w = poet(d); run(w, 1, say(nth(w, 'Barrier'))); assert.ok(w.b.z < w.walls[0].z - 0.4, `${d} ${w.b.z} ${w.walls[0].z}`); }
+  const w = poet(5); w.b.x = 3; w.b.z = w.a.z - 0.8; run(w, 1, say(nth(w, 'Barrier'))); assert.ok(w.b.z > w.walls[0].z, '横にいる敵は、動かない');
+});
+test('光の壁: 爆風・雷の伝わり・一喝・虫送りも止める。立てた側の攻撃は止めない', () => {
+  const blast = by => { const w = lit(6); w.a.z = w.walls[0].z + 0.7; w.things.push({ id: 900, kind: 'powder', by, t: 0, x: 0, y: 0.06, z: w.walls[0].z - 0.7, vx: 0, vy: 0, vz: 0, down: true }); return got(run(w, 2.2), 'scald').some(e => e.to === 'player'); }; assert.equal(blast('enemy'), false); assert.equal(blast('player'), true);
+  const rite = (kind, weapon, k) => { const w = lit(6, { kind, weapon }); w.b.z = w.walls[0].z - 0.7; w.a.z = w.walls[0].z + 0.7; run(w, 1.6, undefined, i => ({ yaw: Math.PI, rite: i === 0 ? k : undefined })); return w; }; const r = rite('samurai', 'katana', 'roar'), t = rite('noumin', 'hoe', 'torch'); assert.ok(r.b.rites.roar > 0 && t.b.rites.torch > 0); assert.equal(r.a.kz, 0); assert.equal(t.a.hp, 90);
+  const arc = shield => { const w = S.createFight(seeded(4), { weapon: 'fan', kind: 'kuge' }, { kind: 'kuge', weapon: 'fan' }, 4), e0 = w.all.find(f => f.id === 'e0'); for (const m of w.all) if (!m.lead) Object.assign(m, { mind: null, x: 9, z: 9 }); Object.assign(w.a, { x: 0, z: 5 }); Object.assign(e0, { x: 0, z: 0 }); Object.assign(w.b, { x: 0, z: -3.4, yaw: Math.PI }); if (shield) { w.b.turn[3] = 0; run(w, 1, undefined, i => ({ yaw: Math.PI, spell: i === 0 ? 3 : undefined })); Object.assign(w.b, { z: -2.6 }); } else w.b.z = -2.6; return got(run(w, 1, say(nth(w, 'Thunder'))), 'hit').map(e => e.to); }; assert.deepEqual(arc(false), ['e0', 'enemy']); assert.deepEqual(arc(true), ['e0']);
+});
+test('光の壁: 投げた油や火薬は、壁に当たって手前に落ちる', () => { const w = lit(7), z = w.walls[0].z; w.b.items = { oil: 1 }; run(w, 2, undefined, i => ({ yaw: Math.PI, pitch: -0.25, item: i === 0 ? 'oil' : undefined })); assert.equal(w.zones.length, 1); assert.ok(w.zones[0].z < z, String(w.zones[0].z)); });
+test('光の壁: 頭脳は、敵の壁の脇を回って攻めてくる。足軽も同じ', () => {
+  for (const army of [0, 3]) for (let s = 1; s <= 4; s++) { const r = seeded(s), w = S.createFight(r, { kind: 'kuge', weapon: 'fan' }, {}, army), k = nth(w, 'Barrier'); if (army) for (const m of w.all) if (!m.team && !m.lead) m.hp = 0, m.state = 'dead'; w.a.floor = 1; const B = S.brain('normal', undefined, true); let hit = false; for (let i = 0; i < 60 * 25 && !hit; i++) { S.step(w, { yaw: w.a.yaw, spell: i === 0 ? k : undefined }, S.think(B, w.b, w.a, r, 1 / 60, w), 1 / 60); hit = w.events.splice(0).some(e => e.type === 'hit' && e.to === 'player'); } assert.ok(hit, `${army} ${s}`); }
 });
 test('敵の公家: 息継ぎを守り、4つの番号をすべて使い、バリアも張る。足軽も和歌の効き目を受ける', () => {
   const used = new Set(), names = new Set(); let crew = 0; for (let s = 0; s < 14; s++) { const r = seeded(s * 13 + 5), w = S.createFight(r, {}, { kind: 'kuge', weapon: 'fan' }, 4), A = S.brain('normal'), B = S.brain('normal', undefined, true); let i = 0, last = -9;

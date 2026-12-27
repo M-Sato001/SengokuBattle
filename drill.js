@@ -14,7 +14,7 @@
     { id: 'waka0', key: ['waka0'], name: 'Attack waka', how: 'Fire, Thunder, Ice, then Blast, with a 1.5-second breath after each. Land 4.', need: 4, only: 'kuge' },
     { id: 'waka1', key: ['waka1'], name: 'Debuff waka', how: 'Lower your partner’s speed, attack and defense, then disarm them. Land 4.', need: 4, only: 'kuge' },
     { id: 'waka2', key: ['waka2'], name: 'Buff waka', how: 'Raise your speed, attack and defense, then call the mist that ignores defense. Recite 4.', need: 4, only: 'kuge' },
-    { id: 'waka3', key: ['waka3'], name: 'Healing waka', how: 'Your HP was cut in half. Heal comes first, then Barrier. Recite 2.', need: 2, only: 'kuge' },
+    { id: 'waka3', key: ['waka3'], name: 'Protection waka', how: 'First raise a wall of light that only you and your allies can pass. Then heal, as your HP was cut in half. Recite 2.', need: 2, only: 'kuge' },
     { id: 'jump', key: ['jump'], name: 'Jump', how: 'Jump once.', need: 1 },
     { id: 'swap', key: ['swap'], name: 'Switch weapons', how: 'Each press moves to the next weapon. Press twice.', need: 2, not: 'kuge' },
     { id: 'shoot', key: ['Left click', 'attack'], name: 'Aim and shoot', how: 'Press {swap} for the longbow or matchlock. Hold to aim, release to shoot. Land 1.', need: 1, only: 'samurai' },
@@ -78,6 +78,7 @@
     f.windup = SLOW.windup;
     if (f.state === 'ready') { inp.mz = D > SLOW.reach - 0.1 ? 0.8 : 0; inp.released = f.t >= SLOW.windup; return inp; }
     if (f.state !== 'idle') return inp;
+    if (w.bars[f.team].length && !S.open(w, f, o)) { const p = S.route(w, f, o); if (p && p !== o) { inp.yaw = S.wrap(f.yaw - S.clamp(S.bearing(f, p), -turn * dt, turn * dt)); inp.mz = 0.9; return inp; } }      // 光の壁は、脇を回ってくる
     inp.mz = S.clamp((D - SLOW.reach + 0.1) * 1.6, -0.3, 0.9);
     if (D < SLOW.reach + 0.3 && Math.abs(rel) < 0.3) { d.wait -= dt; if (d.wait <= 0) { inp.pressed = true; inp.dir = SLOW.cuts[Math.floor(w.rng() * SLOW.cuts.length)]; d.wait = SLOW.rest; } }
     return inp;
