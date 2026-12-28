@@ -82,8 +82,8 @@
     hoe:    { reach: 2.0, power: 38, windup: 0.2, strike: 0.2, recover: 0.3, heavy: 2, chip: 0.2, shove: 12.5, combo: ['down', 'down', 'right'] },
     // 鎌: 短くて速い。急所に入りやすい
     sickle: { reach: 1.65, power: 18, windup: 0.05, strike: 0.11, recover: 0.07, crit: 0.25, combo: ['diag', 'right', 'left', 'down'] },
-    // 飛び道具。range は敵の頭脳が使う距離、move は構えている間の足の速さ
-    bow:    { reach: 1, range: 13, power: 22, windup: 0.65, strike: 0.1, recover: 0.4, move: 0.5, combo: ['shoot'], shot: { kind: 'arrow', speed: 34, g: 5, push: 1 } },
+    // 飛び道具。range は敵の頭脳が使う距離、move は構えている間の足の速さ。sway は、足の速さ 1 m/s あたりの矢のぶれ（ラジアン）
+    bow:    { reach: 1, range: 13, power: 22, windup: 0.8, strike: 0.1, recover: 0.4, move: 0.5, combo: ['shoot'], shot: { kind: 'arrow', speed: 34, g: 5, push: 1, sway: 0.05 } },
     // 火縄銃: 受けを貫く。撃つたびに弾込めが要り、手に持っている間だけ進む
     gun:    { reach: 1, range: 13, power: 60, windup: 0.35, strike: 0.1, recover: 0.5, move: 0.45, load: 4, loadMove: 0.65, combo: ['shoot'], shot: { kind: 'ball', speed: 110, g: 0, push: 2.2, pierce: true } },
     // 扇子: 叩くダメージは必ず1で、速さは一番。和歌は、これを持ったまま番号で詠む
@@ -206,7 +206,7 @@
   // team は 0 が自軍、1 が敵軍。lead は、倒れたら勝負が決まる者（自分と敵の大将）
   function fighter(id, x, z, yaw, { kind = 'samurai', heavy = false, weapon = 'katana', items = {}, team = id === 'enemy' ? 1 : 0, lead = true } = {}) {
     const stats = CLASSES[kind];
-    return { id, kind, team, lead, floor: 0, taken: 0, downs: 0, struck: [], burnBy: null, x, z, y: 0, g: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw, hp: stats.hp, stats, pace: Math.sqrt(stats.spd / SAMURAI.spd) * (heavy ? HEAVY : 1),
+    return { id, kind, team, lead, floor: 0, taken: 0, downs: 0, struck: [], burnBy: null, x, z, y: 0, g: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, sway: 0, yaw, hp: stats.hp, stats, pace: Math.sqrt(stats.spd / SAMURAI.spd) * (heavy ? HEAVY : 1),
       state: 'idle', t: 0, stun: 0, short: false, dir: WEAPONS[weapon].combo[0], pitch: 0, loads: {}, slowT: 0, fx: { haste: 0, might: 0, ward: 0, mist: 0, weak: 0, frail: 0, seal: 0, brace: 0, dash: 0, zeal: 0, firm: 0 },
       turn: [0, 0, 0, 0], breath: 0, chant: null, spellQ: null, spellT: 0, last: [null, null, null, null], heldK: undefined, holdT: 0, repeat: false, rites: Object.fromEntries(artsOf(kind).map(k => [k, 0])), jab: false, jabAt: 0, jabbed: -9, move: 'sweep', back: false, heard: 0, call: null, slot: 0, skill: null, step: 0, solo: false, slid: false, rite: null, riteQ: null, riteQT: 0, wet: false, mud: false, wade: false, weapon, swapTo: null, swapT: 0, windup: WEAPONS[weapon].windup, hitDone: false,
       wantReady: false, wantRelease: false, queueT: 0,
@@ -329,12 +329,16 @@
 
   /* 飛び道具。w.shots に入れて、相手か地面に当たるまで飛ばす */
   const EYE = 1.6;
-  const aimed = (f, v, off = 0) => { const c = Math.cos(f.pitch), yaw = f.yaw + off; return { x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(yaw) * c * v, vy: Math.sin(f.pitch) * v, vz: -Math.cos(yaw) * c * v }; };      // いま向いている方へ、目の高さから飛ばす
+  /* 弓は、動きながら放つと矢がぶれる。f.sway は足の速さに追いつき、止まると静まる（敵も同じ）
+     up: 追いつく速さ  calm: 静まる速さ（止まって0.4秒ほどで、まっすぐ飛ぶ）  least: これより遅ければぶれない（m/s）  hop: 宙にいる間は、この速さで動いているものとする  max: ぶれの上限（ラジアン） */
+  const SWAY = { up: 14, calm: 7, least: 0.2, hop: 6, max: 0.28 };
+  const swayOf = f => { const k = arm(f).shot?.sway; return k ? clamp((f.sway - SWAY.least) * k, 0, SWAY.max) : 0; };      // 矢は、狙いを中心にこの角度の円の中へ飛ぶ
+  const aimed = (f, v, off = 0, up = 0) => { const c = Math.cos(f.pitch + up), yaw = f.yaw + off; return { x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(yaw) * c * v, vy: Math.sin(f.pitch + up) * v, vz: -Math.cos(yaw) * c * v }; };      // いま向いている方へ、目の高さから飛ばす
   function shoot(w, f) {
-    const g = arm(f), k = f.chant || g.shot, n = (k.n || 1) + (k.luck && w.rng() < k.luck ? 1 : 0), waka = f.chant ? WAKA.indexOf(k) : undefined; let wait = 0;
+    const g = arm(f), k = f.chant || g.shot, n = (k.n || 1) + (k.luck && w.rng() < k.luck ? 1 : 0), waka = f.chant ? WAKA.indexOf(k) : undefined, R = f.chant ? 0 : swayOf(f), q = R && w.rng() * Math.PI * 2, m = R && Math.sqrt(w.rng()) * R; let wait = 0;
     for (let i = 0; i < n; i++) {
       if (i && k.gap) wait += lerp(...k.gap, w.rng());
-      w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: k.kind || 'card', waka, spec: k, power: f.chant ? k.power : g.power, mag: !!f.chant, mist: f.fx.mist > 0, wait, t: 0, ...aimed(f, k.speed, k.spread ? (i - (n - 1) / 2) * k.spread : 0) });
+      w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: k.kind || 'card', waka, spec: k, power: f.chant ? k.power : g.power, mag: !!f.chant, mist: f.fx.mist > 0, wait, t: 0, ...aimed(f, k.speed, (k.spread ? (i - (n - 1) / 2) * k.spread : 0) + Math.cos(q) * m, Math.sin(q) * m) });
     }
     if (f.chant) return n; w.events.push({ type: 'shoot', by: f.id, kind: k.kind });
     if (g.load) f.loads[f.weapon] = 0;
@@ -748,6 +752,7 @@
     const tx = (mx * c - mz * s) * sp, tz = (-mx * s - mz * c) * sp, k = 1 - Math.exp(-14 * dt), stand = f.y <= f.g;
     f.vx += (tx - f.vx) * k; f.vz += (tz - f.vz) * k;
     if (f.state === 'dodge') { const v = CFG.dodgeSpeed * (1 - 0.6 * clamp(f.t / CFG.dodgeTime, 0, 1)); f.vx = f.dodgeX * v; f.vz = f.dodgeZ * v; }
+    { const v = stand ? hyp(f.vx, f.vz) : SWAY.hop; f.sway += (v - f.sway) * (1 - Math.exp(-(v > f.sway ? SWAY.up : SWAY.calm) * dt)); }
     const kd = Math.exp(-7 * dt); f.kx *= kd; f.kz *= kd;
     f.x += (f.vx + f.kx) * dt; f.z += (f.vz + f.kz) * dt;
     if (inp.jump && stand && f.state !== 'stagger' && f.state !== 'dodge') f.vy = 4.4;
@@ -1135,7 +1140,7 @@
     look.yaw = wrap(look.yaw - clamp(wrap(look.yaw - Math.atan2(f.x - m.x, f.z - m.z)) * soft, -turn, turn)); look.pitch += clamp((pitch - look.pitch) * soft, -turn, turn);
   }
 
-  const Sim = { LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, CHAIN, ALONE, alone, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, specOf, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
+  const Sim = { LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, CHAIN, ALONE, alone, SWAY, swayOf, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, specOf, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
     damage, bearing, dist, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

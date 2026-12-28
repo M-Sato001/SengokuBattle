@@ -280,6 +280,12 @@ test('長弓: 引き絞ってから放ち、押し続ければ狙ったまま待
   const [w, ev] = fire('bow', 8); assert.deepEqual(types(ev), ['shoot', 'hit']); assert.ok(ev[0].at >= S.WEAPONS.bow.windup - 0.02); assert.ok(ev[1].at - ev[0].at > 0.15); assert.equal(w.shots.length, 0);
   const h = run(hold('bow', 8), 3, i => ({ pressed: i === 0, released: i >= 200, pitch: -0.05, combo: true })); assert.ok(Math.abs(h[0].at - 200 * DT) < 0.03);
 });
+test('長弓: 動きながら放つと矢がぶれ、止まればまっすぐ飛ぶ。火縄銃はぶれない', () => {
+  const off = (weapon, mv, calm = 0, side = 'a') => { const out = []; for (let n = 1; n <= 40; n++) { const w = S.createFight(seeded(n), { weapon }, { weapon }); w.a.z = 10; w.b.z = -10; let got = null; const me = i => ({ yaw: side === 'a' ? 0 : Math.PI, pitch: 0, pressed: i === 0, ...(i < 240 - calm / DT ? mv : {}), released: i >= 240 });
+    for (let i = 0; i < 300 && !got; i++) { S.step(w, side === 'a' ? me(i) : {}, side === 'a' ? {} : me(i), DT); const s = w.shots[0]; if (s) got = [Math.hypot(S.wrap(Math.atan2(-s.vx, -s.vz) - w[side].yaw), Math.asin(s.vy / Math.hypot(s.vx, s.vy, s.vz))), S.swayOf(w[side])]; w.events.length = 0; } assert.ok(got, weapon); out.push(got); } return out; };
+  const most = l => Math.max(...l.map(g => g[0])), run_ = off('bow', { mx: 1 }), foe = off('bow', { mx: 1 }, 0, 'b'); assert.ok(most(run_) > 0.08 && run_.every(([d, r]) => d <= r + 0.01), String(most(run_))); assert.ok(most(foe) > 0.08);      // 画面に出す円の中に収まる。敵も同じ
+  assert.ok(most(off('bow', {})) < 0.012); assert.ok(most(off('bow', { mx: 1 }, 0.5)) < 0.012); assert.ok(most(off('bow', { mx: 1 }, 0.1)) > most(off('bow', { mx: 1 }, 0.3))); assert.ok(most(off('gun', { mx: 1 })) < 0.003);
+});
 test('矢: 受けられ、弾かれ、避けられ、外れれば地面に刺さる', () => {
   assert.deepEqual(types(fire('bow', 8, 1.6, () => ({ guard: true }))[1]), ['shoot', 'block']);
   const at = fire('bow', 8)[1][1].at, p = fire('bow', 8, 1.6, (i, t) => ({ guard: t > at - 0.1 }))[1]; assert.deepEqual(types(p), ['shoot', 'deflect']);
