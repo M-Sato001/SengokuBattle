@@ -1155,6 +1155,6 @@
   }
 
   const Sim = { fighter, veiled, meet, DUCK, EYE, eyeOf, tallOf, shotOf, riseOf, MARK, LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, CHAIN, ALONE, alone, SWAY, swayOf, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, specOf, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
-    damage, bearing, dist, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
+    damage, bearing, dist, sweepHits, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

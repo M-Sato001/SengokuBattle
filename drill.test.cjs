@@ -2,17 +2,17 @@ const test = require('node:test'), assert = require('node:assert');
 const S = require('./sim.js'), D = require('./drill.js'), DT = 1 / 120;
 const seeded = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 // 練習場を動かす。hand は、いまの様子を見て押すものを返す
-function dojo(kind = 'samurai', { weapon = { kuge: 'fan', noumin: 'hoe', ashigaru: 'spear' }[kind] || 'katana', seed = 3, aid = true, skipTo } = {}) {
-  const d = D.create(kind, aid), w = D.field(d, seeded(seed), weapon), g = { d, w, news: [], ev: [], brain: S.brain('hard', undefined, true) };
+function dojo(kind = 'samurai', { weapon = { kuge: 'fan', noumin: 'hoe', ashigaru: 'spear' }[kind] || 'katana', seed = 3, aid = true, foe = 'samurai', skipTo } = {}) {
+  const d = D.create(kind, aid, foe), w = D.field(d, seeded(seed), weapon), g = { d, w, news: [], ev: [], brain: S.brain('hard', undefined, true) };
   if (skipTo) for (const l of d.list) { if (l.id === skipTo) break; d.done[l.id] = 'ok'; }
   g.run = (sec, hand = () => ({})) => { for (let i = 0; i < Math.round(sec / DT); i++) {
-    const a = w.a, b = w.b, inp = { yaw: Math.atan2(a.x - b.x, a.z - b.z), combo: true, released: true, ...hand(g, i) }; S.step(w, inp, D.partner(d, w, DT, g.brain), DT);
+    const a = w.a, b = w.b, inp = { yaw: Math.atan2(a.x - b.x, a.z - b.z), combo: true, released: true, ...hand(g, i) }; S.step(w, inp, D.adversary(d, w, DT, g.brain), DT);
     for (const e of w.events.splice(0)) { g.ev.push({ ...e, at: w.time }); D.see(d, w, e); } g.news.push(...D.tick(d, w, inp, DT).map(n => ({ ...n, at: w.time }))); if (hand.stop?.(g)) return g; } return g; };
   return g;
 }
 const said = (g, type) => g.news.filter(n => n.type === type), tips = g => said(g, 'tip').map(n => n.text);
 // 輪が off 秒ずれたところで、一度だけ押す
-const onRing = (key, off = 0) => { let last = 9, on = 0; return g => { const r = D.ring(g.d, g.w), t = r === null ? null : r * (D.SLOW.windup + D.LAND[g.w.b.dir] - D.SLOW.aim); const hit = t !== null && last > off && t <= off; last = t === null ? 9 : t; if (hit) on = key === 'guard' ? 30 : 1; return on-- > 0 ? { [key]: true } : {}; }; };
+const onRing = (key, off = 0) => { let last = 9, on = 0; return g => { const t = D.ring(g.d, g.w) === null ? null : D.ringT(g.d, g.w); const hit = t !== null && last > off && t <= off; last = t === null ? 9 : t; if (hit) on = key === 'guard' ? 30 : 1; return on-- > 0 ? { [key]: true } : {}; }; };
 
 test('課題は身分に合ったものだけが並ぶ', () => {
   const ids = (k, a) => D.lessonsFor(k, a).map(l => l.id); assert.ok(ids('samurai').includes('shoot') && !ids('samurai').some(i => i.startsWith('waka'))); for (const k of ['ashigaru', 'noumin']) assert.ok(ids(k).includes('shoot')); assert.ok(!ids('kuge').includes('shoot'));
@@ -35,6 +35,16 @@ test('早く押しすぎると「早すぎる」、遅いと「遅すぎる」�
 });
 test('何も押さなければ、早い遅いとは言わない', () => { const g = dojo('samurai', { skipTo: 'parry' }).run(8); assert.ok(g.ev.some(e => e.type === 'hit' && e.to === 'player')); assert.deepEqual(tips(g), []); });
 test('輪が重なる瞬間に Q を押せば、どの向きへ滑ってもかわせる', () => { for (const [mx, mz] of [[0, 0], [1, 0], [-1, 0], [0, 1]]) for (let seed = 1; seed <= 6; seed++) { const g = dojo('samurai', { skipTo: 'dodge', seed }), r = onRing('dodge'); g.run(10, g => { const i = r(g); return i.dodge ? { ...i, mx, mz } : i; }); assert.equal(g.d.done.dodge, 'ok', `${mx},${mz} ${seed}`); assert.ok(!g.ev.some(e => e.type === 'hit' && e.to === 'player'), `${mx},${mz} ${seed}`); } });
+const FOES = { kuge: 'fan', samurai: 'katana', ashigaru: 'spear', noumin: 'hoe' }, clean = g => !g.ev.some(e => e.to === 'player' && ['hit', 'block', 'break'].includes(e.type));
+test('相手の身分を選べる。身分に合った武器を持ち、選ばなければ侍', () => {
+  assert.equal(dojo().w.b.kind, 'samurai'); for (const foe in FOES) { const { w } = dojo('kuge', { foe }); assert.deepEqual([w.a.kind, w.b.kind, w.b.weapon, w.b.stats.hp], ['kuge', foe, FOES[foe], S.CLASSES[foe].hp]); }
+});
+test('どの身分が相手でも、輪が重なる瞬間に弾き返せる。前後に 0.08 秒ずれても、密着していても同じ', () => {
+  for (const foe in FOES) for (const off of [0, 0.08, -0.08]) for (const mz of [0, 1]) for (const seed of [1, 2]) { const r = onRing('guard', off), g = dojo('samurai', { skipTo: 'parry', seed, foe }).run(8, g => ({ ...r(g), mz })), at = `${foe} ${off} ${mz} ${seed}`; assert.equal(g.d.done.parry, 'ok', at); assert.ok(clean(g), at); }
+});
+test('どの身分が相手でも、輪が重なる瞬間に押せばかわせて、受ける課題も済む', () => {
+  for (const foe in FOES) { for (const mx of [0, 1, -1]) { const r = onRing('dodge'), g = dojo('ashigaru', { skipTo: 'dodge', seed: 2 + mx, foe }).run(10, g => { const i = r(g); return i.dodge ? { ...i, mx } : i; }); assert.equal(g.d.done.dodge, 'ok', `${foe} ${mx}`); assert.ok(clean(g), `${foe} ${mx}`); } assert.equal(dojo('noumin', { skipTo: 'guard', foe }).run(9, () => ({ guard: true })).d.done.guard, 'ok', foe); }
+});
 test('ただ離れているだけでは、かわしたことにならない', () => { const g = dojo('samurai', { skipTo: 'dodge' }).run(8, () => ({ mz: -1, mx: 0.6 })); assert.ok(!g.d.done.dodge); });
 test('E を押し続ければ、受ける課題が済む', () => { const g = dojo('samurai', { skipTo: 'guard' }).run(9, () => ({ guard: true })); assert.equal(g.d.done.guard, 'ok'); });
 
