@@ -633,6 +633,13 @@ test('大将が倒れたときも、残りの道具は転がる。勝負のあ�
 /* ---------- 視点の補助 ---------- */
 const field = (spots, o = {}) => { const w = army(4, () => 0.5, o.p, o.e); freeze(w); const es = crew(w, 1); w.all = [w.a, w.b]; w.a.x = w.a.z = 0; w.b.x = 0; w.b.z = -9; spots.forEach(([x, z], i) => { Object.assign(es[i], { x, z }); w.all.push(es[i]); }); return { w, es, g: {}, look: { yaw: 0, pitch: 0 } }; };
 const watch = (s, sec) => { for (let i = 0; i < sec / DT; i++) S.gaze(s.g, s.w, s.w.a, s.look, DT); return s; };
+test('ロックオン: Tab で 近い敵 → 将軍 → 切る → 近い敵。一騎打ちでは、切るか入れるか', () => {
+  const turn = (g, army) => { const to = S.nextAim(g, army); S.setAim(g, to); return to; }, g = {}; assert.deepEqual([1, 2, 3, 4].map(() => turn(g, true)), ['chief', 'off', 'near', 'chief']); const d = {}; assert.deepEqual([1, 2, 3].map(() => turn(d, false)), ['off', 'near', 'off']);
+});
+test('ロックオン: 切っている間は、視点が動かず、印も出ない。入れ直すと、また近い敵へ向く', () => {
+  const s = field([[3, -3], [-6, -8]]); watch(s, 0.5); assert.ok(s.g.mark); const y = s.look.yaw, p = s.look.pitch; S.setAim(s.g, 'off'); s.w.a.x += 2; watch(s, 2); assert.equal(s.g.mark, null); assert.deepEqual([s.look.yaw, s.look.pitch], [y, p]);
+  S.setAim(s.g, 'near'); watch(s, 1.5); assert.ok(s.g.mark); assert.notEqual(s.look.yaw, y);
+});
 const facing = (s, o) => Math.abs(S.wrap(s.look.yaw - Math.atan2(s.w.a.x - o.x, s.w.a.z - o.z)));
 
 test('視点は、視界の中でいちばん近い敵へ向く。後ろのもっと近い敵には向かない', () => { const s = watch(field([[2, -3], [-3, -4], [0.5, 1.5]]), 1); assert.equal(s.g.mark, s.es[0].id); assert.ok(facing(s, s.es[0]) < 0.02); });

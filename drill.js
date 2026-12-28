@@ -38,7 +38,7 @@
     { id: 'thrust', key: ['thrust'], name: 'Thrust', how: 'Lunge straight ahead and stab. Face your partner and use it from a few steps away. Land 1.', need: 1, only: 'samurai' },
     { id: 'roar', key: ['roar'], name: 'Roar', how: 'Get within 5 m of an enemy and roar to knock them back.', need: 1, only: 'samurai' },
     { id: 'firm', key: ['firm'], name: 'Stand Firm', how: 'Use it, then let your partner hit you. You won’t flinch or slip, but it still hurts.', need: 1, slow: true, only: 'samurai' },
-    { id: 'tab', key: ['target'], name: 'Switch targets', how: 'Switch your view between the nearest enemy and the general. Press twice.', need: 2, aid: true },
+    { id: 'tab', key: ['target'], name: 'Switch lock-on', how: 'Press 3 times: the general, off, then back to the nearest enemy.', need: 3, aid: true },
     { id: 'loot', key: ['Walk'], name: 'Pick up a bundle', how: 'Defeat the marked ashigaru, then walk over the bundle they drop.', need: 1, not: 'kuge' },
   ];
   const KIT = { hyoro: 2, ume: 2, hoshii: 2, oil: 1, flint: 1, powder: 1 };      // 使っても、すぐここまで戻る

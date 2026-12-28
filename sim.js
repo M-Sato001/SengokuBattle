@@ -1066,7 +1066,11 @@
   /* 視点の補助。視界の中でいちばん近い敵へ、視点をなめらかに向ける。look={yaw,pitch} を書きかえる
      g.hands: 自分で動かした直後の、手を出さない残り秒数   g.chief: 敵の大将だけを追う   g.mark: いま追っている相手   g.pick: 必ず追う相手（練習場で使う）   g.view: 拡大している間の、視界の半分の角度 */
   const GAZE = { view: 0.87, turn: 5, follow: 11, hands: 0.6, keep: 0.8, seek: 0.5, chase: 1 };      // view は視界の半分の角度。keep: これより近い敵が現れるまで、相手を変えない（m）
+  // Tab で、いちばん近い敵 → 敵の将軍 → 切る、の順に回す。一騎打ちでは相手が1人なので、入れるか切るかの2つ
+  const nextAim = (g, army) => g.off ? 'near' : army && !g.chief ? 'chief' : 'off';
+  function setAim(g, to) { g.chief = to === 'chief'; g.off = to === 'off'; g.hands = g.lost = g.out = 0; g.seek = false; }
   function gaze(g, w, f, look, dt) {
+    if (g.off) { g.mark = null; g.own = false; return; }      // 切っている間は、視点に一切さわらない
     const shot = f.state === 'ready' && f.dir === 'shoot', off = o => Math.abs(wrap(look.yaw - Math.atan2(f.x - o.x, f.z - o.z))), foes = foesOf(w, f).filter(alive); if (!shot) g.own = false;
     if (g.hands > 0) { g.hands -= dt; g.own = shot; g.mark = null; g.lost = 0; return; }      // 弓や銃で狙っている間に自分で動かしたら、放つまで任せる
     if (g.own || f.state === 'dead' || !foes.length) { g.mark = null; return; }
@@ -1084,7 +1088,7 @@
     look.yaw = wrap(look.yaw - clamp(wrap(look.yaw - Math.atan2(f.x - m.x, f.z - m.z)) * soft, -turn, turn)); look.pitch += clamp((pitch - look.pitch) * soft, -turn, turn);
   }
 
-  const Sim = { LINGER, again, SIZE, READ, gaze, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
+  const Sim = { LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
     damage, bearing, dist, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

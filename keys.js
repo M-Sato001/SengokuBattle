@@ -7,7 +7,7 @@
   // はじめの割り当ては、ユーザーが実際に指を動かして決めたもの（2026-12-26）。身分ごとの技（和歌・儀式・戦法・武芸）は 1〜4、道具は 5〜0
   const LIST = [
     ['forward', 'Move forward', 'KeyW'], ['left', 'Move left', 'KeyA'], ['back', 'Move back', 'KeyS'], ['right', 'Move right', 'KeyD'],
-    ['attack', 'Attack', 'KeyF'], ['guard', 'Guard', 'KeyG'], ['dodge', 'Dodge', 'KeyV'], ['jump', 'Jump', 'Space'], ['swap', 'Switch weapons', 'KeyC', 'arm'], ['target', 'Switch targets', 'Tab'],
+    ['attack', 'Attack', 'KeyF'], ['guard', 'Guard', 'KeyG'], ['dodge', 'Dodge', 'KeyV'], ['jump', 'Jump', 'Space'], ['swap', 'Switch weapons', 'KeyC', 'arm'], ['target', 'Switch lock-on', 'Tab'],
     ['hyoro', 'Ration Ball', 'Digit5', 'item'], ['ume', 'Pickled Plum', 'Digit6', 'item'], ['hoshii', 'Dried Rice', 'Digit7', 'item'], ['oil', 'Oil', 'Digit8', 'item'], ['flint', 'Flint', 'Digit9', 'item'], ['powder', 'Gunpowder', 'Digit0', 'item'],
     ['waka0', 'Attack waka', 'Digit1', 'waka'], ['waka1', 'Debuff waka', 'Digit2', 'waka'], ['waka2', 'Buff waka', 'Digit3', 'waka'], ['waka3', 'Protection waka', 'Digit4', 'waka'],
     ['rain', 'Rain Prayer', 'Digit1', 'rite'], ['torch', 'Torch Rite', 'Digit2', 'rite'], ['dance', 'Harvest Dance', 'Digit3', 'rite'], ['oath', 'Oath Water', 'Digit4', 'rite'],
