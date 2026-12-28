@@ -257,13 +257,22 @@ const hold = (weapon, gap, kind = 'samurai', seed = () => 0.5) => { const w = S.
 const click = (at = 0) => (i => ({ pressed: i === at, released: i === at, combo: true }));
 const fire = (weapon, gap, sec = 1.6, foe, kind, pitch = Math.atan2(-0.4, gap)) => { const w = hold(weapon, gap, kind); return [w, run(w, sec, i => ({ ...click()(i), pitch }), foe)]; };
 test('鍬: 受けを2回で崩し、刀より重い', () => {
-  const w = hold('hoe', 1.7), ev = run(w, 2.4, i => ({ pressed: i % 110 === 0, released: i % 110 === 0, combo: true }), () => ({ guard: true }));
+  const w = hold('hoe', 1.7), ev = run(w, 2.4, i => ({ mz: S.dist(w.a, w.b) > 1.7 ? 1 : 0, pressed: i % 110 === 0, released: i % 110 === 0, combo: true }), () => ({ guard: true }));
   assert.deepEqual(types(ev).filter(t => t !== 'swing').slice(0, 2), ['block', 'break']);
   assert.ok(run(hold('hoe', 1.7), 1, tap('down')).find(e => e.type === 'hit').amount > run(duel(), 1, tap('down')).find(e => e.type === 'hit').amount);
 });
+test('鍬: 受けた相手にも少し傷が入り、大きく後ろへ飛ばす。刀では、どちらも起きない', () => {
+  const go = (weapon, more = {}, e = {}) => { const w = hold(weapon, 1.7); Object.assign(w.b, e); const hp = w.b.hp, z = w.b.z, ev = run(w, 1, tap('down'), () => more); return { w, lost: hp - w.b.hp, back: z - w.b.z, type: ev.find(e => ['hit', 'block', 'break', 'parry'].includes(e.type)).type }; };
+  const g = go('hoe', { guard: true }), h = go('hoe'), k = go('katana', { guard: true }); assert.equal(g.type, 'block'); assert.ok(g.lost > 0 && Math.abs(g.lost / h.lost - 0.2) < 0.06, `${g.lost} / ${h.lost}`); assert.ok(g.back > 1.4 && g.back < 2.2, String(g.back)); assert.ok(h.back > 1.4); assert.equal(k.lost, 0); assert.ok(k.back < 0.5);
+  const low = go('hoe', { guard: true }, { hp: 3 }); assert.equal(low.w.b.hp, 1); assert.equal(low.w.over, false); assert.equal(go('hoe', { guard: true }, { hp: 1 }).w.b.hp, 1);      // 受けたまま倒れることはない
+});
+test('鍬: 弾き返されれば、傷も押し返しも入らない。受けが崩れたときは、追い打ちが届く近さに残る', () => {
+  const w = hold('hoe', 1.7), hp = w.b.hp, ev = run(w, 1, tap('down'), i => ({ guard: i > 28 })); assert.ok(types(ev).includes('parry'), types(ev).join()); assert.equal(w.b.hp, hp);
+  const b = hold('hoe', 1.7); b.b.blocks = [0]; const z = b.b.z; assert.ok(types(run(b, 0.9, tap('down'), () => ({ guard: true }))).includes('break')); assert.ok(z - b.b.z < 0.5);
+});
 test('鎌: 刀より短いが、同じ時間に多く斬れる', () => {
   const n = weapon => run(hold(weapon, 12), 3, () => ({ pressed: true, released: true, combo: true })).filter(e => e.type === 'swing').length;
-  assert.ok(n('sickle') > n('katana') * 1.4); 
+  assert.ok(n('sickle') > n('katana') * 1.8, `${n('sickle')} ${n('katana')}`); 
   const far = weapon => { let g = 1.4; while (types(run(hold(weapon, g), 0.6, tap('diag'))).includes('hit')) g += 0.02; return g; };      // 当たらなくなる距離
   assert.ok(far('katana') - far('sickle') > 0.1); assert.ok(far('hoe') > far('katana')); assert.ok(S.WEAPONS.fan.reach < S.WEAPONS.sickle.reach);
 });
@@ -756,7 +765,7 @@ test('投石: 弓の狙い・和歌・儀式・食事を止める', () => {
   for (const [e, act, bad] of [[{ weapon: 'bow' }, i => ({ pressed: i === 0, released: i > 118 }), 'shoot'], [{ kind: 'kuge', weapon: 'fan' }, i => ({ spell: i === 45 ? 3 : undefined }), 'cast'], [{ kind: 'noumin', weapon: 'hoe' }, i => ({ rite: i ? undefined : 'dance' }), 'rited'], [{ items: { hyoro: 1 } }, i => ({ item: i ? undefined : 'hyoro' }), 'eat']]) {
     const go = throws => { const w = foot(8, {}, e); w.b.hp = 60; return run(w, 1.4, i => ({ yaw: 0, pitch: 0, rite: throws && !i ? 'stone' : undefined }), back(act)).some(q => q.type === bad && q.by === 'enemy'); }; assert.ok(go(false), bad + ' もともと出ない'); assert.ok(!go(true), bad + ' が止まらない'); }
 });
-test('投石: 立て続けには投げられない', () => { const w = foot(8), n = run(w, 8.9, () => ({ yaw: 0, rite: 'stone' })).filter(e => e.type === 'rited').length; assert.equal(n, 3); });
+test('投石: 立て続けには投げられない', () => { const w = foot(8), n = run(w, 8.9, () => ({ yaw: 0, rite: 'stone' })).filter(e => e.type === 'rited').length; assert.equal(n, 4); });
 test('敵の足軽は、大きく振りかぶってから石を投げる', () => { const f = foot().a; f.rite = 'stone'; const t = S.castTime(f); f.slowHand = true; assert.ok(S.castTime(f) > t * 2); f.rite = 'cheer'; assert.equal(S.castTime(f), S.TACTICS.cheer.cast); });
 test('槍衾: 突っ込んでくる敵を自動で突き、ひるませて押し返す', () => {
   const w = foot(7), ev = run(w, 2, does('brace'), back({ mz: 1 })), h = ev.filter(e => e.type === 'hit'); assert.ok(h.length >= 1 && h.every(e => e.jab && e.by === 'player')); assert.ok(h[0].amount >= 14 && h[0].amount <= 26, `傷${h[0].amount}`); let min = 9; for (let i = 0; i < 240; i++) { S.step(w, { yaw: 0 }, { yaw: Math.PI, mz: 1 }, DT); min = Math.min(min, S.dist(w.a, w.b)); } assert.ok(min > 1.6, `距離${min}`); assert.ok(h.length <= 3, `${h.length}回`);
@@ -780,6 +789,14 @@ test('槍衾: 味方の足軽が左右に並び、大将が動けば付いてい
   assert.ok(inLine(0, 0.3)); run(w, 1.6, i => ({ yaw: 0.8, mz: i < 100 ? 1 : 0 })); assert.ok(inLine(0.8, 0.45), l.map(f => `${f.slot}:${(f.x - a.x).toFixed(2)},${(f.z - a.z).toFixed(2)}`).join(' ')); assert.ok(l.every(f => f.fx.brace > 0)); run(w, 3); assert.ok(l.every(f => f.fx.brace === 0));
 });
 test('槍衾: 味方の列も、突っ込んできた足軽を突く', () => { const w = foot(24, {}, {}, 3); let i = 0; const e = w.all.filter(f => f.team && !f.lead); for (const f of e) Object.assign(f, { mind: null, z: -20 }); run(w, 2, does('brace')); const l = w.all.find(f => f.slot === 1); Object.assign(e[0], { x: l.x, z: l.z - 4, yaw: Math.PI }); let hit = false; for (; i < 240 && !hit; i++) { e[0].vz = 4; S.step(w, { yaw: 0 }, {}, DT); hit = w.events.splice(0).some(q => q.jab && q.type !== 'swing' && q.by === l.id && q.to === e[0].id); } assert.ok(hit); });
+test('早駆け: その間に手の武器で当てた攻撃は1.4倍。投石や、早駆けが切れた後は変わらない', () => {
+  const cut = (dash, weapon = 'katana') => { const w = foot(1.6, { weapon }); w.a.fx.dash = dash; return run(w, 1, i => ({ yaw: 0, pressed: i === 0, released: i === 0, dir: 'down' }), back({})).find(e => e.type === 'hit' && e.by === 'player').amount; };
+  for (const weapon of ['katana', 'hoe']) assert.ok(Math.abs(cut(3, weapon) / cut(0, weapon) - 1.4) < 0.05, `${weapon} ${cut(3, weapon)} ${cut(0, weapon)}`);
+  const toss = dash => { const w = foot(8); w.a.fx.dash = dash; return run(w, 1.2, i => ({ yaw: 0, pitch: 0, rite: i ? undefined : 'stone' }), back({})).find(e => e.shot === 'stone').amount; }; assert.equal(toss(3), toss(0));
+});
+test('鍬: 刀より遅いが、振り下ろしの1秒あたりの威力は刀に負けない', () => {
+  const sec = k => { const g = S.WEAPONS[k]; return g.windup + g.strike + g.recover; }; assert.ok(sec('hoe') > sec('katana')); assert.ok(S.WEAPONS.hoe.power / sec('hoe') > S.WEAPONS.katana.power / sec('katana'));
+});
 test('早駆け: 数秒だけ、とても速く走れる', () => { const go = k => { const w = foot(4); w.b.x = 15; const z = w.a.z; run(w, 1.2, i => ({ yaw: 0, mz: 1, rite: i ? undefined : k })); return [z - w.a.z, w]; }, [d, w] = go('dash'), [n] = go(); assert.ok(d > n * 1.35, `${d} ${n}`); run(w, S.TACTICS.dash.time); assert.equal(w.a.fx.dash, 0); });
 test('合戦の足軽は、3人から20人まで1人単位で選べる。8人を超えたら後ろに列を重ね、誰とも重ならない', () => {
   assert.deepEqual([S.SIZE.min, S.SIZE.max], [3, 20]);

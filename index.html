@@ -757,6 +757,8 @@ function gauge() {
 }
 // 技の窓。どの身分も4つを縦に並べる。▶ は、いま使っている技か、最後に使った技
 const KEYS = ['Attack', 'Debuff', 'Buff', 'Protect'], BOX = { kuge: 'Waka', samurai: 'Martial Arts', ashigaru: 'Tactics', noumin: 'Rituals' }; let boxOf = null, boxAt = 0;
+// 鍬を受けて、押し飛ばされた
+function drove(mine) { noise('lowpass', 420, 90, 0.2, 0.7); if (mine) return say('You drove them back!', 0.7); $('hurt').style.opacity = 0.3; shake = 0.7; kickv.vp += 1.2; say('The hoe drove you back!', 0.8); }
 function hudSpells() {
   const f = fight.a, on = f.kind === 'kuge', e = $('spells'); $('haze').style.opacity = mode !== 'menu' && f.fx.mist > 0 && f.state !== 'dead' ? Math.min(0.42, f.fx.mist * 0.5) : 0; chips('fxMe', f); chips('fxFoe', fight.b);
   const list = on ? [0, 1, 2, 3] : S.artsOf(f.kind);
@@ -1010,7 +1012,7 @@ function onCrew(e) {
   }
   if (!['block', 'parry', 'break', 'deflect'].includes(e.type)) return; const p = e.type === 'parry' || e.type === 'deflect';
   if (mine || me_) {
-    SND.clang(p); burst(at, p ? 24 : 12, 0xffd68a, p ? 6 : 4, 0.022, true); stop = FEEL.hitstop * 0.5; if (me_) kickv.vp += 0.8;
+    SND.clang(p); burst(at, p ? 24 : 12, 0xffd68a, p ? 6 : 4, 0.022, true); stop = FEEL.hitstop * 0.5; if (me_) kickv.vp += 0.8; if (e.amount && me_) { drove(false); hud(); } else if (e.amount && e.type === 'block') say('You drove them back!', 0.7);
     if (e.shot) say(e.type === 'deflect' ? 'They knocked it away' : 'They blocked it', 0.7); else if (p) say(mine ? 'They parried you!' : 'Parried!'); else if (e.type === 'break') say(mine ? 'You broke their guard!' : 'Your guard broke!');
     if (me_ && p && ub) { crowd.face(ub, 'shock', 0.8); zoom = 0.3; } if (ut && e.type === 'break') crowd.face(ut, 'shock', 1);
   } else if (v > 0.1) { tone('triangle', p ? 1250 : 800, p ? 1200 : 760, 0.2, 0.12 * v); noise('highpass', 4000, 7000, 0.05, 0.22 * v); if (far < 11) burst(at, 6, 0xffd68a, 4, 0.02, true); }
@@ -1052,7 +1054,7 @@ const RITE = {      // tag: 種類  note: 効き目
   rain: { tag: 'Weather', c: 0x86b8ea, note: 'Puts out fire, stops matchlocks, slows enemies', warn: 'The enemy is praying for rain!' }, torch: { tag: 'Fire', c: 0xff8a3c, note: 'Burns and drives back enemies around you', warn: 'Torch Rite! Get away!' },
   dance: { tag: 'Heal', c: 0xf0cc58, note: 'Heals you and your allies', warn: 'The enemy is dancing to heal!' }, oath: { tag: 'Power', c: 0xe8695a, note: 'Raises attack and defense for you and allies', warn: 'The enemy is drinking Oath Water!' },
   stone: { tag: 'Throw', c: 0xb4bcc6, note: 'Breaks aim, waka, rituals and meals', warn: 'Stone incoming!' }, brace: { tag: 'Defend', c: 0x6fa8ff, note: 'Stops enemies who charge at you and allies', warn: 'The enemy is forming a spear wall!' },
-  dash: { tag: 'Move', c: 0x5fd6b4, note: 'Run much faster for a few seconds' }, cheer: { tag: 'Attack', c: 0xf0685a, note: 'You and your allies attack together', warn: 'War cry! Get ready!' },
+  dash: { tag: 'Move', c: 0x5fd6b4, note: 'Run much faster and hit harder' }, cheer: { tag: 'Attack', c: 0xf0685a, note: 'You and your allies attack together', warn: 'War cry! Get ready!' },
   iai: { tag: 'Slash', c: 0x9fd0ff, note: 'One wide, lightning-fast cut', warn: 'Sword sheathed... Iai is coming!' }, thrust: { tag: 'Stab', c: 0xc79bff, note: 'A long lunge straight ahead', warn: 'Sword drawn back... A thrust is coming!' },
   roar: { tag: 'Push', c: 0xff8f6b, note: 'Knocks back enemies around you' }, firm: { tag: 'Endure', c: 0x7fd0a0, note: 'Nothing makes you flinch or slip', warn: 'The enemy is standing firm!' },
 }, RITE_CSS = k => '#' + RITE[k].c.toString(16).padStart(6, '0');
@@ -1252,6 +1254,7 @@ function onEvent(e) {
     if (e.shot) { SND.clang(e.type === 'deflect'); burst(at, 14, 0xffd68a, 5, 0.022, true); stop = FEEL.hitstop * 0.5; if (mine) { say(e.type === 'deflect' ? 'They knocked it away' : 'They blocked it', 0.7); foe.face.act('smug', 0.7); } else say(e.type === 'deflect' ? 'Knocked it away!' : 'Blocked', 0.7); return; }
     const p = e.type === 'parry'; SND.clang(p); burst(at, p ? 26 : 12, 0xffd68a, p ? 6 : 4, 0.022, true); stop = FEEL.hitstop * (p && mine ? 1.2 : 0.5);   // 自分が弾いたときは止めを短く shake = 0.3;
     if (!mine) kickv.vp += 0.8;
+    if (e.amount) { hud(); if (e.type === 'block') drove(mine); else if (!mine) $('hurt').style.opacity = 0.3; if (mine) foe.kick(e.ux || 0, e.uz || 0, 0.8); }      // 鍬は、受けても少し傷が入る
     if (!mine && p) {      // こちらが弾いた: 目をむいて大あわて
       foe.face.act('shock', 0.75); foe.face.wander = 0.8; foe.face.tiltV += 5; foe.nodV.x = -3; VOICE.shock(); zoom = 0.5;
       burst(V(fight.b.x, 1.65 + fight.b.y, fight.b.z), 10, 0xbfe3ff, 3, 0.02, true);
@@ -1311,7 +1314,7 @@ const I = S.ITEMS, BAGS = {
 const ARM = {      // y は先の向き、z は武器の +z の向き、at は画面の中心に置く所、w と h は収めたい広さ（m）
   katana: { name: 'Katana', text: 'A curved, single-edged sword. The white rayskin grip is wrapped with black cord in a diamond pattern.', y: [0.86, 0.5, 0], z: [0.5, -0.86, 0], at: 0.285, w: 1.0, h: 0.66 }, spear: { name: 'Spear', text: 'A double-edged head on a long lacquered shaft, bound with rattan at the neck.', y: [0.88, -0.42, 0.2], z: [0.35, 0.8, 0.5], at: 1.36, w: 0.72, h: 0.4 },
   gun: { name: 'Matchlock', text: 'Fires by dropping a burning match cord onto the powder pan. It has an octagonal barrel and a reddish wooden stock.', y: [1, 0.05, 0], z: [0.05, -1, 0], at: 0.37, w: 1.42, h: 0.4 }, bow: { name: 'Longbow', text: 'A long black-lacquered bow bound with rattan, gripped below the center. The arrows have striped feathers and iron heads.', y: [-1, 0, 0], z: [0, -1, 0], at: 0.36, w: 2.4, h: 0.75 },
-  fan: { name: 'Fan', text: 'A folding fan of white paper on bamboo ribs.', y: [0, 1, 0], z: [0, 0, 1], at: 0.1, w: 0.56, h: 0.4 }, hoe: { name: 'Hoe', text: 'A tool for tilling fields, with a flat iron blade bent toward the user.', y: [-0.5, -0.62, -0.6], z: [-0.85, 0.41, 0.28], at: 0.3, w: 0.95, h: 1.05 }, sickle: { name: 'Sickle', text: 'A tool for cutting rice, with a crescent blade and fine saw-like teeth.', y: [-0.12, 1, 0], z: [1, 0.12, 0], at: 0.09, w: 0.5, h: 0.5 },
+  fan: { name: 'Fan', text: 'A folding fan of white paper on bamboo ribs.', y: [0, 1, 0], z: [0, 0, 1], at: 0.1, w: 0.56, h: 0.4 }, hoe: { name: 'Hoe', text: 'A tool for tilling fields, with a flat iron blade bent toward the user. Its weight hurts and drives back even those who guard.', y: [-0.5, -0.62, -0.6], z: [-0.85, 0.41, 0.28], at: 0.3, w: 0.95, h: 1.05 }, sickle: { name: 'Sickle', text: 'A tool for cutting rice, with a crescent blade and fine saw-like teeth.', y: [-0.12, 1, 0], z: [1, 0.12, 0], at: 0.09, w: 0.5, h: 0.5 },
 };
 const choice = { sel: 1, weapons: ['katana', 'spear'], rec: [0, 0, 0], gim: [0, 0, 0], stage: 0 };
 const kindOf = () => CAST[choice.sel].kind, fighterKind = kindOf;
@@ -1439,7 +1442,7 @@ const CUSTOM = {      // 武芸・戦法・儀式の効き目と、もとにな�
   roar: [`Knocks back every enemy within ${S.FEATS.roar.r} m. Ashigaru reel for a while, but a general recovers quickly and can stand it by guarding. It does no damage`, 'A sharp shout to overawe an opponent (ikkatsu)'],
   firm: [`For ${S.FEATS.firm.time} seconds, hits, fire and explosions don’t make you flinch or push you back, and you don’t slip on oil. Use it while slipping to catch yourself. You still take full damage and walk more slowly. A parry or a broken guard still stops you`, 'Named after the immovable guardian Fudo Myoo, whom many warriors prayed to (fudo)'],
   stone: ['Light damage. Unless they guard, the enemy flinches, which breaks their aim, waka, rituals and meals', 'Stones were a real weapon. Foot soldiers threw them before the armies met (tsubute)'], brace: [`Allies line up beside you for ${S.TACTICS.brace.time} seconds and move with you. Whoever charges at the front is stabbed and pushed back, and cuts from the front do ${Math.round(100 - S.JAB.shield * 100)}% less damage. Your sides and back are open, and a guard gets through`, 'Foot soldiers stood shoulder to shoulder and leveled their long spears to stop a charge (yari-busuma)'],
-  dash: [`Run ${Math.round(S.FX.dash * 100 - 100)}% faster for ${S.TACTICS.dash.time} seconds`, 'In light armor, foot soldiers could cover ground quickly (haya-gake)'], cheer: [`For ${S.TACTICS.cheer.time} seconds, you and your allies hit harder and attack again sooner. Allies stop waiting their turn and attack together. It keeps going if you form a Spear Wall`, 'Armies shouted together before a fight to lift their spirits (toki no koe)'],
+  dash: [`Run ${Math.round(S.FX.dash * 100 - 100)}% faster for ${S.TACTICS.dash.time} seconds. Weapon hits deal ${Math.round(S.FX.charge * 100 - 100)}% more damage meanwhile`, 'In light armor, foot soldiers could cover ground quickly (haya-gake)'], cheer: [`For ${S.TACTICS.cheer.time} seconds, you and your allies hit harder and attack again sooner. Allies stop waiting their turn and attack together. It keeps going if you form a Spear Wall`, 'Armies shouted together before a fight to lift their spirits (toki no koe)'],
   rain: [`Rain falls for ${S.RITES.rain.time} seconds. Fire and gunpowder go out, matchlocks can’t fire and enemies slow down. Your own flint and gunpowder stop working too`, 'In years of drought, villagers beat drums and lit fires on the mountains to pray for rain'], torch: ['Burns and pushes back enemies around you, and clears your debuffs. Lights any oil next to the enemy', 'On summer nights, villagers carried torches and beat gongs and drums to drive rice pests out of the village (mushi-okuri)'],
   dance: [`Restores ${S.RITES.dance.heal} HP to you and to allies within ${S.RITES.dance.r} m`, 'The whole village danced to pray for a good harvest, or to celebrate one'], oath: [`Raises attack and defense for you and for allies within ${S.RITES.oath.r} m, for ${S.RITES.oath.time} seconds`, 'To seal a league, everyone drank from one cup of water mixed with the ashes of their written oath (ichimi shinsui)'],
 };

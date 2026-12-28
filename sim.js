@@ -74,9 +74,10 @@
   };
   Object.assign(WEAPONS, {
     // 鍬: 遅いが重い。受けられても2回分として数えるので、2回で受けを崩せる
-    hoe:    { reach: 2.0, power: 30, windup: 0.24, strike: 0.24, recover: 0.38, heavy: 2, combo: ['down', 'down', 'right'] },
+    // chip: 受けた相手にも、この割合の傷が入る（受けたまま倒れることはない）  shove: 当たっても受けられても、この速さで後ろへ押し飛ばす（約1.8m）
+    hoe:    { reach: 2.0, power: 38, windup: 0.2, strike: 0.2, recover: 0.3, heavy: 2, chip: 0.2, shove: 12.5, combo: ['down', 'down', 'right'] },
     // 鎌: 短くて速い。急所に入りやすい
-    sickle: { reach: 1.65, power: 18, windup: 0.06, strike: 0.13, recover: 0.1, crit: 0.25, combo: ['diag', 'right', 'left', 'down'] },
+    sickle: { reach: 1.65, power: 18, windup: 0.05, strike: 0.11, recover: 0.07, crit: 0.25, combo: ['diag', 'right', 'left', 'down'] },
     // 飛び道具。range は敵の頭脳が使う距離、move は構えている間の足の速さ
     bow:    { reach: 1, range: 13, power: 22, windup: 0.65, strike: 0.1, recover: 0.4, move: 0.5, combo: ['shoot'], shot: { kind: 'arrow', speed: 34, g: 5, push: 1 } },
     // 火縄銃: 受けを貫く。撃つたびに弾込めが要り、手に持っている間だけ進む
@@ -93,7 +94,7 @@
      luck: この割合で、もう1発出る  gap: 次の1発までの間（秒）。毎回くじで決まり、放つたびに、そのとき向いている方へ飛ぶ。途中でよろめくと、残りは出ない
      fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の全文で、画面には上の句を出す。画面の文字は英語だが、和歌と札だけは日本語（ユーザー指定） */
   const BREATH = 1.5;      // 息継ぎ。どの和歌も、詠み終わってから次を詠み始められるまでの秒数
-  const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, mud: 0.65, dash: 1.5, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
+  const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, mud: 0.65, dash: 1.5, charge: 1.4, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。charge: 早駆け中に、手の武器で当てた攻撃の威力。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
   const WAKA = [
     { key: 0, name: 'Fire', note: 'Can’t be guarded, explodes', cast: 0.3, power: 13, speed: 32, fat: 0.12, pierce: true, burn: 2, pop: { r: 1.6, push: 3 }, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
     { key: 0, name: 'Thunder', note: 'Can’t be guarded, spreads', cast: 0.3, power: 16, speed: 45, sky: true, pierce: true, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['鳴る神の', '少しとよみて', 'さし曇り', '雨も降らぬか', '君を留めむ'], by: 'Man’yoshu, Book 11' },
@@ -156,12 +157,12 @@
      stone 投石: 傷は浅いが、必ずひるませる。狙い・和歌・儀式・食事を止められる
      brace 槍衾: 味方の足軽が大将の左右に並び、槍をそろえる。構えている者は、向かってくる敵を自動で突いて止める（JAB）。味方がいなければ、自分だけが構える。
            そろえた槍が盾になり、前から斬られた傷は JAB.shield 倍で済む。鬨の声の勢いは、構えても消えない
-     dash  早駆け: 少しの間、足がとても速くなる
+     dash  早駆け: 少しの間、足がとても速くなる。その間に手の武器で当てた攻撃は、威力が FX.charge 倍になる
      cheer 鬨の声: 自分と味方の足軽が勢いづく。攻撃が強く、次の攻撃までが短くなる。足軽は順番を待たず、一斉に攻める */
   const TACTICS = {
-    stone: { name: 'Stone Throw', cast: 0.22, rest: 4, move: 0.9, tell: 2.4, power: 8, shot: { kind: 'stone', speed: 24, g: 6, push: 0.9, flinch: 0.5, flinchRest: 0 } },
+    stone: { name: 'Stone Throw', cast: 0.22, rest: 2.5, move: 0.9, tell: 2.4, power: 12, shot: { kind: 'stone', speed: 24, g: 6, push: 0.9, flinch: 0.5, flinchRest: 0 } },
     brace: { name: 'Spear Wall', cast: 0.4, rest: 22, time: 6, r: 16 },
-    dash:  { name: 'Sprint', cast: 0.12, rest: 14, time: 4, move: 1 },
+    dash:  { name: 'Sprint', cast: 0.12, rest: 14, time: 6, move: 1 },
     cheer: { name: 'War Cry', cast: 0.7, rest: 32, time: 11, r: 18 },
   };
   /* 武芸。侍の大将の技。仕組みは儀式や戦法と同じ
@@ -570,18 +571,19 @@
         d.blocks = []; w.events.push({ type: 'parry', ...ev }); return true;
       }
       d.blocks = d.blocks.filter(t => w.time - t < CFG.breakSpan); for (let i = 0; i < ((skillOf(a) || arm(a)).heavy || 1); i++) d.blocks.push(w.time);
-      d.kx += ux * 2.2 * sway(d); d.kz += uz * 2.2 * sway(d);
-      if (d.blocks.length >= CFG.breakCount) {
+      const g = skillOf(a) || a.jab ? {} : arm(a), broke = d.blocks.length >= CFG.breakCount, back = (!broke && g.shove || 2.2) * sway(d); d.kx += ux * back; d.kz += uz * back;      // 受けが崩れたときは、追い打ちが届くように、あまり飛ばさない
+      if (g.chip) { ev.ux = ux; ev.uz = uz; ev.amount = Math.min(d.hp - 1, Math.max(1, Math.round(damage(g.power, atkOf(a), defOf(d), 1, SWING[a.dir].mult * (a.fx.dash > 0 ? FX.charge : 1), w.rng, 0).amount * g.chip))); if (ev.amount > 0) d.hp = Math.max(d.floor || 0, d.hp - ev.amount); }
+      if (broke) {
         d.blocks = []; stagger(d, CFG.breakTime); w.events.push({ type: 'break', ...ev });
       } else w.events.push({ type: 'block', ...ev });
       return true;
     }
     const closing = (a.vx - d.vx) * ux + (a.vz - d.vz) * uz;
     const J = a.jab ? JAB : skillOf(a) || null, near = !J && n < arm(a).near; if (near) ev.near = true; if (a.jab) ev.jab = true; if (a.skill) ev.feat = a.skill;      // J: 武器によらず、決まった強さの技
-    const r = damage((J || arm(a)).power, atkOf(a), defOf(d, false, a.fx.mist > 0), 1 + 0.3 * closing / CFG.speed, J ? 1 : SWING[a.dir].mult * closeK(a, n), w.rng, J ? 0 : arm(a).crit); if (!J && arm(a).fixed) Object.assign(r, { amount: arm(a).fixed, crit: false });
+    const r = damage((J || arm(a)).power, atkOf(a), defOf(d, false, a.fx.mist > 0), 1 + 0.3 * closing / CFG.speed, J ? 1 : SWING[a.dir].mult * closeK(a, n) * (a.fx.dash > 0 ? FX.charge : 1), w.rng, J ? 0 : arm(a).crit); if (!J && arm(a).fixed) Object.assign(r, { amount: arm(a).fixed, crit: false });
     if (d.fx.brace > 0 && Math.abs(bearing(d, a)) * 180 / Math.PI < CFG.guardArc) r.amount = Math.max(1, Math.round(r.amount * JAB.shield));      // 槍衾の正面
     d.hp = Math.max(d.floor || 0, d.hp - r.amount); a.hits++;
-    const push = 3.4 * (J ? J.push : SWING[a.dir].push || 1) * sway(d); d.kx += ux * push; d.kz += uz * push;
+    const push = Math.max(3.4 * (J ? J.push : SWING[a.dir].push || 1), !J && arm(a).shove || 0) * sway(d); d.kx += ux * push; d.kz += uz * push;
     if (a.dir === 'up' && !steady(d)) d.vy = 3;
     hurt(w, a, d, J || arm(a));
     w.events.push({ type: fate(d), amount: r.amount, crit: r.crit, ux, uz, ...ev });
