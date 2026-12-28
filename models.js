@@ -351,6 +351,31 @@
       const spear = bake([[new THREE.CylinderGeometry(0.0125, 0.0145, 2.75, 8), 0x3a2417, 0, 0.225, 0], [new THREE.CylinderGeometry(0.0165, 0.0165, 0.1, 10), GOLD, 0, 1.56, 0], [(() => { const g = new THREE.ConeGeometry(0.02, 0.24, 4).toNonIndexed(); g.scale(1, 1, 0.45); g.computeVertexNormals(); return g; })(), 0xdfe5ea, 0, 1.72, 0], [new THREE.CylinderGeometry(0.0175, 0.0175, 0.36, 10), 0xb57f4c, 0, 1.33, 0]]);
       return { torso, head, hat, uarm, farmL: farm(true), farmR: farm(false), thigh, shin, foot, spear };
     }
-    return { MORPHS, person, props, crowdAshigaru, samurai, hand, forearm, cloth, urushi, loft, kit: { canvasTex, std, urushi, add, gold } };
+    /* 銃撃戦で隊列を組む侍。形は大将の侍に合わせ、面の数を 1/10 ほどに抑える。顔・手・ももは、足軽の部品 g を使い回す */
+    function crowdSamurai(color, g) {
+      const ROBE = 0x545a6b, DARK = new THREE.Color(color).lerp(col(0x120c0c), 0.45).getHex(), LACE = new THREE.Color(color).lerp(col(0xffffff), 0.12).getHex(), GOLD = 0xc9963e, SASH = 0xd2c4a0, sm = { seg: 16, sub: 2 }, row = i => i % 2 ? DARK : LACE;
+      const torso = bake([
+        [loft([[-0.24, 0.15, 0.11], [-0.06, 0.15, 0.11], [0.17, 0.172, 0.119], [0.225, 0.171, 0.107, 0.004], [0.258, 0.153, 0.096, 0.008], [0.289, 0.112, 0.083, 0.012], [0.335, 0.069, 0.07, 0.016]], sm), ROBE],
+        ...[0, 1, 2, 3, 4, 5].map(i => { const y = -0.15 + i * 0.058, r = [0.16, 0.169, 0.183, 0.189, 0.183, 0.166][i], q = [0.124, 0.137, 0.15, 0.157, 0.151, 0.139][i]; return [loft([[y, r + 0.006, q + 0.006], [y + 0.06, r, q]], { seg: 20, sub: 1, open: true }), row(i)]; }),
+        [loft([[0.19, 0.156, 0.133], [0.204, 0.158, 0.135], [0.212, 0.15, 0.128]], { seg: 20, sub: 1, open: true }), GOLD], [loft([[-0.18, 0.163, 0.126], [-0.15, 0.173, 0.136], [-0.12, 0.163, 0.126]], sm), SASH],
+        ...[-1, 1].map(s => [strap(s, 12, 5), DARK, s * 0.088, 0, 0]),
+        ...[0, 1, 2, 3, 4, 5, 6].flatMap(i => { const a = (i + 0.5) / 7 * Math.PI * 2; return [0, 1, 2, 3].map(k => { const p = new THREE.PlaneGeometry(0.15 + k * 0.012, 0.066, 2, 1).toNonIndexed(); p.computeVertexNormals(); return [p, row(k), Math.sin(a) * (0.182 + k * 0.014), -0.2 - k * 0.058, Math.cos(a) * (0.15 + k * 0.014), -0.24, a, 0]; }); }),
+        [new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(-0.2, -0.13, -0.14), new THREE.Vector3(-0.23, -0.15, 0.24), new THREE.Vector3(-0.3, -0.34, 0.6)), 10, 0.015, 6), 0x1a1718],
+      ]);
+      const bowl = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2); bowl.scale(0.099, 0.105, 0.117); const brim = new THREE.TorusGeometry(1, 0.05, 5, 24); brim.rotateX(Math.PI / 2); brim.scale(0.0985, 0.12, 0.1165);
+      const horn = s => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.03, -0.13), new THREE.Vector3(s * 0.075, 0.03, -0.135), new THREE.Vector3(s * 0.086, 0.17, -0.13)), 8, 0.0065, 5);
+      const guard = i => { const o = new THREE.LatheGeometry([new THREE.Vector2(0.1 + i * 0.013, -i * 0.03), new THREE.Vector2(0.117 + i * 0.013, -i * 0.03 - 0.031)], 22, -Math.PI * 0.64, Math.PI * 1.28); o.scale(1, 1, 1.12); return o; }, peak = new THREE.CylinderGeometry(0.099, 0.132, 0.012, 20, 1, true, Math.PI * 0.62, Math.PI * 0.76); peak.scale(1, 1, 1.17);
+      const K = -0.056, hat = bake([[bowl, DARK, 0, K, 0.012], [brim, GOLD, 0, K, 0.012], [peak, 0x191517, 0, K - 0.004, 0.012], ...[0, 1, 2, 3].map(i => [guard(i), row(i), 0, K - 0.004, 0.014]), ...[-1, 1].map(s => [horn(s), GOLD, 0, K, 0.012]), [new THREE.CylinderGeometry(0.018, 0.02, 0.007, 14), GOLD, 0, K + 0.035, -0.114, Math.PI / 2]]);
+      const uarm = bake([[loft([[-0.209, 0.008, 0.008], [-0.197, 0.036, 0.038], [-0.173, 0.055, 0.058], [-0.13, 0.064, 0.068], [0.06, 0.056, 0.059], [0.15, 0.047, 0.049], [0.184, 0.03, 0.031], [0.194, 0.008, 0.008]], { seg: 12, sub: 1 }), ROBE],
+        ...[0, 1, 2, 3, 4].map(i => [lames(0.185, 0.048, 0.13, 1, 0.1), row(i), 0, -0.166 + i * 0.045, 0.078, 0, 0, Math.PI])]);
+      const farm = left => bake([[left ? g.farmL : g.farmR, null], [loft([[-0.172, 0.012, 0.012], [-0.15, 0.04, 0.041], [-0.06, 0.053, 0.053], [0.02, 0.05, 0.05]], { seg: 12, sub: 1 }), ROBE], [loft([[-0.045, 0.055, 0.055], [0.09, 0.043, 0.042]], { seg: 12, sub: 1 }), DARK]]);
+      const shin = bake([[g.shin, null], ...[0, 1, 2, 3].map(i => [loft([[-0.155 + i * 0.07, 0.068 - i * 0.0055, 0.076 - i * 0.006], [-0.085 + i * 0.07, 0.064 - i * 0.0055, 0.072 - i * 0.006]], { seg: 12, sub: 1, open: true }), row(i)])]);
+      return { ...g, torso, hat, uarm, farmL: farm(true), farmR: farm(false), shin };
+    }
+    // 細かい模型 o（武器）を、頂点に色を持たせた1つの形にまとめる
+    function flat(o) {
+      const l = []; o.updateMatrixWorld(true); const back = o.matrixWorld.clone().invert(); o.traverse(m => { if (!m.isMesh || m.visible === false) return; const q = m.geometry.clone().applyMatrix4(back.clone().multiply(m.matrixWorld)); if (!q.attributes.normal) q.computeVertexNormals(); l.push([q, m.material.color.getHex()]); }); return bake(l);
+    }
+    return { MORPHS, person, props, crowdAshigaru, crowdSamurai, flat, samurai, hand, forearm, cloth, urushi, loft, kit: { canvasTex, std, urushi, add, gold } };
   };
 })(window);

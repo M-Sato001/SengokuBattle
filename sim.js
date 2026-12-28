@@ -143,6 +143,7 @@
     hoshii: { name: 'Dried Rice', food: true, use: 0.55, rest: 5, heal: 80, span: 8 },
     oil:    { name: 'Oil',     throws: true, use: 0.25, r: 1.8, life: 25, fire: 2.1, burns: 7 },
     flint:  { name: 'Flint', use: 0.2, rest: 4, keep: true, reach: 2.6, r: 0.8, life: 3.5 },      // 使ってもなくならない
+    smoke:  { name: 'Smoke Ball', throws: true, use: 0.25, r: 3.2, life: 9 },      // 煙玉。銃撃戦だけで使う（volley.js）。煙の向こうは狙えない
     powder: { name: 'Gunpowder', throws: true, use: 0.25, fuse: 1.6, near: 0.3, r: 2.8, power: 90, self: 0.4 },      // near: 体に当たってから爆発するまで。self: 投げた本人が受ける割合
   };
   const HOLD = { food: 10, trick: 4 };      // 持てる数の上限（選ぶときも、拾うときも同じ）
@@ -203,10 +204,11 @@
   ].map(g => ({ flinch: 0.45, flinchRest: 0, link: true, ...g })), ALONE = { cast: 0.22, tell: 2.4 };
   const BURN = { left: 2, every: 0.4, amount: 4 }, SLIP = { time: 1.1, rest: 3 };      // 燃え移ると left 秒続く
 
+  // low: 塀の陰に身を低くしている度合い（0 で立ち、1 で隠れきる）。銃撃戦だけで使い、ふだんは 0
   // team は 0 が自軍、1 が敵軍。lead は、倒れたら勝負が決まる者（自分と敵の大将）
   function fighter(id, x, z, yaw, { kind = 'samurai', heavy = false, weapon = 'katana', items = {}, team = id === 'enemy' ? 1 : 0, lead = true } = {}) {
     const stats = CLASSES[kind];
-    return { id, kind, team, lead, floor: 0, taken: 0, downs: 0, struck: [], burnBy: null, x, z, y: 0, g: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, sway: 0, yaw, hp: stats.hp, stats, pace: Math.sqrt(stats.spd / SAMURAI.spd) * (heavy ? HEAVY : 1),
+    return { id, kind, team, lead, floor: 0, taken: 0, downs: 0, struck: [], burnBy: null, x, z, y: 0, g: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, sway: 0, low: 0, yaw, hp: stats.hp, stats, pace: Math.sqrt(stats.spd / SAMURAI.spd) * (heavy ? HEAVY : 1),
       state: 'idle', t: 0, stun: 0, short: false, dir: WEAPONS[weapon].combo[0], pitch: 0, loads: {}, slowT: 0, fx: { haste: 0, might: 0, ward: 0, mist: 0, weak: 0, frail: 0, seal: 0, brace: 0, dash: 0, zeal: 0, firm: 0 },
       turn: [0, 0, 0, 0], breath: 0, chant: null, spellQ: null, spellT: 0, last: [null, null, null, null], heldK: undefined, holdT: 0, repeat: false, rites: Object.fromEntries(artsOf(kind).map(k => [k, 0])), jab: false, jabAt: 0, jabbed: -9, move: 'sweep', back: false, heard: 0, call: null, slot: 0, skill: null, step: 0, solo: false, slid: false, rite: null, riteQ: null, riteQT: 0, wet: false, mud: false, wade: false, weapon, swapTo: null, swapT: 0, windup: WEAPONS[weapon].windup, hitDone: false,
       wantReady: false, wantRelease: false, queueT: 0,
@@ -266,7 +268,9 @@
     return lo < hi ? lo : 2;
   }
   // p から q まで、高さ y でさえぎる物がないか。only を渡すと、その条件の物だけを見る
+  const veiled = (w, p, q) => !!w.smokes?.some(s => hyp(p.x - s.x, p.z - s.z) < s.r || hyp(q.x - s.x, q.z - s.z) < s.r || meet({ x: s.x, z: s.z, r: s.r }, p.x, p.z, q.x, q.z) <= 1);      // 間に煙があるか
   function clear(w, p, q, y = SIGHT, pad = 0, only) {
+    if (veiled(w, p, q)) return false;
     if (!w.land) return !w.solids.some(b => b.h > y && (!only || only(b)) && meet(b, p.x, p.z, q.x, q.z, pad) <= 1);
     const Y = levelAt(w, p.x, p.z) + y, D = levelAt(w, q.x, q.z) + y - Y, dx = q.x - p.x, dz = q.z - p.z;      // 坂では、両方の足元から y の高さを結ぶ線で見る。丘の頂もさえぎる
     if (w.solids.some(b => { if (only && !only(b)) return false; const u = meet(b, p.x, p.z, q.x, q.z, pad); return u <= 1 && levelAt(w, p.x + dx * u, p.z + dz * u) + b.h > Y + D * u; })) return false;
@@ -328,17 +332,19 @@
   }
 
   /* 飛び道具。w.shots に入れて、相手か地面に当たるまで飛ばす */
-  const EYE = 1.6;
+  const EYE = 1.6, DUCK = { eye: 0.33, body: 0.75 }, eyeOf = f => EYE - DUCK.eye * f.low, tallOf = f => 1.85 - DUCK.body * f.low;      // DUCK: 身を低くしたとき、目と、弾の当たる高さが、これだけ下がる（m）。目だけは塀の上にのぞく
   /* 弓は、動きながら放つと矢がぶれる。f.sway は足の速さに追いつき、止まると静まる（敵も同じ）
      up: 追いつく速さ  calm: 静まる速さ（止まって0.4秒ほどで、まっすぐ飛ぶ）  least: これより遅ければぶれない（m/s）  hop: 宙にいる間は、この速さで動いているものとする  max: ぶれの上限（ラジアン） */
   const SWAY = { up: 14, calm: 7, least: 0.2, hop: 6, max: 0.28 };
   const swayOf = f => { const k = arm(f).shot?.sway; return k ? clamp((f.sway - SWAY.least) * k, 0, SWAY.max) : 0; };      // 矢は、狙いを中心にこの角度の円の中へ飛ぶ
-  const aimed = (f, v, off = 0, up = 0) => { const c = Math.cos(f.pitch + up), yaw = f.yaw + off; return { x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(yaw) * c * v, vy: Math.sin(f.pitch + up) * v, vz: -Math.cos(yaw) * c * v }; };      // いま向いている方へ、目の高さから飛ばす
+  const aimed = (f, v, off = 0, up = 0) => { const c = Math.cos(f.pitch + up), yaw = f.yaw + off; return { x: f.x, y: eyeOf(f) + f.y, z: f.z, vx: -Math.sin(yaw) * c * v, vy: Math.sin(f.pitch + up) * v, vz: -Math.cos(yaw) * c * v }; };      // いま向いている方へ、目の高さから飛ばす
+  // 銃撃戦では、遠くまで届く弾の決まり（w.shot）に替わる。w.sight は真ん中から両軍の列までの距離（m）で、向いている先の敵の列で狙いどおりの所に落ちるよう、仰角が自動で付く
+  const shotOf = (w, f) => w.shot?.[f.weapon] || arm(f).shot, riseOf = (w, k, f) => w.sight && k.g ? 0.5 * Math.asin(Math.min(1, k.g * Math.abs(f.z - (f.team ? 1 : -1) * w.sight) / Math.max(0.5, Math.abs(Math.cos(f.yaw))) / k.speed ** 2)) : 0;
   function shoot(w, f) {
-    const g = arm(f), k = f.chant || g.shot, n = (k.n || 1) + (k.luck && w.rng() < k.luck ? 1 : 0), waka = f.chant ? WAKA.indexOf(k) : undefined, R = f.chant ? 0 : swayOf(f), q = R && w.rng() * Math.PI * 2, m = R && Math.sqrt(w.rng()) * R; let wait = 0;
+    const g = arm(f), k = f.chant || shotOf(w, f), up = f.chant ? 0 : riseOf(w, k, f), wild = (k.wild || 0) * Math.sqrt(k.wild ? w.rng() : 0), wq = wild && w.rng() * Math.PI * 2, n = (k.n || 1) + (k.luck && w.rng() < k.luck ? 1 : 0), waka = f.chant ? WAKA.indexOf(k) : undefined, R = f.chant ? 0 : swayOf(f), q = R && w.rng() * Math.PI * 2, m = R && Math.sqrt(w.rng()) * R; let wait = 0;
     for (let i = 0; i < n; i++) {
       if (i && k.gap) wait += lerp(...k.gap, w.rng());
-      w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: k.kind || 'card', waka, spec: k, power: f.chant ? k.power : g.power, mag: !!f.chant, mist: f.fx.mist > 0, wait, t: 0, ...aimed(f, k.speed, (k.spread ? (i - (n - 1) / 2) * k.spread : 0) + Math.cos(q) * m, Math.sin(q) * m) });
+      w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: k.kind || 'card', waka, spec: k, power: f.chant ? k.power : g.power, mag: !!f.chant, mist: f.fx.mist > 0, wait, t: 0, ...aimed(f, k.speed, (k.spread ? (i - (n - 1) / 2) * k.spread : 0) + Math.cos(q) * m + Math.cos(wq) * wild, up + Math.sin(q) * m + Math.sin(wq) * wild) });
     }
     if (f.chant) return n; w.events.push({ type: 'shoot', by: f.id, kind: k.kind });
     if (g.load) f.loads[f.weapon] = 0;
@@ -397,6 +403,11 @@
     }
     return true;
   }
+  // 壊れる塀（hp のある障害物）に弾が当たった。もたなくなると、崩れて低い瓦礫になる
+  function chip(w, b, s) {
+    const was = b.hp; b.hp -= s.power * (s.spec.chip ?? 1); const ev = { solid: b.id, x: s.x, y: s.y, z: s.z, by: s.by };
+    if (b.hp <= 0) { b.hp = 0; b.h = b.rubble; w.events.push({ type: 'crumble', ...ev }); } else if (was > b.full / 2 && b.hp <= b.full / 2) w.events.push({ type: 'crack', ...ev });
+  }
   // 雷は、放った瞬間に、狙った線の先（人・木・壁・地面・戦場の端）まで一気にたどって、そこへ落とす
   const flyOn = (w, dt) => w.shots.flatMap(s => s.spec.sky ? Array(150).fill([s, 1 / 60]) : [[s, dt]]);
   function stepShots(w, dt0) {
@@ -409,21 +420,21 @@
         let d = foes.find(o => o.id === s.mark); if (!d) { d = foes.reduce((p, q) => off(q) < off(p) ? q : p); s.mark = d.id; }
         const y = now + clamp(wrap(Math.atan2(d.x - s.x, d.z - s.z) - now), -k, k); s.vx = Math.sin(y) * v; s.vz = Math.cos(y) * v; s.vy += clamp((d.y + 1.15 - s.y) * 12 - s.vy, -32 * dt, 32 * dt); }
       s.vy -= (s.spec.g || 0) * dt; const mx = s.vx * dt, my = s.vy * dt, mz = s.vz * dt;
-      let wall = 2; for (const b of w.solids) { const u = meet(b, s.x, s.z, s.x + mx, s.z + mz, s.mag ? 0.06 : 0); if (u < wall && s.y + my * u < b.h + levelAt(w, s.x + mx * u, s.z + mz * u)) wall = u; }      // 木や壁に当たる所
-      let light = null; if (!s.mist) for (const b of w.bars[a.team]) { const u = meet(b, s.x, s.z, s.x + mx, s.z + mz, s.mag ? 0.06 : 0); if (u < wall && s.y + my * u < topOf(b) + levelAt(w, s.x + mx * u, s.z + mz * u)) { wall = u; light = b; } }      // 敵の光の壁に当たる所
+      let wall = 2, solid = null; for (const b of w.solids) { const u = meet(b, s.x, s.z, s.x + mx, s.z + mz, s.mag ? 0.06 : 0); if (u < wall && s.y + my * u < b.h + levelAt(w, s.x + mx * u, s.z + mz * u)) { wall = u; solid = b; } }      // 木や壁に当たる所
+      let light = null; if (!s.mist) for (const b of w.bars[a.team]) { const u = meet(b, s.x, s.z, s.x + mx, s.z + mz, s.mag ? 0.06 : 0); if (u < wall && s.y + my * u < topOf(b) + levelAt(w, s.x + mx * u, s.z + mz * u)) { wall = u; light = b; solid = null; } }      // 敵の光の壁に当たる所
       if (!w.over) {
         const L = mx * mx + mz * mz || 1e-9, on = [];
-        for (const d of foes) { if (s.missed.includes(d.id)) continue; const u = clamp(((d.x - s.x) * mx + (d.z - s.z) * mz) / L, 0, 1), y = s.y + my * u - d.y; if (hyp(s.x + mx * u - d.x, s.z + mz * u - d.z) <= CFG.radius + (s.mag ? 0.12 + (s.spec.fat || 0) : 0.02) && y > 0 && y < 1.85 && u <= wall) on.push([u, d]); }
+        for (const d of foes) { if (s.missed.includes(d.id)) continue; const u = clamp(((d.x - s.x) * mx + (d.z - s.z) * mz) / L, 0, 1), y = s.y + my * u - d.y; if (hyp(s.x + mx * u - d.x, s.z + mz * u - d.z) <= CFG.radius + (s.mag ? 0.12 + (s.spec.fat || 0) : 0.02) && y > 0 && y < tallOf(d) && u <= wall) on.push([u, d]); }
         on.sort((p, q) => p[0] - q[0]);
         for (const [u, d] of on) { const p = { x: s.x, y: s.y, z: s.z }; s.x += mx * u; s.y += my * u; s.z += mz * u; if (strikeShot(w, s, a, d)) { s.done = true; break; } Object.assign(s, p); }
         if (s.done) continue;
       }
-      if (wall <= 1) { s.x += mx * wall; s.y += my * wall; s.z += mz * wall; if (s.y > levelAt(w, s.x, s.z)) { s.done = true; if (s.spec.burn) kindle(w, s.x, s.z, s.by); w.events.push({ type: light ? 'soak' : 'land', wall: light ? light.id : true, by: s.by, shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz }); continue; } }
+      if (wall <= 1) { s.x += mx * wall; s.y += my * wall; s.z += mz * wall; if (s.y > levelAt(w, s.x, s.z)) { s.done = true; if (solid?.hp > 0) chip(w, solid, s); if (s.spec.burn) kindle(w, s.x, s.z, s.by); w.events.push({ type: light ? 'soak' : 'land', wall: light ? light.id : true, by: s.by, shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz }); continue; } }
       else { s.x += mx; s.y += my; s.z += mz; }
       if (s.y <= levelAt(w, s.x, s.z)) {
         if (w.land) { let lo = 0, hi = 1; const k = Math.min(1, wall), x = s.x - mx * k, y = s.y - my * k, z = s.z - mz * k; for (let i = 0; i < 7; i++) { const u = (lo + hi) / 2; if (y + my * k * u <= levelAt(w, x + mx * k * u, z + mz * k * u)) hi = u; else lo = u; } s.x = x + mx * k * hi; s.z = z + mz * k * hi; }      // 地面にちょうど当たった所まで戻す
         s.y = levelAt(w, s.x, s.z); s.done = true; if (s.spec.burn) kindle(w, s.x, s.z, s.by); w.events.push({ type: 'land', by: s.by, shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz }); }
-      else if (s.spec.sky ? hyp(s.x, s.z) > w.arena : s.t > 3 || hyp(s.x, s.z) > 45) { s.done = true; if (s.spec.sky) { const k = w.arena / hyp(s.x, s.z); fallAt(w, s, s.x * k, s.z * k); } }
+      else if (s.spec.sky ? hyp(s.x, s.z) > w.arena : s.t > (w.fly || 3) || hyp(s.x, s.z) > (w.far || 45)) { s.done = true; if (s.spec.sky) { const k = w.arena / hyp(s.x, s.z); fallAt(w, s, s.x * k, s.z * k); } }
     }
     w.shots = w.shots.filter(s => !s.done);
   }
@@ -433,6 +444,7 @@
   const room = (f, k) => { const g = ITEMS[k]; return g.keep && f.items[k] > 0 ? 0 : Math.max(0, Math.min(g.keep ? 1 : 99, holdOf(f.kind, !!g.food) - count(f.items, !!g.food))); };      // あといくつ持てるか
   const wants = (f, l) => f.kind !== 'kuge' && Object.keys(l.items).some(k => l.items[k] > 0 && room(f, k) > 0);
   function spillBag(w, d) {
+    if (w.war) return;      // 銃撃戦では、持ち物の数を両軍で同じにするため、落とさない
     const items = {}; for (const k in d.items) if (d.items[k] > 0) items[k] = d.items[k]; if (!Object.keys(items).length) return;
     d.items = {}; const a = w.rng() * 6.283, v = 1 + w.rng();
     w.loot.push({ id: w.nextId++, of: d.id, items, t: 0, x: d.x, y: 0.9 + d.y, z: d.z, vx: d.kx * 0.3 + Math.cos(a) * v, vy: 3 + w.rng(), vz: d.kz * 0.3 + Math.sin(a) * v, down: false, near: {} });
@@ -572,7 +584,7 @@
     for (const t of w.things) if (t.kind === 'powder' && t.down && !t.done) { t.done = true; w.events.push({ type: 'fizz', x: t.x, z: t.z }); }
   }
   function stepWorld(w, dt) {
-    stepRain(w, dt);
+    stepRain(w, dt); if (w.smokes?.length) { for (const s of w.smokes) { s.t += dt; s.r = ITEMS.smoke.r * Math.min(1, 0.2 + s.t / 0.9); } w.smokes = w.smokes.filter(s => s.t < ITEMS.smoke.life); }
     for (const t of w.things) {
       t.t += dt;
       if (!t.down) {
@@ -580,6 +592,7 @@
         if (!t.hit && foesOf(w, who(w, t.by)).some(d => hyp(t.x - d.x, t.z - d.z) < CFG.radius + 0.1 && t.y > d.y && t.y < d.y + 1.8)) { t.hit = true; t.vx *= -0.1; t.vz *= -0.1; if (t.kind === 'oil') t.y = levelAt(w, t.x, t.z); else t.t = Math.max(t.t, ITEMS.powder.fuse - ITEMS.powder.near); }      // 体に当たると、足元に落ちる
         if (t.y <= levelAt(w, t.x, t.z) + 0.06) { const r = hyp(t.x, t.z); if (r > w.arena) { t.x *= w.arena / r; t.z *= w.arena / r; } t.y = levelAt(w, t.x, t.z) + 0.06;
           if (t.kind === 'oil') { const g = ITEMS.oil, z = { id: w.nextId++, kind: 'oil', by: t.by, x: t.x, z: t.z, r: g.r, t: 0, life: g.life }; t.done = true; w.zones.push(z); w.events.push({ type: 'spill', x: t.x, z: t.z }); const lit = w.zones.find(q => q.kind === 'fire' && hyp(q.x - z.x, q.z - z.z) < q.r + z.r); if (lit) ignite(w, z, t.by); }
+          else if (t.kind === 'smoke' && w.smokes) { t.done = true; w.smokes.push({ id: w.nextId++, x: t.x, z: t.z, r: 0.6, t: 0 }); w.events.push({ type: 'smoke', by: t.by, x: t.x, z: t.z }); }
           else if (Math.abs(t.vy) > 1.2) { t.vy *= -0.3; t.vx *= 0.45; t.vz *= 0.45; } else { t.down = true; t.vx = t.vz = 0; } }
       }
       if (t.kind === 'powder' && !t.done && (t.t >= ITEMS.powder.fuse || (t.down && w.zones.some(z => z.kind === 'fire' && hyp(z.x - t.x, z.z - t.z) < z.r)))) explode(w, t);
@@ -746,7 +759,7 @@
   }
   function move(w, f, inp, dt) {
     let mx = inp.mx || 0, mz = inp.mz || 0; const n = hyp(mx, mz); if (n > 1) { mx /= n; mz /= n; }
-    const g = arm(f); let sp = CFG.speed * f.pace * (mz < 0 ? 0.8 : 1) * (f.slowT > 0 || f.mud ? FX.slow : 1) * (f.fx.haste > 0 ? FX.haste : 1) * (f.fx.dash > 0 ? FX.dash : 1) * (f.fx.firm > 0 ? FX.firm : 1) * (f.fx.brace > 0 && !f.lead ? JAB.run : 1) * (f.fx.zeal > 0 && !f.lead ? FX.surge : 1) * (f.wade ? WADE : 1) * (g.loadMove && !loaded(f) ? g.loadMove : 1);
+    const g = arm(f); let sp = CFG.speed * f.pace * (mz < 0 ? 0.8 : 1) * (f.slowT > 0 || f.mud ? FX.slow : 1) * (f.fx.haste > 0 ? FX.haste : 1) * (f.fx.dash > 0 ? FX.dash : 1) * (f.fx.firm > 0 ? FX.firm : 1) * (f.fx.brace > 0 && !f.lead ? JAB.run : 1) * (f.fx.zeal > 0 && !f.lead ? FX.surge : 1) * (1 - 0.35 * f.low) * (f.wade ? WADE : 1) * (g.loadMove && !loaded(f) ? g.loadMove : 1);
     if (f.guard) sp *= 0.5; else sp *= f.state === 'ready' && f.dir === 'shoot' ? g.move : { ready: 0.75, strike: 0.6, stagger: 0.15, use: 0.8, rite: ARTS[f.rite]?.move ?? 0.5, dead: 0 }[f.state] ?? 1;
     const s = Math.sin(f.yaw), c = Math.cos(f.yaw); if (w.land && (mx || mz)) { const q = hyp(mx, mz); sp *= clamp(1 - SLOPE.up * gradeAt(w, f.x, f.z, (mx * c - mz * s) / q, (-mx * s - mz * c) / q), SLOPE.min, SLOPE.max); }      // 登りは遅く、下りは少し速い
     const tx = (mx * c - mz * s) * sp, tz = (-mx * s - mz * c) * sp, k = 1 - Math.exp(-14 * dt), stand = f.y <= f.g;
@@ -1104,7 +1117,7 @@
     w.time += dt; const n = w.all.length;
     // 同時に斬ったとき片方が得をしないよう、処理する順番を毎回入れ替える
     w.flip = !w.flip;
-    for (let k = 0; k < n; k++) { const f = w.all[w.flip ? k : n - 1 - k]; stepFighter(w, f, nearest(w, f), f === w.a ? ia : f === w.b ? ib : soldier(w, f, dt), dt); }
+    for (let k = 0; k < n; k++) { const f = w.all[w.flip ? k : n - 1 - k]; stepFighter(w, f, nearest(w, f), f === w.a ? ia : f === w.b && ib ? ib : (w.mind || soldier)(w, f, dt), dt); }      // w.mind: 銃撃戦での、足軽の頭脳
     stepWalls(w, dt); stepShots(w, dt); stepWorld(w, dt); stepLoot(w, dt); if (w.over) return;
     // 重なったら押し離す。大将は足軽に押されにくい
     const min = CFG.radius * 2 + 0.15;
@@ -1117,6 +1130,7 @@
 
   /* 視点の補助。視界の中でいちばん近い敵へ、視点をなめらかに向ける。look={yaw,pitch} を書きかえる
      g.hands: 自分で動かした直後の、手を出さない残り秒数   g.chief: 敵の大将だけを追う   g.mark: いま追っている相手   g.pick: 必ず追う相手（練習場で使う）   g.view: 拡大している間の、視界の半分の角度 */
+  const MARK = 1.4;      // 銃撃戦で狙う高さ。塀の上に出ている胸元。隠れた相手なら、その前の塀になる
   const GAZE = { view: 0.87, turn: 5, follow: 11, hands: 0.6, keep: 0.8, seek: 0.5, chase: 1 };      // view は視界の半分の角度。keep: これより近い敵が現れるまで、相手を変えない（m）
   // Tab で、いちばん近い敵 → 敵の将軍 → 切る、の順に回す。一騎打ちでは相手が1人なので、入れるか切るかの2つ
   const nextAim = (g, army) => g.off ? 'near' : army && !g.chief ? 'chief' : 'off';
@@ -1135,12 +1149,12 @@
       else if (!m) { g.lost = (g.lost || 0) + dt; if (g.lost > GAZE.seek) { m = closer(foes); g.seek = true; } }      // 視界に誰もいなければ、少し待ってから、いちばん近い敵へ振り向く
     }
     if (m && m.id !== g.mark) g.ease = g.out = 0; g.mark = m ? m.id : null; if (!m) return; g.ease = Math.min(1, (g.ease || 0) + dt / 0.25);      // 相手が変わったら、ゆっくり動き出す
-    const d = Math.max(0.6, dist(f, m)), k = f.state === 'rite' && ARTS[f.rite].shot ? ARTS[f.rite].shot : arm(f).shot || (arm(f).cast ? f.chant?.speed ? f.chant : spellOf(f, 0) : null), T = k && !k.sky ? d / k.speed : 0, soft = 1 - Math.exp(-GAZE.follow * dt), turn = (f.state === 'strike' ? 1 : GAZE.turn) * dt * lerp(0.15, 1, g.ease);      // 振っている間はあまり曲げない。敵の避けが効くように
-    const throwing = f.state === 'use' && ITEMS[f.using].throws, pitch = throwing ? lob(w, f, Math.atan2(f.x - m.x, f.z - m.z), clamp(d + 0.3, 1.4, 7.8)) : k ? Math.atan2(m.y + 1.15 - EYE - f.y + 0.5 * (k.g || 0) * T * T, d) : clamp(Math.atan2(m.y + 1.3 - EYE - f.y, d), -0.3, 0.3);
+    const d = Math.max(0.6, dist(f, m)), k = f.state === 'rite' && ARTS[f.rite].shot ? ARTS[f.rite].shot : (w.sight ? { speed: 1e4 } : arm(f).shot) || (arm(f).cast ? f.chant?.speed ? f.chant : spellOf(f, 0) : null), T = k && !k.sky ? d / k.speed : 0, soft = 1 - Math.exp(-GAZE.follow * dt), turn = (f.state === 'strike' ? 1 : GAZE.turn) * dt * lerp(0.15, 1, g.ease);      // 振っている間はあまり曲げない。敵の避けが効くように
+    const throwing = f.state === 'use' && ITEMS[f.using].throws, pitch = throwing ? lob(w, f, Math.atan2(f.x - m.x, f.z - m.z), clamp(d + 0.3, 1.4, 7.8)) : k ? Math.atan2(m.y + (w.sight ? MARK - DUCK.body * m.low : 1.15) - eyeOf(f) - f.y + 0.5 * (k.g || 0) * T * T, d) : clamp(Math.atan2(m.y + 1.3 - EYE - f.y, d), -0.3, 0.3);
     look.yaw = wrap(look.yaw - clamp(wrap(look.yaw - Math.atan2(f.x - m.x, f.z - m.z)) * soft, -turn, turn)); look.pitch += clamp((pitch - look.pitch) * soft, -turn, turn);
   }
 
-  const Sim = { LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, CHAIN, ALONE, alone, SWAY, swayOf, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, specOf, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
+  const Sim = { fighter, veiled, meet, DUCK, EYE, eyeOf, tallOf, shotOf, riseOf, MARK, LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, CHAIN, ALONE, alone, SWAY, swayOf, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, specOf, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
     damage, bearing, dist, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

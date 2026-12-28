@@ -236,6 +236,38 @@
         yield* trees(G, land, 'cedar', Array.from({ length: 60 }, () => { const [x, z] = outside(FIELD + 30, FIELD + 48); return { x, z, r: rnd(0.3, 0.5), s: rnd(0.7, 1.1), turn: rnd(0, TAU) }; })); yield* rocks(G, land, litter(14, FIELD + 0.8, FIELD + 6, 0.25, 0.6), 0x6d665f, 0x857d74);
         for (const [x, z, a] of [[-27.5, 1, 1.4], [28.5, -8, -1.2], [22, 21, -2.3], [-21, -20, 0.8]]) { H.in(x, z, a, land(x, z)).rod('plain', 0x7a6038, 0.04, 0.04, 2, 0, 1, 0).rod('plain', 0x7a6038, 0.035, 0.035, 1.7, 0, 1.45, 0, 0, 0, Math.PI / 2).loft('plain', 0x46607c, [ring(0.42, 0.14, 0.72), ring(0.3, 0.12, 1.2), ring(0.26, 0.1, 1.62)], true).box('plain', 0x46607c, 1.5, 0.24, 0.12, 0, 1.36, 0).add('plain', 0xe9d9b4, new THREE.SphereGeometry(0.17, 10, 8), 0, 1.84, 0).add('thatch', 0xffe9a8, new THREE.ConeGeometry(0.42, 0.24, 14), 0, 2.02, 0); for (const s of [-1, 1]) H.box('plain', 0x1d1712, 0.035, 0.045, 0.03, s * 0.06, 1.85, 0.16).box('thatch', 0xffe9a8, 0.26, 0.09, 0.09, s * 0.86, 1.41, 0); H.box('plain', 0x1d1712, 0.1, 0.02, 0.03, 0, 1.77, 0.16); } } },      // かかし
     };
+    /* 銃撃戦の戦場。両軍の城が、広い野原をはさんで向かい合う。片方の城を1つの形で作り、もう片方は裏返して置く（land.siege で間の広さを変えられる） */
+    LAND.siege = { earth: 0x8f8560, fog: [120, 360], land: () => 0, *build(G, P, H, land) {
+      const soil = new THREE.Color(0xa09070); yield* ground(G, land, 0x6f7338, 0x8d8748, 130, (c, x, z) => { if (Math.abs(x) < 16) c.lerp(soil, 0.7 * smooth(Math.abs(z), 38, 47)); });
+      yield* grass(G, land, 9000, 0.3, 0.022, () => [rnd(-34, 34), rnd(-60, 60) * 0.8, 1], 0x5f7434, 0xa89a52); yield* grass(G, land, 5000, 0.7, 0.034, i => { const a = i % 60; return [Math.sin(a * 7.3) * 34 + rnd(-1, 1), Math.cos(a * 3.7) * 40 + rnd(-1, 1), 0.8]; }, 0x6d7a36, 0xb9a65c);
+      const far = (n, x0, x1) => Array.from({ length: n }, (_, i) => ({ x: (i % 2 ? 1 : -1) * rnd(x0, x1), z: rnd(-62, 62), r: rnd(0.24, 0.42), s: rnd(1, 1.6), turn: rnd(0, TAU) })); yield* trees(G, land, 'pine', far(30, 26, 60)); yield* trees(G, land, 'maple', far(16, 30, 64)); yield* bush(G, land, far(40, 19, 44).map(q => [q.x, q.z, q.s]), 0x5f7434, 0x93914a);
+      yield* rocks(G, land, Array.from({ length: 22 }, () => { const r = rnd(0.2, 0.55); return { x: (Math.random() < 0.5 ? -1 : 1) * rnd(3, 24), z: rnd(-32, 32), r, h: r * 0.7 }; }), 0x6f6a60, 0x8d8779);
+      const box = new THREE.Group(), h = new Heap(box, land);      // 自軍の城。塀の列が z = 0、うしろが +z
+      h.in(0, 8.5).box('plain', 0xb3a688, 30, 0.02, 19, 0, 0, 0); for (const x of [-1, 1]) { h.in(x * 15, 6.5, Math.PI / 2); rampart(h, 15, 3, 0.7); h.in(x * 9.6, 14); rampart(h, 10.6, 3, 0.7); } yield;
+      h.in(0, 14.4); for (const x of [-1, 1]) h.loft('stone', 0xffffff, [ring(2.2, 2.4, -0.2), ring(1.9, 2.1, 1.6), ring(1.7, 1.9, 3)].map(l => l.map(([a, y, b]) => [a + x * 5, y, b])), true); h.box('wood', 0x5b4634, 6.6, 3.1, 0.3, 0, 0, 0).box('plain', 0xeee9dc, 13.4, 2.1, 3.4, 0, 3, 0).box('wood', 0x3f3833, 13.5, 0.7, 3.5, 0, 3, 0); for (let x = -6; x <= 6; x += 1.5) h.box('plain', 0x25211d, 0.5, 0.6, 3.6, x, 4.1, 0); roofTile(h, 6.7, 1.7, 5, 1.9, 0.9, 0.4); yield;      // 櫓門
+      h.in(0, 42); keep(h); yield; for (const x of [-1, 1]) { h.in(x * 24, 26, x * 0.3); keep(h, 1, 2, 4.2, 4.6); yield; h.in(x * 31, 18); rampart(h, 32, 3, 0.7); }
+      for (const [x, z] of [[-12.6, 6], [12.6, 6.6], [-12.4, 10.4], [8.6, 11.2]]) { h.in(x, z); for (const [n, y] of [[3, 0.28], [2, 0.78]]) for (let i = 0; i < n; i++) h.rod('thatch', 0xf2dfae, 0.29, 0.29, 1.25, 0, y, (i - (n - 1) / 2) * 0.6, 0, 0, Math.PI / 2, 10); }      // 米俵
+      for (let x = -14; x <= 14; x += 0.62) if (Math.random() < 0.86) h.in(x + rnd(-0.12, 0.12), -9 + rnd(-0.35, 0.35)).rod('rough', 0x6b5239, 0.05, 0.012, rnd(1, 1.3), 0, 0.36, 0, -0.75 + rnd(-0.12, 0.12), 0, rnd(-0.3, 0.3), 5);      // 逆茂木。先をとがらせた杭の列
+      yield* h.done(); this.halves = [1, -1].flatMap(s => box.children.map(q => { const m = q.clone(); m.rotation.y = s > 0 ? 0 : Math.PI; m.userData.side = s; G.add(m); return m; }));
+      // 塀。無傷・ひび・瓦礫の3つの姿を先に作り、当たるたびに置き替える
+      this.walls = {}; for (const kind of ['plaster', 'bamboo']) { this.walls[kind] = []; for (let state = 0; state < 3; state++) { const g = new THREE.Group(), q = new Heap(g); COVER[kind](q.in(0, 0), state); yield* q.done(); this.walls[kind].push(g.children.map(o => { const im = new THREE.InstancedMesh(o.geometry, o.material, 16); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 1; im.setMatrixAt(0, new THREE.Matrix4().makeScale(0.0005, 0.0005, 0.0005)); G.add(im); return im; })); } }
+      spread(this, this.gap || 100); } };
+    const COVER = {      // 前（敵の側）は -z。高さは volley.js の RULE.tall と同じ 1.15m、瓦礫は 0.35m
+      plaster(H, k) {
+        H.box('stone', 0xd8d0c4, 2, 0.32, 0.36, 0, 0, 0); if (k === 2) { H.box('plain', 0xd9d2c2, 0.5, 0.2, 0.24, -0.6, 0.28, 0, 0.1, 0.2, 0.12).box('plain', 0xe4ddce, 0.34, 0.13, 0.22, 0.35, 0.28, 0.02, 0, -0.3, -0.1); for (let i = 0; i < 16; i++) { const s = rnd(0.08, 0.24); H.box(i % 3 ? 'plain' : 'tile', i % 3 ? [0xe4ddce, 0xcfc6b4, 0xb49a78][i % 2 + (i % 5 === 0)] : 0xffffff, s, s * 0.5, s * 0.8, rnd(-1, 1), rnd(-0.01, 0.05), (i % 2 ? 1 : -1) * rnd(0.22, 0.6), rnd(-0.3, 0.3), rnd(0, 3), rnd(-0.3, 0.3)); } return; }
+        H.box('plain', 0xece7da, 1.98, 0.64, 0.24, 0, 0.32, 0).box('wood', 0x5a4c40, 2, 0.07, 0.27, 0, 0.8, 0); for (const x of [-0.5, 0.5]) H.box('plain', 0x26211c, 0.13, 0.18, 0.25, x, 0.5, 0); const cap = (a, b, tip) => H.loft('tile', 0xffffff, [ring((b - a) / 2, 0.3, 0.92), ring((b - a) / 2, 0.3, 0.97), ring((b - a) / 2 - 0.02, 0.06, 1.15)].map(l => l.map(([x, y, z]) => [x + (a + b) / 2, y - (tip ? Math.max(0, x) * tip : 0), z])), true);
+        if (!k) return cap(-1.04, 1.04); cap(-1.04, -0.32); cap(0.18, 1.04, 0.16); for (const [x, y, s] of [[-0.05, 0.62, 0.34], [-0.72, 0.42, 0.18], [0.66, 0.66, 0.2], [0.3, 0.38, 0.14]]) H.box('plain', 0x8d7655, s, s * 0.72, 0.26, x, y, 0, 0, 0, rnd(-0.4, 0.4)).box('plain', 0x4c3d2b, s * 0.5, s * 0.36, 0.27, x + 0.01, y + s * 0.16, 0, 0, 0, rnd(-0.6, 0.6)); for (let i = 0; i < 7; i++) { const s = rnd(0.06, 0.15); H.box('plain', 0xe4ddce, s, s * 0.5, s, rnd(-0.9, 0.9), 0, (i % 2 ? 1 : -1) * rnd(0.26, 0.5), 0, rnd(0, 3), 0); } },
+      bamboo(H, k) {
+        const tone = i => [0x9aa35a, 0x8a9450, 0xb0a868, 0x7d8a48][i % 4]; if (k === 2) { for (let i = 0; i < 13; i++) H.rod('plain', tone(i), 0.05, 0.05, rnd(0.7, 1.7), rnd(-0.5, 0.5), 0.05 + (i % 4) * 0.07, rnd(-0.32, 0.32), rnd(-0.12, 0.12), rnd(-0.5, 0.5), Math.PI / 2 + rnd(-0.14, 0.14), 7); return; }
+        for (const x of [-0.72, -0.24, 0.24, 0.72]) for (let i = 0; i < 8; i++) { const a = i / 7 * TAU, r = i === 7 ? 0 : 0.155, cut = k && (i * 7 + Math.round(x * 10)) % 3 === 0 ? rnd(0.3, 0.7) : 0, l = 1.15 - cut - rnd(0, 0.05); H.rod('plain', tone(i + Math.round(x * 4 + 4)), 0.066, 0.063, l, x + Math.cos(a) * r, l / 2, Math.sin(a) * r, k ? rnd(-0.05, 0.05) : 0, 0, k ? rnd(-0.08, 0.08) : 0, 7); }      // 竹束。鉄砲の弾をそらす、竹の束
+        for (const y of [0.3, 0.86]) { H.box('plain', 0x4a3a28, 1.96, 0.05, 0.05, 0, y, 0.24, 0, 0, k ? 0.05 : 0); for (const x of [-0.72, -0.24, 0.24, 0.72]) H.rod('plain', 0xc9b27c, 0.232, 0.232, 0.045, x, y, 0, 0, 0, 0, 12); } for (const x of [-0.6, 0.6]) H.rod('plain', 0x5a4632, 0.03, 0.03, 1.1, x, 0.48, 0.52, -0.55, 0, 0, 5); },
+    };
+    const spread = (L, gap) => { L.gap = gap; for (const m of L.halves || []) m.position.z = m.userData.side * gap / 2; };
+    function siege(gap, solids) {      // 両軍の間と、塀の並びを合わせる。塀が崩れたときも、これを呼ぶ
+      const L = LAND.siege, M4 = new THREE.Matrix4(), n = new Map(); if (gap !== L.gap || !L.set) { spread(L, gap); L.set = true; pitch(true); }
+      for (const l of Object.values(L.walls).flat(2)) l.count = 0; for (const s of solids) { const ims = L.walls[s.kind][s.hp <= 0 ? 2 : s.hp <= s.full / 2 ? 1 : 0]; M4.makeRotationY(s.team ? Math.PI : 0).setPosition(s.x, 0, s.z); for (const im of ims) im.setMatrixAt(im.count++, M4); }
+      for (const l of Object.values(L.walls).flat(2)) { l.visible = l.count > 0; l.instanceMatrix.needsUpdate = true; }
+    }
     const lift = (G, l) => { const n = l.length; G.children.filter(o => o.isInstancedMesh && o.castShadow).slice(-2).forEach(im => { const m = new THREE.Matrix4(); for (let i = 0; i < n; i++) { im.getMatrixAt(i, m); m.elements[13] += l[i].h; im.setMatrixAt(i, m); } im.instanceMatrix.needsUpdate = true; }); };      // 石垣の上の松を、その高さまで持ち上げる
 
     /* ---------- 両軍の旗 ---------- */
@@ -246,11 +278,11 @@
       g.add(pole, cloth, mark); g.rotation.y = rnd(-0.3, 0.3); g.traverse(o => o.castShadow = !!o.isMesh); scene.add(g); flag.push([g, x, near, far, sign]);
     }
     for (let i = -3; i <= 3; i++) for (const [sign, color] of [[-1, 0x9d2b22], [1, 0x2d4f7c]]) banner(i * 4.2 + rnd(-0.6, 0.6), 19.5 - Math.abs(i) * 0.9, FIELD + 6 - Math.abs(i) * 0.7, sign, color);
-    const pitch = wide => { for (const [g, x, near, far, sign] of flag) { const X = here?.key === 'castle' && wide ? x * 0.72 : x, z = sign * (wide ? far : near); g.position.set(X, groundY(X, z), z); } };      // 旗を立てる。タイトルでは近く、戦場では外へ
+    const pitch = wide => { for (const [g, x, near, far, sign] of flag) { const X = here?.key === 'castle' && wide ? x * 0.72 : x, z = sign * (here?.key === 'siege' ? here.gap / 2 + 8 - Math.abs(x) * 0.12 : wide ? far : near); g.position.set(X, groundY(X, z), z); } };      // 旗を立てる。タイトルでは近く、戦場では外へ
 
     /* ---------- 切り替え。景色は、はじめて使うときに作り、作った後は残しておく ---------- */
     for (const k in LAND) LAND[k].key = k;
-    const P_ = Object.fromEntries(T.LIST.map(s => [s.key, T.place(s.key)])), groundY = (x, z) => here ? here.land(x, z) : 0;
+    const P_ = Object.fromEntries(Object.keys(LAND).map(k => [k, T.place(k)])), groundY = (x, z) => here ? here.land(x, z) : 0;
     const flameGeo = fuse([new THREE.ConeGeometry(0.17, 0.62, 7).translate(0, 0.31, 0)]), flameMat = [new THREE.MeshBasicMaterial({ color: 0xff8a2c, transparent: true, opacity: 0.85, depthWrite: false }), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.95, depthWrite: false })];
     function* build(key) {
       const L = LAND[key], P = P_[key], G = L.group = new THREE.Group(), H = new Heap(G, P.land), out = { flames: [] }; G.visible = false; for (const s of P.solids) { PUT[s.kind]?.(H, s, out); yield; }
@@ -268,7 +300,7 @@
     let draw, can, want;
     const ahead = (function* () {
       while (true) {
-        const { key } = T.LIST.find(s => s.key === want && !LAND[s.key].ok) || T.LIST.find(s => !LAND[s.key].ok) || {}, L = LAND[key]; if (!L) return;
+        const { key } = Object.keys(LAND).filter(k => k === want && !LAND[k].ok).map(key => ({ key }))[0] || T.LIST.find(s => !LAND[s.key].ok) || (!LAND.siege.ok && { key: 'siege' }) || {}, L = LAND[key]; if (!L) return;
         L.job ??= build(key); while (!L.built) { L.job.next(); yield; }
         for (const o of L.group.children) { can(o); yield; } while (!L.group.children.every(o => can(o))) yield 'rest';
         for (const o of [...L.group.children]) { tryOut(L, o, draw); yield 'rest'; } L.ok = true;
@@ -277,6 +309,6 @@
     // draw: 場面を描く関数  can: 描く準備ができたかを聞く関数  want: 先に用意したいステージ。何かしたら true
     function prepare(...a) { [draw, can, want] = a; const t = performance.now(), was = busy; while (busy) { const r = ahead.next(); if (r.done) busy = false; else if (r.value === 'rest' || performance.now() - t > 5) break; } return was; }
     function update(clock) { wind.value = clock; if (!here) return; if (here.flow) here.flow.offset.set(Math.sin(clock * 0.3) * 0.02, clock * 0.11 % 1); for (const m of here.flames) { m.visible = wet < 0.9; const { i, ph } = m.userData, q = 1 - 0.85 * wet, k = 1 + 0.2 * Math.sin(clock * 13 + ph) + 0.12 * Math.sin(clock * 29 + ph * 2); m.scale.set((i ? 0.55 : 1) * q, (i ? 0.62 : 1) * k * q, (i ? 0.55 : 1) * q); m.rotation.y = clock * 2 + ph; } }
-    return { FIELD, wind, sun, hemi, aimSun, setTime, dry, glare, show, pitch, groundY, update, get key() { return here?.key; }, get time() { return time; }, get place() { return P_[here.key]; }, prepare, ok: k => !!LAND[k].ok, get ready() { return Object.keys(LAND).filter(k => LAND[k].ok); } };
+    return { siege, FIELD, wind, sun, hemi, aimSun, setTime, dry, glare, show, pitch, groundY, update, get key() { return here?.key; }, get time() { return time; }, get place() { return P_[here.key]; }, prepare, ok: k => !!LAND[k].ok, get ready() { return Object.keys(LAND).filter(k => LAND[k].ok); } };
   };
 })(window);

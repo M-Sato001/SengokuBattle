@@ -23,6 +23,10 @@
         const g = new THREE.Group(), st = lump(0.027, 0.13, 5, 7); add(g, st.toNonIndexed(), std(0x6d6a66, { roughness: 0.55, flatShading: true }), 0, 0.022, 0).geometry.computeVertexNormals();
         const k = new THREE.Group(); add(k, new THREE.BoxGeometry(0.075, 0.02, 0.012), std(0x8a5f38, { roughness: 0.8 }), 0, 0.012, 0); add(k, new THREE.BoxGeometry(0.066, 0.012, 0.004), std(0x9a9ca0, { roughness: 0.35, metalness: 0.8 }), 0, -0.002, 0); k.position.set(0.045, 0.045, -0.02); k.rotation.set(0.2, 0.3, 0.7); g.add(k); return g;
       },
+      smoke() {      // 煙玉: 和紙を張り重ねた玉に、導火線
+        const g = new THREE.Group(); add(g, lump(0.05, 0.03, 2.7), std(0xd6d0c2, { roughness: 1 }), 0, 0.05, 0); for (const r of [0, 1.05, 2.1]) add(g, new THREE.TorusGeometry(0.051, 0.0028, 6, 32), std(0x6f7a58, { roughness: 1 }), 0, 0.05, 0).rotation.y = r;
+        add(g, new THREE.CylinderGeometry(0.004, 0.004, 0.04, 8), std(0xb59a6a, { roughness: 1 }), 0, 0.115, 0); return g;
+      },
       powder() {      // 火薬: 焼き物の玉に、火のついた縄
         const g = new THREE.Group(); add(g, new THREE.SphereGeometry(0.054, 32, 24), std(0x2a2421, { roughness: 0.5 }), 0, 0.05, 0); add(g, new THREE.TorusGeometry(0.054, 0.0045, 8, 36), std(0xa07c46, { roughness: 1 }), 0, 0.05, 0); add(g, new THREE.TorusGeometry(0.054, 0.0045, 8, 36).rotateY(Math.PI / 2), std(0xa07c46, { roughness: 1 }), 0, 0.05, 0);
         add(g, new THREE.CylinderGeometry(0.015, 0.018, 0.016, 16), std(0x6b4a30, { roughness: 0.8 }), 0, 0.106, 0); add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.11, 0], [0.004, 0.13, 0], [0.018, 0.146, 0.004], [0.028, 0.15, 0.004]].map(p => new THREE.Vector3(...p))), 16, 0.0038, 7), std(0xc9b48a, { roughness: 1 })); add(g, new THREE.SphereGeometry(0.0065, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb050 }), 0.029, 0.15, 0.004); return g;

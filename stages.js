@@ -51,6 +51,7 @@
   }
   const twice = l => l.flatMap(s => [s, { ...s, x: -s.x, z: -s.z, flip: true }]);      // 真ん中について点対称に、もう1つ置く。どちらの軍にも同じ条件にする
   const MAKE = {
+    siege: () => ({ solids: [] }),      // 銃撃戦の戦場。ステージの一覧には出さない。塀は、合戦のたびに volley.js が並べる
     plains: () => ({ solids: [] }),
     forest() {
       const rng = seeded(11), solids = [{ kind: 'log', x: -11.5, z: 1.2, hx: 2.5, hz: 0.3, h: 0.55 }, { kind: 'log', x: 11.8, z: -0.6, hx: 0.3, hz: 2.3, h: 0.55 }];

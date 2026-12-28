@@ -54,7 +54,8 @@ test('画面に出すキーの名前', () => {
   K.assign(b, 'guard', 'Mouse2'); assert.equal(K.text(b, ['guard']), 'Right click'); K.assign(b, 'dodge', 'BracketLeft', '@'); assert.equal(K.text(b, ['dodge']), '@'); K.assign(b, 'jump', 'Semicolon', 'Process'); assert.equal(K.text(b, ['jump']), ';');
 });
 test('名前は、ゲームの道具・儀式と同じ。設定の画面には全部の操作が1度ずつ出る', () => {
-  for (const k in S.ITEMS) assert.equal(K.nameOf(k), S.ITEMS[k].name); for (const k in S.RITES) assert.equal(K.nameOf(k), S.RITES[k].name);
+  for (const k in S.ITEMS) if (k !== 'smoke') assert.equal(K.nameOf(k), S.ITEMS[k].name);      // 煙玉は銃撃戦だけの道具で、油と同じキーを使う
+  for (const k in S.RITES) assert.equal(K.nameOf(k), S.RITES[k].name);
   assert.deepEqual(K.GROUPS.flatMap(g => g[1]).sort(), [...all].sort());
 });
 test('練習場の課題のキーは、割り当てのある操作か、決まった言葉', () => {
