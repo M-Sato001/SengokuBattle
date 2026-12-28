@@ -783,6 +783,13 @@ test('敵の足軽の大将は、間近では石を投げない', () => {
 });
 test('投石: 立て続けには投げられない', () => { const w = foot(8), n = run(w, 8.9, () => ({ yaw: 0, rite: 'stone' })).filter(e => e.type === 'rited').length; assert.equal(n, 4); });
 test('敵の足軽は、大きく振りかぶってから石を投げる', () => { const f = foot().a; f.rite = 'stone'; const t = S.castTime(f); f.slowHand = true; assert.ok(S.castTime(f) > t * 2); f.rite = 'cheer'; assert.equal(S.castTime(f), S.TACTICS.cheer.cast); });
+test('武器の性能の表示: 速さは、実際に続けて攻撃した回数と合う。火縄銃は弾込めも含む', () => {
+  for (const n of Object.keys(S.WEAPONS)) {
+    const q = S.specOf(n), far = !!S.WEAPONS[n].shot, w = S.createFight(() => 0.5, { kind: 'samurai', weapon: n }, {}, 0); let c = 0, t0, t1; assert.equal(q.power, S.WEAPONS[n].power); assert.equal(q.reach, far ? null : S.WEAPONS[n].reach);
+    for (let i = 0; i < 120 * 14; i++) { Object.assign(w.a, { x: 0, z: 9 }); Object.assign(w.b, { x: 0, z: -9 }); S.step(w, { yaw: 0, pressed: far ? w.a.state === 'idle' : i % 2 === 0, released: far ? w.a.state === 'ready' && w.a.t >= S.readyTime(w.a) : i % 2 === 1 }, { yaw: Math.PI }, DT); for (const e of w.events.splice(0)) if (['swing', 'shoot'].includes(e.type) && e.by === 'player') { c++; t0 ??= w.time; t1 = w.time; } }
+    const real = (c - 1) / (t1 - t0); assert.ok(Math.abs(q.speed / real - 1) < 0.13, `${n} 表示${q.speed.toFixed(2)} 実際${real.toFixed(2)}`);
+  }
+});
 /* 槍の連携。味方が近くにいれば4人までが付いて近くの敵を払い、いなければ一人で四連続技 */
 const pair = (gap = 2.4, o = {}, e = {}, n = 4) => { const w = foot(gap, o, e, n); for (const f of w.all) if (f.team && !f.lead) Object.assign(f, { mind: null, x: 16, z: -10 }); w.a.floor = w.b.floor = 1; return w; }, mates = w => w.all.filter(f => !f.team && !f.lead), jabs = ev => ev.filter(e => e.type === 'swing' && e.jab);
 const lined = w => { run(w, 1.6, does('brace'), back({})); return w; }, beat = (i, at = 10) => ({ yaw: 0, pressed: i === at, released: i === at }), calmed = w => { for (const f of mates(w)) Object.assign(f, { jabAt: w.time + 9, jabbed: -9, state: 'idle' }); return w; };      // calmed: 自分からは、しばらく攻めない

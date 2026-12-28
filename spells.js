@@ -1,7 +1,7 @@
-/* 公家の火球・氷・気弾の見た目。飛んでいる姿、手元で育つ姿、当たったときの爆発や砕け方を作る。
-   農民の虫送りの炎もここ。描き方は「気」（火と気弾と爆発で共用）と「氷」と「炎の壁」の3つだけ。ここで光源は足さない（足すと、全部の材質の準備をやり直すことになり、画面が止まる） */
+/* 公家の火球・雷・氷・気弾の見た目。飛んでいる姿、手元で育つ姿、当たったときの爆発や砕け方を作る。
+   農民の虫送りの炎もここ。描き方は「気」（火と気弾と爆発で共用）と「氷」と「炎の壁」と「雷」の4つだけ。ここで光源は足さない（足すと、全部の材質の準備をやり直すことになり、画面が止まる） */
 (function () {
-  window.Spells = ({ THREE, M, scene, camera, puff, burst, highAt, onGround, flashOf, waveGeo, sheen }) => {
+  window.Spells = ({ THREE, M, scene, camera, puff, burst, highAt, onGround, flashOf, waveGeo, sheen, glare = () => {} }) => {
     const V = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), UP = V(0, 1, 0), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), now = { value: 0 };
     const FIRE = 0, ICE = 2, KI = 3, col = c => V((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255);
     /* ---------- 気: ゆらめく玉 ----------
@@ -57,6 +57,47 @@
       for (let i = 0; i < 34; i++) { const a = rnd(0, 6.283), v = rnd(4, 9); puff(at(a, 1.4, rnd(0.2, 0.9)), V(Math.cos(a) * v, rnd(1.5, 6), Math.sin(a) * v), i % 2 ? 0xffd070 : 0xff8a30, rnd(0.04, 0.09), rnd(0.7, 1.3), 0.1, 1, true); }
       for (let i = 0; i < 9; i++) { const a = a0 + i * 0.7; puff(at(a, r * 0.75, 0.9), V(Math.cos(a) * 1.4, rnd(1, 2), Math.sin(a) * 1.4), 0x3c322c, rnd(0.6, 1), rnd(1, 1.6), 1.5, 0.3); } wave(V(x, highAt(x, z), z), 0xffc07a, r * 1.15, 0.5);
     }
+    /* ---------- 雷: 光の帯 ----------
+       折れ線を、いつもカメラの方を向く帯で描く。中心から、白い芯・金色・紫の順に薄れる。明るい空の前でも見えるように、光を足しながら、まわりを少し覆う。枝も、まとめて1回で描く
+       head: 稲妻の先が届いた所  trunk・limb: 幹と枝の明るさ  thin: 帯の太さ  jit: 震える幅（m） */
+    const boltMat = (jit = 0.06) => new THREE.ShaderMaterial({ uniforms: { t: now, seed: { value: rnd(0, 50) }, head: { value: 9 }, trunk: { value: 1 }, limb: { value: 1 }, thin: { value: 1 }, jit: { value: jit } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute vec3 along;attribute vec4 info;attribute float lum;uniform float t,seed,thin,jit;varying float vS,vU,vL;float r(float n){return fract(sin(n)*4375.5453);}
+        void main(){float k=floor(t*26.)+seed,u=info.z*61.7;vec3 p=position+(vec3(r(u+k*1.7),r(u*1.3+k*2.9),r(u*1.9+k*4.1))-.5)*jit*info.w;vec4 e=modelViewMatrix*vec4(p,1.);
+        vec3 s=normalize(cross(mat3(modelViewMatrix)*along,e.xyz)+vec3(1e-4,0.,0.));e.xyz+=s*info.x*max(info.y*thin,-e.z*.006);vS=info.x;vU=info.z;vL=lum;gl_Position=projectionMatrix*e;}`,
+      fragmentShader: `uniform float head,trunk,limb;varying float vS,vU,vL;
+        void main(){if(vU>head)discard;float x=min(abs(vS),1.),g=(vL>.99?trunk:limb*vL),core=smoothstep(.2,.1,x),gold=exp(-x*x*17.),halo=pow(1.-x,2.4);g*=1.+1.4*smoothstep(.16,0.,head-vU)*step(head,1.);
+        vec3 c=vec3(.40,.26,1.)*halo*.5+vec3(1.,.70,.22)*gold*.85+vec3(1.)*core;gl_FragColor=vec4(c*g,min(1.,core+gold*.7+halo*.3)*min(1.,g));}` });
+    // 折れ線。半分ずつに割りながら、中ほどを amp だけずらしていく
+    const zig = (a, b, amp, n) => { let l = [a, b]; for (; n--; amp *= 0.52) { const q = [l[0]]; for (let j = 1; j < l.length; j++) q.push(l[j - 1].clone().lerp(l[j], rnd(0.4, 0.6)).add(V(rnd(-amp, amp), rnd(-amp, amp) * 0.35, rnd(-amp, amp))), l[j]); l = q; } return l; };
+    // 折れ線の集まりを、1つの帯の形にする。w: 太さ（始め、終わり）  u: 先が届く順番  lum: 1なら幹。両端は震えない
+    const ribbon = lines => { const p = [], a = [], f = [], m = [], ix = []; for (const { l, w: [w0, w1], u: [u0, u1], lum = 1, free = [0, 0] } of lines) l.forEach((q, i) => { const k = i / (l.length - 1), d = l[Math.min(i + 1, l.length - 1)].clone().sub(l[Math.max(i - 1, 0)]).normalize(), n = p.length / 3; for (const s of [-1, 1]) { p.push(q.x, q.y, q.z); a.push(d.x, d.y, d.z); f.push(s, w0 + (w1 - w0) * k, u0 + (u1 - u0) * k, i ? i < l.length - 1 ? 1 : free[1] : free[0]); m.push(lum); } if (i) ix.push(n - 2, n - 1, n, n, n - 1, n + 1); });
+      const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', p, 3], ['along', a, 3], ['info', f, 4], ['lum', m, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex(ix); return g; };
+    const arcs = (at, lines, jit, life, step) => { const g = ribbon(lines), m = boltMat(jit); return lift(flashOf(g, m, life, (o, k) => { o.position.copy(at); step(m.uniforms, k * life, k, o); }, () => g.dispose())); };
+    // 地面に残る、枝分かれした光の跡
+    const crackTex = M.kit.canvasTex(256, 256, (x, w) => { x.clearRect(0, 0, w, w); x.lineCap = 'round'; const grow = (px, py, a, r, l) => { if (l < 1 || r < 3) return; const n = 3; x.lineWidth = l; x.strokeStyle = `rgba(255,255,255,${0.35 + 0.13 * l})`; x.beginPath(); x.moveTo(px, py); for (let i = 0; i < n; i++) { a += rnd(-0.45, 0.45); px += Math.cos(a) * r / n; py += Math.sin(a) * r / n; x.lineTo(px, py); } x.stroke(); grow(px, py, a + rnd(0.1, 0.6), r * 0.74, l - 1); grow(px, py, a - rnd(0.1, 0.6), r * 0.74, l - 1); }; for (let i = 0; i < 7; i++) grow(128, 128, i * 0.9 + rnd(-0.2, 0.2), 38, 5); });
+    const decalMat = (map, color) => new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), decal = (map, c, at, r, life, a) => { const m = decalMat(map, c), turn = rnd(0, 6); flashOf(pool, m, life, (o, k) => { o.position.copy(at); o.rotation.y = turn; o.scale.setScalar(r); m.opacity = a * (1 - k) ** 2; }); };
+    const GOLD = 0xffe6a0, flick = (s, l) => l.reduce((n, [at, a]) => n + (s < at ? 0 : a * Math.exp((at - s) / 0.045)), 0);
+    // 体にまとわりつく電気。f に付いて動く
+    const cling = f => { const l = []; for (let i = 0; i < 4; i++) { const a = rnd(0, 6.283), h = rnd(0.35, 1.5), n = 7, r = rnd(0.3, 0.42), up = rnd(-0.5, 0.5); l.push({ l: Array.from({ length: n }, (_, j) => V(Math.cos(a + j * 0.42) * r + rnd(-0.05, 0.05), h + up * j / n + rnd(-0.08, 0.08), Math.sin(a + j * 0.42) * r + rnd(-0.05, 0.05))), w: [0.05, 0.03], u: [0, 1], free: [1, 1] }); }
+      arcs(V(f.x, f.y, f.z), l, 0.16, 0.6, (u, s, k, o) => { o.position.set(f.x, f.y, f.z); u.trunk.value = (1.3 - k) * (Math.sin(s * 90 + a0) > -0.3 ? 1 : 0.15); }); }, a0 = rnd(0, 6);
+    /* 落雷。low: 落ちる所  big: 大きさ  v: 近さ（まわりを照らす強さ）  body: 打たれた人
+       当たると画面が一瞬止まるので、最初の1コマから、幹も枝もいちばん明るい姿で出す。枝はすぐ消え、幹だけが3回、だんだん弱く光り直す */
+    function thunder(low, big = 1, v = 1, body) {
+      const N = 32, H = 11, main = zig(V(rnd(-1.8, 1.8), H, rnd(-1.8, 1.8)), V(0, -0.05, 0), 0.95, 5), l = [{ l: main, w: [0.56 * big, 0.68 * big], u: [0, 1] }], twig = (q, u, a, L, w, d) => { const e = q.clone().add(V(Math.cos(a) * L, -L * rnd(0.45, 1), Math.sin(a) * L)); e.y = Math.max(e.y, 0.4); const p = zig(q, e, L * 0.16, 3), u1 = u + L * 0.1; l.push({ l: p, w: [w, w * 0.25], u: [u, u1], lum: d ? 0.45 : 0.75, free: [1, 1] }); if (d < 1) for (const i of [3, 5]) if (Math.random() < 0.7) twig(p[i], u + (u1 - u) * i / 8, a + rnd(-0.9, 0.9), L * rnd(0.35, 0.6), w * 0.55, d + 1); };
+      for (let i = 0; i < 8; i++) { const j = 2 + i * 3 + (Math.random() * 3 | 0); twig(main[j], j / N, i * 2.4 + rnd(-0.5, 0.5), rnd(1.6, 3.4) * (1.1 - j / N * 0.7), 0.3 * big, 0); }
+      const hits = [[0, 1.5], [0.13, 1.25], [0.26, 0.95]];
+      arcs(low, l, 0.1, 0.56, (u, s) => { const g = flick(s, hits) + 0.45 * (1 - s / 0.56); u.trunk.value = g; u.limb.value = 1.5 * Math.exp(-s / 0.1); u.thin.value = 0.4 + 0.6 * Math.min(1, g); glare(1.5 * v * Math.exp(-s / 0.1) * (s < 0.5 ? 1 : 0)); });
+      // 地面を走る稲光
+      const run = []; for (let i = 0; i < 7; i++) { const a = i * 0.9 + rnd(-0.3, 0.3), L = rnd(1, 2.4) * big, p = zig(V(0, 0, 0), V(Math.cos(a) * L, 0, Math.sin(a) * L), L * 0.16, 3); for (const q of p) q.y = highAt(low.x + q.x, low.z + q.z) - low.y + rnd(0.05, 0.13); run.push({ l: p, w: [0.13 * big, 0.04 * big], u: [0, 1], free: [0, 1] }); }
+      arcs(low, run, 0.12, 0.46, (u, s, k) => { u.head.value = s < 0.08 ? 0.35 + s / 0.08 * 0.6 : 9; u.trunk.value = (1.5 - 1.5 * k) * (Math.random() < 0.8 ? 1 : 0.3); });
+      decal(crackTex, GOLD, low, 1.7 * big, 1.3, 1); decal(glowTex, 0xbfa8ff, low, 4.4 * big, 0.4, 0.75); wave(low, 0xfff0c4, 2.3 * big, 0.34);
+      for (let i = 0; i < 16 * big; i++) { const a = rnd(0, 6.283), q = rnd(1.5, 5); puff(low, V(Math.cos(a) * q, rnd(2, 7), Math.sin(a) * q), i % 3 ? 0xffe9a8 : 0xc9b4ff, rnd(0.03, 0.08), rnd(0.35, 0.8), 0.1, 1, true); }      // 飛び散る火花と、土けむり
+      for (let i = 0; i < 6 * big; i++) { const a = i * 1.05; puff(low, V(Math.cos(a) * 2, rnd(0.5, 1.2), Math.sin(a) * 2), 0x8d7f6e, rnd(0.3, 0.45), rnd(0.6, 1), 1.8, 0.35); }
+      if (big === 1) for (let i = 0; i < 8; i++) { const a = i * 0.785, q = V(low.x + main[0].x + Math.cos(a) * 1.7, low.y + H + rnd(-0.2, 0.6), low.z + main[0].z + Math.sin(a) * 1.7); puff(q, V(0, 0, 0), 0x33343f, rnd(2.2, 3.2), rnd(0.8, 1.3), 0.5, 0.75); }      // 稲妻の根元を隠す、黒い雲
+      if (body) cling(body);
+    }
+    // 人から人へ伝わる稲光
+    function leap(a, b, body) { const d = b.clone().sub(a), l = [0, 1, 2].map(i => ({ l: zig(V(0, 0, 0), d.clone(), 0.32, 4), w: i ? [0.09, 0.09] : [0.2, 0.2], u: [0, 1], lum: i ? 0.6 : 1 })); arcs(a, l, 0.14, 0.42, (u, s, k) => { u.trunk.value = 0.3 * (1 - k) + flick(s, [[0, 1.3], [0.12, 1.1], [0.23, 0.8]]); u.limb.value = u.trunk.value; u.thin.value = 0.5 + 0.5 * Math.min(1, u.trunk.value); }); puff(b, V(0, 0, 0), 0xe8d8ff, 1.3, 0.16, 0.8, 0.7, true); if (body) cling(body); }
     /* ---------- 飛んでいる姿。進む向きが +y ---------- */
     const make = {
       [FIRE]() { const g = new THREE.Group(), a = new THREE.Mesh(ball, aura({ c: FLAMES, tail: 2.6, wob: 0.5, flow: 5, cut: 0.2 })), b = new THREE.Mesh(ball, aura({ c: [0xff9a24, 0xffd75a, 0xffffff], tail: 1.9, wob: 0.3, flow: 6, cut: 0.1 })); a.scale.setScalar(0.24); b.scale.setScalar(0.15); b.renderOrder = 1; g.add(haloOf(0xff7a24, 1.5, 0.5), a, b); return g; },
@@ -110,7 +151,7 @@
     }
     const clear = () => { for (const e of seeds.values()) done(e.o); seeds.clear(); for (const c of chips.splice(0)) c.o.removeFromParent(); spikes = 0; };
     // 起動してすぐ、見えない大きさで描いておくもの
-    const samples = () => [...Object.values(make).map(f => f()), new THREE.Mesh(chipGeo, iceMat), new THREE.Mesh(waveGeo, sheen(0xffffff)), new THREE.Mesh(wallGeo(), wallMat()), new THREE.Sprite(new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false })), shine(0, 0xffffff), new THREE.Mesh(pool, new THREE.MeshBasicMaterial({ map: frostTex, transparent: true, depthWrite: false, polygonOffset: true }))];
-    return { inFrontOf: (n, f) => { over = n; f(); over = 0; }, make: i => make[i](), has, done, whirl, trail, explode, inferno, flare, shatter, gust, charge, step, clear, shine: i => shine(i, GLOW[i]), samples };
+    const samples = () => [...Object.values(make).map(f => f()), new THREE.Mesh(chipGeo, iceMat), new THREE.Mesh(waveGeo, sheen(0xffffff)), new THREE.Mesh(ribbon([{ l: [V(0, 0, 0), V(0, 1, 0)], w: [0.1, 0.1], u: [0, 1] }]), boltMat()), new THREE.Mesh(pool, decalMat(crackTex, 0xffffff)), new THREE.Mesh(wallGeo(), wallMat()), new THREE.Sprite(new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false })), shine(0, 0xffffff), new THREE.Mesh(pool, new THREE.MeshBasicMaterial({ map: frostTex, transparent: true, depthWrite: false, polygonOffset: true }))];
+    return { inFrontOf: (n, f) => { over = n; f(); over = 0; }, make: i => make[i](), has, done, whirl, trail, explode, thunder, leap, inferno, flare, shatter, gust, charge, step, clear, shine: i => shine(i, GLOW[i]), samples };
   };
 })();

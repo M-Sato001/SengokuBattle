@@ -74,6 +74,8 @@
     katana: { get reach() { return CFG.reach; }, get power() { return CFG.power; }, get windup() { return CFG.windup; }, get strike() { return CFG.strike; }, get recover() { return CFG.recover; }, near: 0, combo: ['diag', 'right', 'down'] },
     spear:  { reach: 2.9, power: 28, windup: 0.2, strike: 0.17, recover: 0.46, near: 1.3, nearK: 0.4, full: 2.1, haft: { windup: 0.1, recover: 0.25 }, combo: ['thrust', 'thrust', 'sweep'] },      // full より近いと威力が落ち始め、near より内側は柄しか当たらない。haft: 柄の打撃は軽いが、突きより速い
   };
+  // 武器を選ぶ画面に出す数値。speed: 続けて攻撃したときの、1秒あたりの回数（火縄銃は弾込めも含む）  reach: 届く距離（m）。飛び道具は null
+  const specOf = n => { const g = WEAPONS[n]; return { power: g.power, speed: 1 / (g.windup + g.strike + Math.max(g.recover, g.load || 0)), reach: g.shot ? null : g.reach }; };
   Object.assign(WEAPONS, {
     // 鍬: 遅いが重い。受けられても2回分として数えるので、2回で受けを崩せる
     // chip: 受けた相手にも、この割合の傷が入る（受けたまま倒れることはない）  shove: 当たっても受けられても、この速さで後ろへ押し飛ばす（約1.8m）
@@ -1133,7 +1135,7 @@
     look.yaw = wrap(look.yaw - clamp(wrap(look.yaw - Math.atan2(f.x - m.x, f.z - m.z)) * soft, -turn, turn)); look.pitch += clamp((pitch - look.pitch) * soft, -turn, turn);
   }
 
-  const Sim = { LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, CHAIN, ALONE, alone, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
+  const Sim = { LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, CHAIN, ALONE, alone, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, specOf, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
     damage, bearing, dist, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

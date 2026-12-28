@@ -30,7 +30,7 @@
     }
     // 空と地面の色を、鎧や刀や肌への映り込みに使う。時間帯か地面が変わるたびに作り直す
     const pm = new THREE.PMREMGenerator(renderer), shell = new THREE.Scene(), floor = new THREE.Mesh(new THREE.CircleGeometry(280, 32), new THREE.MeshBasicMaterial()); floor.rotation.x = -Math.PI / 2; floor.position.y = -4; shell.add(sky.clone(), floor); let glass = null;
-    const DAY = [3, 1, 0.75]; let time = null, here = null, glassKey = '', wet = 0;
+    const DAY = [3, 1, 0.75]; let time = null, here = null, glassKey = '', wet = 0, lit = 0;
     function tint() {
       const t = T.timeOf(time), k = `${time}/${here.key}`; if (k === glassKey) return; glassKey = k;
       HAZE.set(t.haze); if (here.haze) HAZE.lerp(new THREE.Color(here.haze[0]), here.haze[1]); fog.color.copy(HAZE); floor.material.color.set(here.earth).multiplyScalar(0.55 + 0.12 * t.lampK); const old = glass; glass = pm.fromScene(shell, 0.02, 0.1, 500); scene.environment = glass.texture; old?.dispose(); dry(0);
@@ -42,8 +42,9 @@
     }
     function dry(k) {      // 雨の強さ k に合わせて、日差しと遠くの色を沈ませる
       wet = k; const [a, b] = here?.fog || [28, 130]; for (const [m, day, rainy] of ridges) m.color.copy(day).lerp(rainy, k); fog.color.copy(HAZE).lerp(GREY, k); fog.near = a * (1 - 0.5 * k); fog.far = b * (1 - 0.35 * k);
-      sun.intensity = DAY[0] * (1 - 0.74 * k); hemi.intensity = DAY[1] * (1 - 0.1 * k); scene.environmentIntensity = DAY[2] * (1 - 0.3 * k);
+      sun.intensity = DAY[0] * (1 - 0.74 * k); hemi.intensity = DAY[1] * (1 - 0.1 * k) + lit; scene.environmentIntensity = DAY[2] * (1 - 0.3 * k);
     }
+    function glare(k) { if (k === lit) return; lit = k; hemi.intensity = DAY[1] * (1 - 0.1 * wet) + k; }      // 雷の光。k だけ、まわり全体を明るくする
 
     /* ---------- 絵の材料 ---------- */
     function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
@@ -276,6 +277,6 @@
     // draw: 場面を描く関数  can: 描く準備ができたかを聞く関数  want: 先に用意したいステージ。何かしたら true
     function prepare(...a) { [draw, can, want] = a; const t = performance.now(), was = busy; while (busy) { const r = ahead.next(); if (r.done) busy = false; else if (r.value === 'rest' || performance.now() - t > 5) break; } return was; }
     function update(clock) { wind.value = clock; if (!here) return; if (here.flow) here.flow.offset.set(Math.sin(clock * 0.3) * 0.02, clock * 0.11 % 1); for (const m of here.flames) { m.visible = wet < 0.9; const { i, ph } = m.userData, q = 1 - 0.85 * wet, k = 1 + 0.2 * Math.sin(clock * 13 + ph) + 0.12 * Math.sin(clock * 29 + ph * 2); m.scale.set((i ? 0.55 : 1) * q, (i ? 0.62 : 1) * k * q, (i ? 0.55 : 1) * q); m.rotation.y = clock * 2 + ph; } }
-    return { FIELD, wind, sun, hemi, aimSun, setTime, dry, show, pitch, groundY, update, get key() { return here?.key; }, get time() { return time; }, get place() { return P_[here.key]; }, prepare, ok: k => !!LAND[k].ok, get ready() { return Object.keys(LAND).filter(k => LAND[k].ok); } };
+    return { FIELD, wind, sun, hemi, aimSun, setTime, dry, glare, show, pitch, groundY, update, get key() { return here?.key; }, get time() { return time; }, get place() { return P_[here.key]; }, prepare, ok: k => !!LAND[k].ok, get ready() { return Object.keys(LAND).filter(k => LAND[k].ok); } };
   };
 })(window);
