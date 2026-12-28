@@ -2,6 +2,7 @@
 (function () {
   window.Items = (THREE, M) => {
     const { canvasTex, std, add } = M.kit, lathe = (pts, seg = 28) => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(p => new THREE.Vector2(...p))).getPoints(40), seg), made = {};
+    const bits = [], bit = i => (bits[i] ??= (() => { const g = lump(0.042, 0.1, 3.4 + i * 1.7, 9).scale(1.15, 0.86, 1).toNonIndexed(); g.computeVertexNormals(); return new THREE.Mesh(g, std([0x8d8a84, 0x77736c, 0xa39c90][i], { roughness: 0.95, flatShading: true })); })()).clone(), one = i => { const g = new THREE.Group(); g.add(bit(i)); return g; };      // 河原の石
     const lump = (r, k, seed, n = 24) => { const g = new THREE.SphereGeometry(r, n, n), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, s = 1 + k * (Math.sin(x * 7 + seed) * Math.cos(y * 6 - seed) + 0.6 * Math.sin(z * 11 + x * 5 + seed * 2)); p.setXYZ(i, x * r * s, y * r * s, z * r * s); } g.computeVertexNormals(); return g; };
     const make = {
       hyoro() {      // 兵糧丸: 笹の葉に載せた団子
@@ -45,7 +46,10 @@
         const g = new THREE.Group(), red = std(0x9c1f16, { roughness: 0.22, side: THREE.DoubleSide }); add(g, lathe([[0.018, 0.002], [0.02, 0.014], [0.012, 0.018], [0.036, 0.024], [0.06, 0.042], [0.068, 0.056]], 40), red); add(g, new THREE.CircleGeometry(0.0585, 36).rotateX(-Math.PI / 2), std(0x9aa3a0, { roughness: 0.08, metalness: 0.2 }), 0, 0.046, 0); return g;
       },
       /* 戦法の道具 */
-      stone() { const g = new THREE.Group(); add(g, lump(0.042, 0.1, 3.4, 9).scale(1.15, 0.86, 1).toNonIndexed(), std(0x8d8a84, { roughness: 0.95, flatShading: true }), 0, 0.03, 0).geometry.computeVertexNormals(); return g; },      // 河原の石
+      stone() {      // ひとつかみの石つぶて
+        const g = new THREE.Group(); [[0, 0.02, 0.026], [0.032, 0.02, 0], [-0.031, 0.02, 0.004], [0.004, 0.02, -0.03], [0.014, 0.052, 0.008], [-0.017, 0.05, -0.008]].forEach(([x, y, z], i) => { const o = bit(i % 3); o.scale.setScalar(0.46 + 0.08 * (i % 3)); o.position.set(x, y, z); o.rotation.set(i, i * 2, i * 3); g.add(o); }); return g;
+      },
+      pebble0: () => one(0), pebble1: () => one(1), pebble2: () => one(2),      // 飛んでいく1つ。形と色は3通り
       brace() {      // 采配: 漆塗りの柄に、紙の房
         const g = new THREE.Group(), white = std(0xf7f4ea, { roughness: 0.9, side: THREE.DoubleSide }), gold = std(0xc9963e, { metalness: 0.85, roughness: 0.32 }); add(g, new THREE.CylinderGeometry(0.0085, 0.0095, 0.3, 14), std(0x14100f, { roughness: 0.3 }), 0, 0.05, 0);
         for (const [y, r] of [[0.2, 0.0125], [-0.1, 0.0125], [0.07, 0.0105]]) add(g, new THREE.CylinderGeometry(r, r, 0.012, 16), gold, 0, y, 0);

@@ -156,14 +156,14 @@
     oath:  { name: 'Oath Water', cast: 0.9, rest: 34, r: 8, time: 8 },      // 強さは FX.vow。誓いの間は、農民の攻撃力も守りも侍を上回る
   };
   /* 戦法。足軽の大将の技。仕組みは儀式と同じ（行う・待つ・斬られるとやり直し）。move: 行っている間の足の速さの割合  tell: 敵が使うときに、かかる時間が何倍になるか（見てからよけられるように）
-     stone 投石: 傷は浅いが、必ずひるませる。狙い・和歌・儀式・食事を止められる
+     stone 投石: 5、6個の石つぶてを、散弾のように一度に投げる。近いほど多く当たる。1つの傷は浅いが、必ずひるませる。狙い・和歌・儀式・食事を止められる
      brace 槍の連携: いちばん近い味方の足軽2人が、大将の左右に並ぶ。大将が斬ったときと、受けた・弾いた・かわしたときに合わせて、2人が敵を突く（JAB）。
            味方が r m 以内にいなければ、どの武器を持っていても槍を取り、1人で四連続技を出す（CHAIN）。
            名前が brace なのは、もとが槍衾だったから。遊ぶ人のブラウザに保存したキーの割り当てが、この名前を使っているので変えない
      dash  早駆け: 少しの間、足がとても速くなる。その間に手の武器で当てた攻撃は、威力が FX.charge 倍になる
      cheer 鬨の声: 自分と味方の足軽が勢いづく。攻撃が強く、次の攻撃までが短くなる。足軽は順番を待たず、一斉に攻める */
   const TACTICS = {
-    stone: { name: 'Stone Throw', cast: 0.22, rest: 2.5, move: 0.9, tell: 2.4, power: 12, shot: { kind: 'stone', speed: 24, g: 6, push: 0.9, flinch: 0.5, flinchRest: 0 } },
+    stone: { name: 'Stone Throw', cast: 0.22, rest: 2.5, move: 0.9, tell: 2.4, power: 7.92, shot: { kind: 'stone', n: 5, luck: 0.5, spread: 0.16, speed: 24, g: 6, push: 0.25, block: 0.3, flinch: 0.5, flinchRest: 0 } },      // power は1つ分（大きな石1つだったときの12の、0.66倍）。luck: もう1つ増える見込み  spread: 広がり（ラジアン）
     brace: { name: 'Spear Combo', cast: 0.4, rest: 22, time: 10, r: 16 },
     dash:  { name: 'Sprint', cast: 0.12, rest: 14, time: 6, move: 1 },
     cheer: { name: 'War Cry', cast: 0.7, rest: 32, time: 11, r: 18 },
@@ -331,9 +331,12 @@
     if (f.chant) return n; w.events.push({ type: 'shoot', by: f.id, kind: k.kind });
     if (g.load) f.loads[f.weapon] = 0;
   }
-  function hurl(w, f, k) {      // 投石。腕を振って投げるので、弓のように狙った先へ、少し落ちながら飛ぶ
-    const g = TACTICS[k], v = g.shot.speed, c = Math.cos(f.pitch);
-    w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: g.shot.kind, spec: g.shot, power: g.power, mag: false, mist: f.fx.mist > 0, wait: 0, t: 0, x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(f.yaw) * c * v, vy: Math.sin(f.pitch) * v, vz: -Math.cos(f.yaw) * c * v });
+  function hurl(w, f, k) {      // 投石。弓のように狙った先へ、少し落ちながら飛ぶ。1つ目は狙ったとおりに、残りはそのまわりに散る
+    const g = TACTICS[k], n = g.shot.n + (w.rng() < g.shot.luck ? 1 : 0), got = {};      // got: 相手ごとの、当たった数
+    for (let i = 0; i < n; i++) {
+      const q = (i + w.rng() * 0.7) / (n - 1) * Math.PI * 2, r = i ? g.shot.spread * lerp(0.4, 1, w.rng()) : 0, yaw = f.yaw + Math.cos(q) * r, pitch = f.pitch + Math.sin(q) * r * 0.6, v = g.shot.speed * (i ? lerp(0.95, 1.05, w.rng()) : 1), c = Math.cos(pitch);
+      w.shots.push({ id: w.nextId++, by: f.id, missed: [], kind: g.shot.kind, spec: g.shot, power: g.power, got, mag: false, mist: f.fx.mist > 0, wait: 0, t: 0, x: f.x, y: EYE + f.y, z: f.z, vx: -Math.sin(yaw) * c * v, vy: Math.sin(pitch) * v, vz: -Math.cos(yaw) * c * v });
+    }
   }
   // 詠めないときは、その理由
   const refuseSpell = f => !arm(f).cast ? 'none' : sealed(f) ? 'seal' : f.breath > 0 ? 'rest' : null;
@@ -364,14 +367,15 @@
     const v = hyp(s.vx, s.vz) || 1, ux = s.vx / v, uz = s.vz / v, ev = { by: a.id, to: d.id, dir: 'shoot', shot: s.kind, waka: s.waka, x: s.x, y: s.y, z: s.z, ux, uz };
     if (d.state === 'dodge' && d.t <= CFG.dodgeSafe) { s.missed.push(d.id); w.events.push({ type: 'evade', ...ev }); if (s.spec.sky) fallAt(w, s, s.x, s.z); return !!s.spec.sky; }      // 雷は、避けた所に落ちる
     const from = Math.abs(wrap(d.yaw - Math.atan2(ux, uz))) * 180 / Math.PI;      // 飛んできた方を向いているか
+    if (s.got) ev.nth = s.got[d.id] = (s.got[d.id] ?? -1) + 1;      // 石つぶての何個目か。2個目からは、手応えの演出を小さくする
     const held = d.guard && from <= CFG.guardArc; if (held && s.spec.pierce) ev.pierced = true;      // 受けていたのに、貫かれた
     if (held && !s.spec.pierce && !s.mist) {
-      const p = d.canParry && d.guardT <= CFG.parryWindow; if (p) { d.lock = 0; d.dodgeCd = 0; } else { d.kx += ux * 1.2; d.kz += uz * 1.2; }
+      const p = d.canParry && d.guardT <= CFG.parryWindow; if (p) { d.lock = 0; d.dodgeCd = 0; } else { const b = s.spec.block ?? 1.2; d.kx += ux * b; d.kz += uz * b; }
       w.events.push({ type: p ? 'deflect' : 'block', ...ev }); return true;
     }
     if (s.spec.fx) { hex(d, s.spec); d.kx += ux * 1.2; d.kz += uz * 1.2; w.events.push({ type: 'hex', waka: s.waka, ...ev }); return true; }
     const head = s.y - d.y > 1.5, r = damage(s.power, atkOf(a, s.mag), defOf(d, s.mag, s.mist), 1, 1, w.rng, head ? 1 : 0);      // 頭に当たれば必ず会心
-    d.hp = Math.max(d.floor || 0, d.hp - r.amount); a.hits++; const push = 3.4 * (s.spec.push ?? 1) * sway(d); d.kx += ux * push; d.kz += uz * push; if (s.spec.slow) d.slowT = Math.max(d.slowT, s.spec.slow);
+    d.hp = Math.max(d.floor || 0, d.hp - r.amount); if (!ev.nth) a.hits++; const push = 3.4 * (s.spec.push ?? 1) * sway(d); d.kx += ux * push; d.kz += uz * push; if (s.spec.slow) d.slowT = Math.max(d.slowT, s.spec.slow);
     if (s.spec.burn) { if (d.burnT <= 0) d.burnTick = BURN.every; d.burnT = Math.max(d.burnT, s.spec.burn); d.burnBy = a.id; kindle(w, d.x, d.z, a.id); }
     pop(w, s, a, d, ux, uz); hurt(w, a, d, s.spec); w.events.push({ type: fate(d), amount: r.amount, crit: r.crit, head, waka: s.waka, ...ev });
     if (s.spec.arc && !w.over) for (const e of foesOf(w, a).filter(e => e !== d && dist(e, d) < s.spec.arc && !(e.state === 'dodge' && e.t <= CFG.dodgeSafe) && (s.mist || !barred(w, a.team, d, e))).sort((p, q) => dist(p, d) - dist(q, d)).slice(0, 2)) {      // 雷は、近くの敵2人まで伝わる（威力は半分）
@@ -843,7 +847,7 @@
     const can = k => !refuseRite(f, k), foes = foesOf(w, f), min = Math.min(...foes.map(e => dist(e, f))), pals = palsOf(w, f, TACTICS.cheer.r).filter(m => !m.lead), keen = (0.3 + b.lv.wary * 0.6) * (b.foe && !pals.length ? b.lv.alone : 1), seen = free(w, f, o);
     const busy = (o.state === 'ready' && o.dir === 'shoot') || o.state === 'rite' || o.state === 'use', open_ = ['recover', 'stagger', 'use', 'rite'].includes(o.state); let k = null;
     b.plan ??= rng() < 0.6; b.save = b.foe && b.plan && pals.length > 1 && f.rites.cheer <= 0 && w.time > b.lv.cry - b.lv.lull && w.time < b.lv.cry + 5;      // 鬨の声の頃合いが近い。ほかの技や道具で、待ち時間を使ってしまわない。狙うかどうかは、合戦ごとに決める
-    if (can('stone') && seen && !b.save && d > 2 && d < 12 && rng() < (busy ? keen * 0.8 : (0.04 + b.lv.wary * 0.08) * (b.foe ? 0.3 : 1))) { k = 'stone'; b.slant = (rng() - 0.5) * 2 * b.lv.aim; }
+    if (can('stone') && seen && !b.save && d > (b.foe ? 4 : 2) && d < 12 && rng() < (busy ? keen * 0.8 : (0.04 + b.lv.wary * 0.08) * (b.foe ? 0.3 : 1))) { k = 'stone'; b.slant = (rng() - 0.5) * 2 * b.lv.aim; }      // 敵の大将は、間近では投げない。全部当たると、公家が一度に体力の8割を失う
     else if (can('brace') && seen && (f.solo ? d > 1 && d < CHAIN[0].reach + 0.5 && !o.guard && rng() < keen * (open_ ? 0.8 : 0.22) : d < 3.6 && rng() < keen * 0.5)) k = 'brace';      // 味方がいれば、斬り合いが始まったら呼ぶ。1人なら、間合いに入った隙に四連続技を出す
     else if (can('cheer') && min > 4 && f.fx.brace <= 0 && (!b.foe || !pals.length || w.time > b.lv.cry) && (pals.length ? pals.filter(m => foes.some(e => dist(e, m) < 9)).length * 2 >= pals.length : d < 9) && rng() < keen * 0.5) k = 'cheer';
     else if (can('dash') && !b.save && ((d > 4.5 && (arm(o).range || ((b.chase || 0) > 0.6 && !(b.arms || []).some(m => WEAPONS[m].range)))) || (f.hp < f.stats.hp * 0.45 && d < 3.2 && count(f.items, true) > 0)) && rng() < keen) { k = 'dash'; if (d < 4) { b.mode = 'back'; b.modeT = 1.6; } }      // 飛び道具の相手へ詰める。傷ついたら、離れて食べる。逃げる相手には、弓か銃があればそちらを使う

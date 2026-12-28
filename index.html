@@ -718,11 +718,11 @@ function stepLights(dt) {
   }
 }
 const cardOf = i => MAGIC.has(i) ? MAGIC.make(i) : M.props.card();
-const pebble = () => { const o = itemModel('stone'); o.scale.setScalar(1.7); return o; };
+const pebble = () => { const o = itemModel('pebble' + Math.floor(Math.random() * 3)); o.scale.setScalar(rnd(0.8, 1.2)); return o; };
 const flying = new Map(), stuck = [], ballGeo = new THREE.CylinderGeometry(0.012, 0.004, 1, 6).translate(0, -0.5, 0), ballMat = new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.85, fog: false });
 let warm = new THREE.Group(), warmN = 0; warm.add(W.arrow(), M.props.card(), new THREE.Mesh(ballGeo, ballMat)); warm.scale.setScalar(0.0005); warm.traverse(o => { o.frustumCulled = false; o.castShadow = o.material !== ballMat; }); scene.add(warm);      // 最初の1発で止まらないよう、起動してすぐ見えない大きさで描いておく
 const muzzle = (f, mine) => { const o = mine ? vSword : foe.sword, y = f.weapon === 'gun' ? 1.0 : f.weapon === 'bow' ? 0.05 : 0.1; if (f.weapon === 'fan') { const g = mine ? vHand[0] : foe.hands[0]; return g.getWorldPosition(V(0, 0, 0)); } o.updateWorldMatrix(true, false); return V(0, y, 0).applyMatrix4(o.matrixWorld); };
-function stick(o, parent) { if (parent) parent.attach(o); stuck.push(o); if (stuck.length > 18) stuck.shift().removeFromParent(); }
+function stick(o, parent) { if (parent) parent.attach(o); stuck.push(o); if (stuck.length > 26) stuck.shift().removeFromParent(); }
 function clearShots() { clearWorld(); MAGIC.clear(); for (const e of fireRings.splice(0)) discard(e.o); for (const e of flashes.splice(0)) { scene.remove(e.o); e.o.material.dispose(); } for (const b of bolts.splice(0)) scene.remove(b.o); for (const id of [...flying.keys()]) dropShot(id); for (const o of stuck.splice(0)) o.removeFromParent(); }
 function dropShot(id) { const e = flying.get(id); if (e) { if (e.glow) { MAGIC.done(e.o); MAGIC.done(e.glow); } else e.o.removeFromParent(); flying.delete(id); } }
 const arrowAt = (p, dir, deep) => { const o = W.arrow(); o.traverse(m => { m.castShadow = true; }); o.quaternion.setFromUnitVectors(UP, dir); o.position.copy(p).addScaledVector(dir, deep - 0.86); scene.add(o); return o; };
@@ -733,7 +733,7 @@ function drawShots(dt) {
     const k = Math.min(1, s.t / (s.kind === 'ball' ? 0.05 : s.kind === 'card' ? 0.08 : 0.16)), dir = V(s.vx, s.vy, s.vz).normalize(), p = e.from.clone().lerp(V(s.x, s.y, s.z), k), way = [0.5, 1].map(u => (e.last || p).clone().lerp(p, u)); e.last = p.clone();      // 手元から出て、すぐに狙いの線へ乗る。way: 前のコマからの道のり。和歌の弾は速いので、尾が途切れないよう途中にも粒を残す
     if (s.kind === 'arrow') { e.o.quaternion.setFromUnitVectors(UP, dir); e.o.position.copy(p).addScaledVector(dir, -0.86); if (dt) puff(p, V(0, 0, 0), 0xffffff, 0.05, 0.18, 0.4, 0.25); }
     else if (s.kind === 'ball') { e.o.quaternion.setFromUnitVectors(UP, dir); e.o.position.copy(p); e.o.scale.y = Math.min(4, Math.max(0.3, p.distanceTo(e.from))); }
-    else if (s.kind === 'stone') { e.spin += dt * 14; e.o.position.copy(p); e.o.rotation.set(e.spin, e.spin * 0.6, 0); }
+    else if (s.kind === 'stone') { e.spin += dt * 14; e.o.position.copy(p); e.o.rotation.set(e.spin, e.spin * 0.6, 0); if (dt && s.t > 0.05) for (const q of way) puff(q, V(0, 0, 0), 0xf1ebdf, 0.06, 0.16, 0.3, 0.4); }
     else if (e.glow) {      // 火球・氷・気弾。目の前では小さくする（大きいと、画面が光で埋まる）。気弾は、飛びながら膨らむ
       const far = p.distanceTo(camera.position), g = highAt(p.x, p.z), h = p.y - g; e.spin += dt * (s.waka === ICE ? 9 : 3); e.o.position.copy(p); e.o.quaternion.setFromUnitVectors(UP, dir).multiply(new THREE.Quaternion().setFromAxisAngle(UP, e.spin)); e.o.scale.setScalar(s.waka === KI ? Math.min(1.1, 0.12 + far * 0.3) : s.waka === FIRE ? S.clamp(far / 1.6, 0.25, 2.2) : S.clamp(far / 1.1, 0.5, 2.3));
       e.glow.position.set(p.x, g + 0.04, p.z); e.glow.scale.setScalar((1.1 + h * 0.25) * (s.waka === KI ? 1 : 1.6)); e.glow.material.opacity = 0.6 * S.clamp(1.4 - h / 2.2, 0, 1); MAGIC.whirl(e.o, dt); if (dt && s.t > 0.025) for (const q of way) MAGIC.trail(s.waka, q, dir, dt);
@@ -998,7 +998,8 @@ function onCrew(e) {
   const ux = e.ux ?? (to.x - by.x) / d3, uz = e.uz ?? (to.z - by.z) / d3;
   if (e.type === 'hit' || e.type === 'fall') {
     const fall = e.type === 'fall', tap = e.amount <= 1 && !e.shot;
-    if (mine && !burn) { stop = tap ? 0 : FEEL.hitstop * (fall ? 1.6 : e.crit ? 1.4 : 1); if (tap) noise('bandpass', 1500, 900, 0.05, 0.5, 2); else SND.hit(); shake = 0.35; if (e.head) say('Headshot!', 0.7); else if (e.crit) say('Critical hit!', 0.6); else if (e.step === 3 && !fall) say('Sent them flying!', 0.6); else if (e.near && !fall) say('Too close!', 0.6); }
+    if (e.nth > 0 && !fall) { if (v > 0.05) noise('lowpass', rnd(1700, 2600), 250, 0.09, 0.26 * v); }      // 石つぶての2個目から
+    else if (mine && !burn) { stop = tap ? 0 : FEEL.hitstop * (fall ? 1.6 : e.crit ? 1.4 : 1); if (tap) noise('bandpass', 1500, 900, 0.05, 0.5, 2); else SND.hit(); shake = 0.35; if (e.head) say('Headshot!', 0.7); else if (e.crit) say('Critical hit!', 0.6); else if (e.step === 3 && !fall) say('Sent them flying!', 0.6); else if (e.near && !fall) say('Too close!', 0.6); }
     else if (me_) { stop = FEEL.hitstop * (e.crit ? 1.5 : 1); SND.hit(); shake = 0.8; $('hurt').style.opacity = S.clamp(e.amount / 30, 0.25, 0.9); kickv.vr += rnd(-1.6, 1.6); kickv.vp += 1.6; hud(); if (e.jab) say('They attacked together!', 0.8); }
     else if (v > 0.05 && !burn) { tone('sine', 160, 50, 0.16, 0.5 * v); noise('lowpass', 2200, 250, 0.11, 0.45 * v); }
     if (!burn && far < 11) { burst(at, mine ? (e.crit ? 20 : 12) : 6, to.team ? 0xb3261e : 0x3f6ea6, 4, 0.03); if (mine || me_) burst(at, 6, 0xffe2a8, 5, 0.022, true); }
@@ -1012,7 +1013,7 @@ function onCrew(e) {
     } else if (to === fight.b) { if (e.jab && !cheered) { cheered = true; say('Your allies struck with you!', 0.8); } foe.kick(ux, uz, e.crit ? 1.3 : 0.8); foe.face.act('hurt', 0.35, 'pain', 0.4); hud(); }
     return;
   }
-  if (!['block', 'parry', 'break', 'deflect'].includes(e.type)) return; const p = e.type === 'parry' || e.type === 'deflect';
+  if (e.nth > 0 || !['block', 'parry', 'break', 'deflect'].includes(e.type)) return; const p = e.type === 'parry' || e.type === 'deflect';
   if (mine || me_) {
     SND.clang(p); burst(at, p ? 24 : 12, 0xffd68a, p ? 6 : 4, 0.022, true); stop = FEEL.hitstop * 0.5; if (me_) kickv.vp += 0.8; if (e.amount && me_) { drove(false); hud(); } else if (e.amount && e.type === 'block') say('You drove them back!', 0.7);
     if (e.shot) say(e.type === 'deflect' ? 'They knocked it away' : 'They blocked it', 0.7); else if (p) say(mine ? 'They parried you!' : 'Parried!'); else if (e.type === 'break') say(mine ? 'You broke their guard!' : 'Your guard broke!');
@@ -1056,7 +1057,7 @@ function onHex(e, to, at) {      // デバフの札が当たった
 const RITE = {      // tag: 種類  note: 効き目
   rain: { tag: 'Weather', c: 0x86b8ea, note: 'Puts out fire, stops matchlocks, halves enemy speed', warn: 'The enemy is praying for rain!' }, torch: { tag: 'Fire', c: 0xff8a3c, note: 'Burns and drives back enemies in a wide area', warn: 'Torch Rite! Get away!' },
   dance: { tag: 'Heal', c: 0xf0cc58, note: 'Heals you and your allies', warn: 'The enemy is dancing to heal!' }, oath: { tag: 'Power', c: 0xe8695a, note: 'Greatly raises your attack and defense. Helps allies too', warn: 'The enemy is drinking Oath Water!' },
-  stone: { tag: 'Throw', c: 0xb4bcc6, note: 'Breaks aim, waka, rituals and meals', warn: 'Stone incoming!' }, brace: { tag: 'Team', c: 0x6fa8ff, note: 'Two allies stab when you attack or guard. Alone, a 4-hit combo', warn: 'Enemy spearmen are lining up!' },
+  stone: { tag: 'Throw', c: 0xb4bcc6, note: 'A spray of pebbles. Breaks aim, waka, rituals and meals', warn: 'Stones incoming!' }, brace: { tag: 'Team', c: 0x6fa8ff, note: 'Two allies stab when you attack or guard. Alone, a 4-hit combo', warn: 'Enemy spearmen are lining up!' },
   dash: { tag: 'Move', c: 0x5fd6b4, note: 'Run much faster and hit harder' }, cheer: { tag: 'Attack', c: 0xf0685a, note: 'You and your allies attack together', warn: 'War cry! Get ready!' },
   iai: { tag: 'Slash', c: 0x9fd0ff, note: 'One wide, lightning-fast cut', warn: 'Sword sheathed... Iai is coming!' }, thrust: { tag: 'Stab', c: 0xc79bff, note: 'A long lunge straight ahead', warn: 'Sword drawn back... A thrust is coming!' },
   roar: { tag: 'Push', c: 0xff8f6b, note: 'Knocks back enemies around you' }, firm: { tag: 'Endure', c: 0x7fd0a0, note: 'Nothing makes you flinch or slip', warn: 'The enemy is standing firm!' },
@@ -1079,7 +1080,8 @@ function onRite(e, mine) {      // 儀式を始めた
 }
 function onOrder(e, mine, f) {      // 戦法を行った
   const k = e.rite, c = RITE[k].c, team = mine ? BLUE : RED, near = quiet(S.dist(f, fight.a)), allies = e.pals && e.pals.length > 1;
-  if (k === 'stone') { SND.swing(mine ? 0.8 : 0.6); if (mine) { thrownT = 0.24; kickv.vp -= 0.5; } else foe.tossT = 0.3; return; }
+  if (k === 'stone') { SND.swing(mine ? 0.8 : 0.6); for (const at of [0, 0.03, 0.05, 0.085]) noise('bandpass', rnd(1800, 3200), 1500, 0.03, mine ? 0.2 : 0.12, 4, at);      // 石どうしが、手の中でこすれる音
+    if (mine) { thrownT = 0.24; kickv.vp -= 0.5; } else foe.tossT = 0.3; return; }
   if (mine) { glowEdge(RITE_CSS(k)); kickv.vp += 0.5; }
   if (k === 'dash') { noise('bandpass', 300, 1500, 0.6, mine ? 0.5 : 0.3 * near, 1.2); for (let i = 0; i < 12; i++) puff(onGround(f.x + rnd(-0.3, 0.3), 0.08, f.z + rnd(-0.3, 0.3)), V(rnd(-1.4, 1.4), rnd(0.3, 1.2), rnd(-1.4, 1.4)), 0xb79c6c, rnd(0.2, 0.4), 0.8, 2, 0.5); say(mine ? 'Sprint!' : 'The enemy is sprinting!', 0.9); return; }
   for (const id of e.pals) { const m = fight.all.find(q => q.id === id), me_ = m === fight.a; ringOf(m, c, me_ ? 20 : 22, me_ ? 1.1 : 0.5, 1.9, me_ ? 0.07 : 0.12); const u = !m.lead && crowd.unit(id); if (u) crowd.face(u, 'yell', 1.2); }
@@ -1206,7 +1208,7 @@ function onEvent(e) {
   if (e.type === 'swing') { if (e.step !== undefined) return onLink(e, mine, af); SND.swing(mine ? 1 : 0.7); if (!mine && Math.random() < 0.6) VOICE.yell(); return; }
   if (e.type === 'dry') { if (mine) { SND.dry(); say('Not loaded yet', 0.6); } return; }
   if (e.type === 'land' && e.wall) { const v = V(e.vx, e.vy, e.vz).normalize(), n = quiet(at.distanceTo(camera.position)); if (e.shot === 'card') splash(e, at); if (e.shot === 'arrow') stick(arrowAt(at, v, 0.14)); if (e.shot !== 'card' && n > 0.05) SND.thud(); burst(at.clone().addScaledVector(v, -0.08), 8, 0xc9b48c, 2, 0.03); return; }      // 木や壁
-  if (e.type === 'land') { if (e.shot === 'card') splash(e, at); if (e.shot === 'arrow') { const v = V(e.vx, e.vy, e.vz).normalize(); stick(arrowAt(at, v, 0.14)); SND.thud(); } if (e.shot === 'stone') { const o = pebble(); o.position.copy(at); o.rotation.y = rnd(0, 6); scene.add(o); stick(o); noise('lowpass', 900, 200, 0.1, 0.35 * quiet(at.distanceTo(camera.position))); } burst(at, 6, 0x9a7f48, 2, 0.04); return; }
+  if (e.type === 'land') { if (e.shot === 'card') splash(e, at); if (e.shot === 'arrow') { const v = V(e.vx, e.vy, e.vz).normalize(); stick(arrowAt(at, v, 0.14)); SND.thud(); } if (e.shot === 'stone') { if (Math.random() < 0.5) { const o = pebble(); o.position.copy(at); o.rotation.set(rnd(0, 6), rnd(0, 6), 0); scene.add(o); stick(o); } noise('lowpass', rnd(900, 1500), 200, 0.08, 0.16 * quiet(at.distanceTo(camera.position))); } burst(at, e.shot === 'stone' ? 3 : 6, 0x9a7f48, 2, 0.04); return; }
   if (e.type === 'rite') return onRite(e, mine); if (e.type === 'rited') return onRited(e, mine, af);
   if (e.type === 'fizz') { noise('highpass', 6000, 2500, 0.5, 0.4); for (let i = 0; i < 10; i++) puff(onGround(e.x, 0.15, e.z), V(rnd(-0.5, 0.5), rnd(0.6, 1.6), rnd(-0.5, 0.5)), 0xdfe4ea, 0.2, 1, 2, 0.5); say('The gunpowder fizzled out', 0.8); return; }
   if (e.type === 'refuse' && (e.rite || e.why === 'jam')) { if (mine) { SND.dry(); say(e.why === 'jam' ? 'Too wet to fire' : e.why === 'rest' ? `${S.ARTS[e.rite].name}: ready in ${Math.ceil(fight.a.rites[e.rite])}s` : e.why === 'seal' ? 'You are disarmed' : S.FEATS[e.rite] ? 'Only Samurai can use martial arts' : S.TACTICS[e.rite] ? 'Only Ashigaru can use tactics' : 'Only Noumin can perform rituals', 0.7); } return; }
@@ -1238,21 +1240,22 @@ function onEvent(e) {
   if (e.type === 'swap') { if (mine) hudArms(); else foeName(); noise('bandpass', 1400, 500, 0.16, 0.3); return; }
   if (e.type === 'dodge') { noise('lowpass', 900, 260, 0.22, 0.5); if (mine) { kickv.vr -= e.side * 0.9; kickv.vp -= 0.5; } burst(onGround(af.x, 0.08, af.z), 7, 0x9a7f48, 2, 0.04); return; }
   if (e.type === 'evade') { if (mine && e.shot) { say('They dodged it', 0.6); foe.face.act('smug', 0.7); } if (!mine) { say('Dodged!', 0.6); foe.face.act('shock', 0.5); } return; }
+  const minor = e.nth > 0 && e.type !== 'kill';      // 石つぶての2個目から。止めや揺れを重ねない
   if (e.type === 'hit' || e.type === 'kill') {
     if (mine && e.type === 'hit' && lastB === 'use' && S.ITEMS[fight.b.using].food) say('You stopped their meal!', 0.9);
     if (e.type === 'hit' && (mine ? lastB : lastA) === 'rite' && (mine ? fight.b : fight.a).state === 'stagger') { const k = (mine ? fight.b : fight.a).rite; say(!S.RITES[k] ? (mine ? `You stopped their ${S.ARTS[k].name}!` : `Your ${S.ARTS[k].name} was stopped!`) : mine ? 'You stopped the ritual!' : 'Your ritual was stopped!', 0.9); }
-    if (e.shot === 'stone') { noise('lowpass', 1500, 200, 0.12, 0.6); burst(at, 8, 0x8d8a84, 3, 0.03); if (e.type === 'hit' && (mine ? lastB : lastA) === 'ready' && tf.state === 'stagger' && tf.dir === 'shoot') say(tf.weapon === 'fan' ? (mine ? 'You cut off their waka!' : 'A stone cut off your waka!') : mine ? 'You broke their aim!' : 'A stone broke your aim!', 0.9); }
+    if (e.shot === 'stone') { noise('lowpass', minor ? rnd(1700, 2600) : 1500, 200, 0.12, minor ? 0.26 : 0.6); burst(at, minor ? 4 : 8, 0x8d8a84, 3, 0.03); if (e.type === 'hit' && (mine ? lastB : lastA) === 'ready' && tf.state === 'stagger' && tf.dir === 'shoot') say(tf.weapon === 'fan' ? (mine ? 'You cut off their waka!' : 'A stone cut off your waka!') : mine ? 'You broke their aim!' : 'A stone broke your aim!', 0.9); }
     if (e.shot === 'torch') for (let i = 0; i < 10; i++) flameBit(at.clone().add(V(rnd(-0.3, 0.3), rnd(-0.6, 0.5), rnd(-0.3, 0.3))), rnd(0.25, 0.5), 0.45);
     if (e.shot === 'arrow' && (mine || !e.head)) { const v = V(e.ux, -0.06, e.uz).normalize(), o = arrowAt(at, v, 0.2); stick(o, e.head && e.type === 'hit' ? T.head : T.torso); }
     if (e.shot === 'card') splash(e, at);
     const tap = e.amount <= 1 && !e.shot;      // 扇子でぺちぺち叩いただけのとき
-    stop = tap ? 0 : FEEL.hitstop * (e.type === 'kill' ? 1.8 : e.crit ? 1.5 : 1) * (e.shot === 'ball' ? 1.6 : 1); if (tap) { noise('bandpass', 1500, 900, 0.05, 0.5, 2); tone('triangle', 700, 420, 0.05, 0.25); } else SND.hit(); shake = mine ? 0.35 : 0.8;
-    T.kick(e.ux * 0.8 + side.x, e.uz * 0.8 + side.z, e.crit || e.step === 3 ? 1.5 : 1); T.face.tiltV += (lat || (Math.random() < 0.5 ? 1 : -1)) * (e.crit ? 4.5 : 1.8);
+    if (!minor) stop = tap ? 0 : FEEL.hitstop * (e.type === 'kill' ? 1.8 : e.crit ? 1.5 : 1) * (e.shot === 'ball' ? 1.6 : 1); if (tap) { noise('bandpass', 1500, 900, 0.05, 0.5, 2); tone('triangle', 700, 420, 0.05, 0.25); } else if (!minor) SND.hit(); if (!minor) shake = mine ? 0.35 : 0.8;
+    T.kick(e.ux * 0.8 + side.x, e.uz * 0.8 + side.z, minor ? 0.25 : e.crit || e.step === 3 ? 1.5 : 1); T.face.tiltV += (lat || (Math.random() < 0.5 ? 1 : -1)) * (e.crit ? 4.5 : 1.8);
     if (mine && e.type === 'hit') {
-      foe.face.act('hurt', e.crit ? 0.6 : 0.32, 'pain', 0.45); if (e.crit) foe.face.wander = 1.2; VOICE.hurt();
-    } else if (!mine && e.type === 'hit') foe.face.act('smug', 0.7); burst(at, e.crit ? 22 : 13, mine ? 0xb3261e : 0x3f6ea6, 4, 0.03); burst(at, 6, 0xffe2a8, 5, 0.022, true);
+      foe.face.act('hurt', e.crit ? 0.6 : 0.32, 'pain', 0.45); if (e.crit) foe.face.wander = 1.2; if (!minor) VOICE.hurt();
+    } else if (!mine && e.type === 'hit') foe.face.act('smug', 0.7); burst(at, minor ? 5 : e.crit ? 22 : 13, mine ? 0xb3261e : 0x3f6ea6, 4, 0.03); burst(at, minor ? 2 : 6, 0xffe2a8, 5, 0.022, true);
     if (e.pierced && e.waka >= 0 && e.type === 'hit') say(mine ? `${S.WAKA[e.waka].name} went through their guard!` : `You can’t guard ${S.WAKA[e.waka].name}. Dodge it!`, mine ? 0.9 : 1.3); else if (e.head && mine) say('Headshot!', 0.7); else if (e.crit) say('Critical hit!', 0.6); else if (e.feat === 'chain' && e.type === 'hit') { if (e.step === 3) { say(mine ? 'Sent them flying!' : 'You were sent flying!', 0.9); drum(0, 1); burst(at, 14, 0xffe2a8, 6, 0.03, true); } } else if (e.feat && e.type === 'hit') say(e.feat === 'iai' ? mine ? 'Iai Draw!' : 'You were cut by an Iai Draw!' : mine ? 'Thrust!' : 'You were hit by a Thrust!', 0.8); else if (e.type === 'hit' && tf.fx.firm > 0) say(mine ? 'They didn’t even flinch!' : 'You didn’t flinch!', 0.7); else if (e.near && mine && e.type === 'hit') say('Too close!', 0.6);
-    if (!mine) { $('hurt').style.opacity = S.clamp(e.amount / 30, 0.25, 0.9); if (e.near && e.type === 'hit') say('You got inside their reach!', 0.6); kickv.vr += lat * 2.4 || 1; kickv.vp += 1.6; }
+    if (!mine) { $('hurt').style.opacity = S.clamp(e.amount / 30, 0.25, 0.9); if (e.near && e.type === 'hit') say('You got inside their reach!', 0.6); kickv.vr += (lat * 2.4 || 1) * (minor ? 0.2 : 1); kickv.vp += minor ? 0.3 : 1.6; }
     hud();
     if (e.type === 'kill') {
       slow = 1.3; endT = 0; mode = 'end'; drum(0.1, 1); drum(0.5, 1); if (mine) SND.horn();
@@ -1262,6 +1265,7 @@ function onEvent(e) {
       dolls.push(new Ragdoll(T, tf, push)); say(mine ? (e.help ? 'Your ashigaru took down the general!' : armed() ? 'Enemy general defeated!' : 'Enemy defeated!') : 'You have fallen...', 2.6);
     }
   } else {
+    if (minor) { noise('highpass', 4000, 7000, 0.04, 0.14); burst(at, 4, 0xffd68a, 4, 0.02, true); return; }
     if (e.shot) { SND.clang(e.type === 'deflect'); burst(at, 14, 0xffd68a, 5, 0.022, true); stop = FEEL.hitstop * 0.5; if (mine) { say(e.type === 'deflect' ? 'They knocked it away' : 'They blocked it', 0.7); foe.face.act('smug', 0.7); } else say(e.type === 'deflect' ? 'Knocked it away!' : 'Blocked', 0.7); return; }
     const p = e.type === 'parry'; SND.clang(p); burst(at, p ? 26 : 12, 0xffd68a, p ? 6 : 4, 0.022, true); stop = FEEL.hitstop * (p && mine ? 1.2 : 0.5);   // 自分が弾いたときは止めを短く shake = 0.3;
     if (!mine) kickv.vp += 0.8;
@@ -1452,7 +1456,7 @@ const CUSTOM = {      // 武芸・戦法・儀式の効き目と、もとにな�
   thrust: [`Lunge up to ${Math.round(S.farOf('thrust') * 2) / 2} m straight ahead. It runs through everyone in line and pushes them far back, whatever weapon you are holding. It is narrow, so sidestepping avoids it. It can be guarded or parried, and a miss leaves you wide open. Iai Draw has to wait ${S.SHEATH} seconds after it`, 'Against armor, warriors stabbed at the gaps, such as the throat and armpits (tsuki)'],
   roar: [`Knocks back every enemy within ${S.FEATS.roar.r} m. Ashigaru reel for a while, but a general recovers quickly and can stand it by guarding. It does no damage`, 'A sharp shout to overawe an opponent (ikkatsu)'],
   firm: [`For ${S.FEATS.firm.time} seconds, hits, fire and explosions don’t make you flinch or push you back, and you don’t slip on oil. Use it while slipping to catch yourself. You still take full damage and walk more slowly. A parry or a broken guard still stops you`, 'Named after the immovable guardian Fudo Myoo, whom many warriors prayed to (fudo)'],
-  stone: ['Light damage. Unless they guard, the enemy flinches, which breaks their aim, waka, rituals and meals', 'Stones were a real weapon. Foot soldiers threw them before the armies met (tsubute)'], brace: [`The two nearest allies fight beside you for ${S.TACTICS.brace.time} seconds. They stab right after you attack, guard, parry or dodge. With no allies within ${S.TACTICS.brace.r} m, you take a spear and strike four times yourself: a stab, two sweeps, and a blow with the shaft that sends the enemy flying`, 'Foot soldiers trained to thrust and strike with their long spears in step with one another (yari)'],
+  stone: ['Throws 5 or 6 pebbles at once. They spread out, so more of them hit up close. Unless they guard, the enemy flinches, which breaks their aim, waka, rituals and meals', 'Stones were a real weapon. Foot soldiers threw them before the armies met (tsubute)'], brace: [`The two nearest allies fight beside you for ${S.TACTICS.brace.time} seconds. They stab right after you attack, guard, parry or dodge. With no allies within ${S.TACTICS.brace.r} m, you take a spear and strike four times yourself: a stab, two sweeps, and a blow with the shaft that sends the enemy flying`, 'Foot soldiers trained to thrust and strike with their long spears in step with one another (yari)'],
   dash: [`Run ${Math.round(S.FX.dash * 100 - 100)}% faster for ${S.TACTICS.dash.time} seconds. Weapon hits deal ${Math.round(S.FX.charge * 100 - 100)}% more damage meanwhile`, 'In light armor, foot soldiers could cover ground quickly (haya-gake)'], cheer: [`For ${S.TACTICS.cheer.time} seconds, you and your allies hit harder and attack again sooner. Allies stop waiting their turn and attack together. It keeps going if you use Spear Combo`, 'Armies shouted together before a fight to lift their spirits (toki no koe)'],
   rain: [`Rain falls for ${S.RITES.rain.time} seconds. Fire and gunpowder go out, matchlocks can’t fire and enemies move at half speed. Your own flint and gunpowder stop working too`, 'In years of drought, villagers beat drums and lit fires on the mountains to pray for rain'], torch: ['A great ring of fire burns and pushes back every enemy around you, and clears your debuffs. Lights any oil next to the enemy', 'On summer nights, villagers carried torches and beat gongs and drums to drive rice pests out of the village (mushi-okuri)'],
   dance: [`Restores ${S.RITES.dance.heal} HP to you and to allies within ${S.RITES.dance.r} m`, 'The whole village danced to pray for a good harvest, or to celebrate one'], oath: [`Raises your attack by ${Math.round(S.FX.vow.might * 100 - 100)}% and your defense by ${Math.round(S.FX.vow.ward * 100 - 100)}% for ${S.RITES.oath.time} seconds. Allies within ${S.RITES.oath.r} m get a smaller boost`, 'To seal a league, everyone drank from one cup of water mixed with the ashes of their written oath (ichimi shinsui)'],

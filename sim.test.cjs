@@ -766,11 +766,20 @@ test('戦法は足軽の大将だけが使え、儀式は使えない', () => {
   const w = foot(), ev = run(w, 1.2, does('cheer')); assert.deepEqual(types(ev), ['rite', 'rited']); assert.equal(S.refuseRite(w.a, 'cheer'), 'rest'); assert.equal(S.refuseRite(w.a, 'dash'), null); assert.deepEqual(types(run(w, 0.2, does('cheer'))), ['refuse']);
 });
 test('投石: 遠くの敵に当たり、傷は浅い。受ければ防げる', () => {
-  const go = fb => { const w = foot(8); return run(w, 1.2, i => ({ yaw: 0, pitch: 0, rite: i ? undefined : 'stone' }), back(fb)).filter(e => e.shot === 'stone'); }; const h = go({})[0]; assert.equal(h.type, 'hit'); assert.ok(h.amount >= 5 && h.amount <= 16, `傷${h.amount}`); assert.equal(go({ guard: true })[0].type, 'block');
+  const go = fb => { const w = foot(8); return run(w, 1.2, i => ({ yaw: 0, pitch: 0, rite: i ? undefined : 'stone' }), back(fb)).filter(e => e.shot === 'stone'); }; const h = go({})[0]; assert.equal(h.type, 'hit'); assert.ok(h.amount >= 4 && h.amount <= 11, `傷${h.amount}`); assert.equal(go({ guard: true })[0].type, 'block');
 });
 test('投石: 弓の狙い・和歌・儀式・食事を止める', () => {
   for (const [e, act, bad] of [[{ weapon: 'bow' }, i => ({ pressed: i === 0, released: i > 118 }), 'shoot'], [{ kind: 'kuge', weapon: 'fan' }, i => ({ spell: i === 45 ? 3 : undefined }), 'cast'], [{ kind: 'noumin', weapon: 'hoe' }, i => ({ rite: i ? undefined : 'dance' }), 'rited'], [{ items: { hyoro: 1 } }, i => ({ item: i ? undefined : 'hyoro' }), 'eat']]) {
     const go = throws => { const w = foot(8, {}, e); w.b.hp = 60; return run(w, 1.4, i => ({ yaw: 0, pitch: 0, rite: throws && !i ? 'stone' : undefined }), back(act)).some(q => q.type === bad && q.by === 'enemy'); }; assert.ok(go(false), bad + ' もともと出ない'); assert.ok(!go(true), bad + ' が止まらない'); }
+});
+test('投石: 5、6個の石つぶてを一度に投げる。近いほど多く当たり、1つの威力は、大きな石だったときの0.66倍', () => {
+  assert.ok(Math.abs(S.TACTICS.stone.power - 12 * 0.66) < 1e-9); const count = {}, near = [], far = [];
+  for (let s = 1; s <= 40; s++) for (const [d, l] of [[2.5, near], [12, far]]) { const w = foot(d); w.rng = seeded(s); w.b.floor = 1; const T = d / 24, pitch = Math.atan2(1.15 - 1.6 + 3 * T * T, d); let seen = 0, hit = 0; for (const e of run(w, 1.4, i => ({ yaw: 0, pitch, rite: i ? undefined : 'stone' }), () => { seen = Math.max(seen, w.shots.length); return { yaw: Math.PI }; })) if (e.shot === 'stone' && e.type === 'hit') { assert.equal(e.nth, hit++); } count[seen] = (count[seen] || 0) + 1; l.push(hit); assert.ok(w.a.hits <= 1, '1回投げて、数えるのは1回'); }
+  const avg = l => l.reduce((a, b) => a + b, 0) / l.length; assert.deepEqual(Object.keys(count), ['5', '6']); assert.ok(avg(near) > 4.8, `近く ${avg(near)}`); assert.ok(avg(far) >= 1 && avg(far) < 2.2, `遠く ${avg(far)}`);
+});
+test('投石: 全部受けても、大きくは押されない', () => { const w = foot(4), z = w.b.z; run(w, 1.4, i => ({ yaw: 0, pitch: -0.05, rite: i ? undefined : 'stone' }), () => ({ yaw: Math.PI, guard: true })); assert.ok(Math.abs(w.b.z - z) < 0.5, `${w.b.z - z}`); });
+test('敵の足軽の大将は、間近では石を投げない', () => {
+  let n = 0; for (let s = 1; s <= 14; s++) { const r = seeded(s * 7), w = S.createFight(r, {}, { kind: 'ashigaru', weapon: 'spear' }, 3), p = S.brain('normal', undefined, false), q = S.brain('normal', undefined, true); while (!w.over && w.time < 25) { const d = S.dist(w.a, w.b), st = w.b.state; S.step(w, S.think(p, w.a, w.b, r, 1 / 60, w), S.think(q, w.b, w.a, r, 1 / 60, w), 1 / 60); if (st !== 'rite' && w.b.state === 'rite' && w.b.rite === 'stone') { n++; assert.ok(d > 3.8, `${d}`); } w.events.length = 0; } } assert.ok(n > 2, `${n}回`);
 });
 test('投石: 立て続けには投げられない', () => { const w = foot(8), n = run(w, 8.9, () => ({ yaw: 0, rite: 'stone' })).filter(e => e.type === 'rited').length; assert.equal(n, 4); });
 test('敵の足軽は、大きく振りかぶってから石を投げる', () => { const f = foot().a; f.rite = 'stone'; const t = S.castTime(f); f.slowHand = true; assert.ok(S.castTime(f) > t * 2); f.rite = 'cheer'; assert.equal(S.castTime(f), S.TACTICS.cheer.cast); });

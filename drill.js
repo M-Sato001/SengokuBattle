@@ -30,7 +30,7 @@
     { id: 'torch', key: ['torch'], name: 'Torch Rite', how: 'Use it near your partner and land 1 hit. A great ring of fire burns and pushes back enemies.', need: 1, only: 'noumin' },
     { id: 'dance', key: ['dance'], name: 'Harvest Dance', how: 'Your HP was lowered. Heal yourself and nearby allies.', need: 1, only: 'noumin' },
     { id: 'oath', key: ['oath'], name: 'Oath Water', how: 'Greatly raises your attack and defense for 8 seconds. Nearby allies get a smaller boost.', need: 1, only: 'noumin' },
-    { id: 'stone', key: ['stone'], name: 'Stone Throw', how: 'Look at your partner and throw. It makes them flinch, even while they aim or recite. Land 1.', need: 1, only: 'ashigaru' },
+    { id: 'stone', key: ['stone'], name: 'Stone Throw', how: 'Look at your partner and throw a handful of pebbles. More hit up close. They make the enemy flinch. Land 1.', need: 1, only: 'ashigaru' },
     { id: 'brace', key: ['brace'], name: 'Spear Combo', how: 'Two allies line up beside you. Attack your partner, and they stab right after you.', need: 2, only: 'ashigaru' },
     { id: 'chain', key: ['brace'], name: 'Spear Combo, alone', how: 'With no allies near, you attack four times in a row by yourself. Get close and land all 4 hits.', need: 4, only: 'ashigaru', alone: true },
     { id: 'dash', key: ['dash'], name: 'Sprint', how: 'Run 12 m while you are fast.', need: 12, only: 'ashigaru' },
