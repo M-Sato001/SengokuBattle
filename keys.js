@@ -11,7 +11,7 @@
     ['hyoro', 'Ration Ball', 'Digit5', 'item'], ['ume', 'Pickled Plum', 'Digit6', 'item'], ['hoshii', 'Dried Rice', 'Digit7', 'item'], ['oil', 'Oil', 'Digit8', 'item'], ['flint', 'Flint', 'Digit9', 'item'], ['powder', 'Gunpowder', 'Digit0', 'item'],
     ['waka0', 'Attack waka', 'Digit1', 'waka'], ['waka1', 'Debuff waka', 'Digit2', 'waka'], ['waka2', 'Buff waka', 'Digit3', 'waka'], ['waka3', 'Protection waka', 'Digit4', 'waka'],
     ['rain', 'Rain Prayer', 'Digit1', 'rite'], ['torch', 'Torch Rite', 'Digit2', 'rite'], ['dance', 'Harvest Dance', 'Digit3', 'rite'], ['oath', 'Oath Water', 'Digit4', 'rite'],
-    ['stone', 'Stone Throw', 'Digit1', 'tactic'], ['brace', 'Spear Wall', 'Digit2', 'tactic'], ['dash', 'Sprint', 'Digit3', 'tactic'], ['cheer', 'War Cry', 'Digit4', 'tactic'],
+    ['stone', 'Stone Throw', 'Digit1', 'tactic'], ['brace', 'Spear Combo', 'Digit2', 'tactic'], ['dash', 'Sprint', 'Digit3', 'tactic'], ['cheer', 'War Cry', 'Digit4', 'tactic'],
     ['iai', 'Iai Draw', 'Digit1', 'feat'], ['thrust', 'Thrust', 'Digit2', 'feat'], ['roar', 'Roar', 'Digit3', 'feat'], ['firm', 'Stand Firm', 'Digit4', 'feat'],
     ['again', 'Rematch after a battle', 'KeyR'], ['skip', 'Skip a lesson', 'Enter'], ['tune', 'Tuning panel', 'KeyT'],
   ].map(([id, name, code, use = 'all']) => ({ id, name, code, use }));

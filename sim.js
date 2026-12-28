@@ -53,6 +53,8 @@
     shoot:  { mult: 1.0, a: [0, 0, 0.1, -0.2, -0.3],        b: [0, 0, 0.1, -0.2, -0.4] },      // 射る・撃つ・札を放つ（姿勢は画面側で作る）
     thrust: { mult: 1.0, a: [-4, 3, 0.22, -0.26, 0.16],     b: [-3, 3, 0.08, -0.18, -0.46] },
     sweep:  { mult: 0.7, a: [54, 5, 0.02, -0.20, -0.12],    b: [-54, 1, 0.26, -0.24, -0.20], slow: 0.08, push: 2 },      // 威力は低いが、大きく押し返す
+    back:   { mult: 0.7, a: [-54, 1, 0.26, -0.24, -0.20],   b: [54, 5, 0.02, -0.20, -0.12] },      // 逆向きの薙ぎ払い（槍の四連続技だけ）
+    butt:   { mult: 0.7, a: [160, 14, 0.32, -0.22, 0.05],   b: [170, 14, 0.20, -0.15, -0.52] },    // 穂先を後ろへ回し、柄の尻で突く（同じく）
   };
 
   const hyp = (x, y) => Math.sqrt(x * x + y * y);      // Math.hypot は遅い。1歩に何千回も使うので、これで計算する
@@ -155,13 +157,14 @@
   };
   /* 戦法。足軽の大将の技。仕組みは儀式と同じ（行う・待つ・斬られるとやり直し）。move: 行っている間の足の速さの割合  tell: 敵が使うときに、かかる時間が何倍になるか（見てからよけられるように）
      stone 投石: 傷は浅いが、必ずひるませる。狙い・和歌・儀式・食事を止められる
-     brace 槍衾: 味方の足軽が大将の左右に並び、槍をそろえる。構えている者は、向かってくる敵を自動で突いて止める（JAB）。味方がいなければ、自分だけが構える。
-           そろえた槍が盾になり、前から斬られた傷は JAB.shield 倍で済む。鬨の声の勢いは、構えても消えない
+     brace 槍の連携: いちばん近い味方の足軽2人が、大将の左右に並ぶ。大将が斬ったときと、受けた・弾いた・かわしたときに合わせて、2人が敵を突く（JAB）。
+           味方が r m 以内にいなければ、どの武器を持っていても槍を取り、1人で四連続技を出す（CHAIN）。
+           名前が brace なのは、もとが槍衾だったから。遊ぶ人のブラウザに保存したキーの割り当てが、この名前を使っているので変えない
      dash  早駆け: 少しの間、足がとても速くなる。その間に手の武器で当てた攻撃は、威力が FX.charge 倍になる
      cheer 鬨の声: 自分と味方の足軽が勢いづく。攻撃が強く、次の攻撃までが短くなる。足軽は順番を待たず、一斉に攻める */
   const TACTICS = {
     stone: { name: 'Stone Throw', cast: 0.22, rest: 2.5, move: 0.9, tell: 2.4, power: 12, shot: { kind: 'stone', speed: 24, g: 6, push: 0.9, flinch: 0.5, flinchRest: 0 } },
-    brace: { name: 'Spear Wall', cast: 0.4, rest: 22, time: 6, r: 16 },
+    brace: { name: 'Spear Combo', cast: 0.4, rest: 22, time: 10, r: 16 },
     dash:  { name: 'Sprint', cast: 0.12, rest: 14, time: 6, move: 1 },
     cheer: { name: 'War Cry', cast: 0.7, rest: 32, time: 11, r: 18 },
   };
@@ -177,10 +180,19 @@
     thrust: { name: 'Thrust', cast: 0.18, rest: 13, move: 0.5, tell: 3.6, dir: 'thrust', power: 26, reach: 2.8, push: 3, strike: 0.16, recover: 0.35, miss: 0.8, lunge: 20, flinch: 0.35, flinchRest: 0 },
     roar:  { name: 'Roar', cast: 0.3, rest: 18, r: 5, push: 2, flinch: 0.4, awe: 1.1 },
     firm:  { name: 'Stand Firm', cast: 0.2, tell: 2, rest: 26, time: 6 },
-  }, SHEATH = 8, skillOf = f => FEATS[f.skill], farOf = k => FEATS[k].reach + FEATS[k].lunge / 7 * (1 - Math.exp(-7 * FEATS[k].strike));      // skillOf: いま腰の刀で繰り出している技（居合か突き）  farOf: 踏み込みも入れて、どこまで届くか
+  }, SHEATH = 8, skillOf = f => f.skill === 'chain' ? CHAIN[f.step] : FEATS[f.skill], farOf = k => FEATS[k].reach + FEATS[k].lunge / 7 * (1 - Math.exp(-7 * FEATS[k].strike));      // skillOf: いま腰の刀で繰り出している技（居合か突き）  farOf: 踏み込みも入れて、どこまで届くか
   const ARTS = { ...RITES, ...TACTICS, ...FEATS }, ARTS_OF = { noumin: Object.keys(RITES), ashigaru: Object.keys(TACTICS), samurai: Object.keys(FEATS) }, artsOf = kind => ARTS_OF[kind] || [];      // 身分ごとの、1〜4 のキーの技
-  // 槍衾の突き。power と push は、どの武器で構えても同じ  every: 1人が次に突けるまで  each: 同じ敵が次に突かれるまで  arc: 突ける角度（左右それぞれ）  slow: 構えている大将の足の速さ  gap: 並ぶ間隔（m）  deep: 列と列の間隔（m）  shield: 前から斬られたときの傷の割合
-  const JAB = { power: 14, shield: 0.6, push: 3.8, flinch: 0.55, flinchRest: 0, every: 0.8, each: 0.5, recover: 0.2, reach: 1.9, arc: 26, slow: 0.7, run: 1.3, gap: 0.95, ahead: 1.2, deep: 1.3 };
+  // 槍の連携で、左右の足軽が合わせる突き。lag: 大将の動きから突くまで（左の者、右の者）  keep: この秒数を過ぎた合図には応じない  every: 1人が次に突けるまで  arc: 突ける角度（左右それぞれ）  lunge: 踏み込みの勢い  run: 大将に付いていく足の速さ  gap・ahead: 大将から見た、横と前の位置（m）
+  const JAB = { power: 12, push: 1.2, flinch: 0.3, flinchRest: 0.9, lag: [0.05, 0.17], keep: 0.5, every: 0.9, recover: 0.2, reach: 2.9, arc: 30, lunge: 4, run: 1.8, gap: 1.05, ahead: 0.3 };
+  /* 槍の四連続技。突き → 薙ぎ払い → 返しの薙ぎ払い → 柄で腹を突いて吹き飛ばす。当たるたびにひるむので、最初が当たれば続きも当たりやすい
+     受けられても、空を切っても最後まで続くが、弾かれるか、斬られてひるむと止まる。技と技の間（recover）には、受けと回避で切り上げられる
+     cast: 出るまで  tell: 敵が使うときに、それが何倍になるか  link: よろめいている相手も、もう一度ひるませる  pop: 浮き上がる速さ */
+  const CHAIN = [
+    { dir: 'thrust', power: 16, reach: 2.9, lunge: 9, push: 0.4, strike: 0.15, recover: 0.1 },
+    { dir: 'sweep', power: 12, reach: 2.7, lunge: 5, push: 0.3, strike: 0.2, recover: 0.08 },
+    { dir: 'back', power: 12, reach: 2.7, lunge: 5, push: 0.3, strike: 0.2, recover: 0.12 },
+    { dir: 'butt', power: 14, reach: 2.2, lunge: 10, push: 7.5, pop: 3.4, strike: 0.18, recover: 0.35, miss: 0.7, flinch: 0.9 },
+  ].map(g => ({ flinch: 0.45, flinchRest: 0, link: true, ...g })), ALONE = { cast: 0.22, tell: 2.4 };
   const BURN = { left: 2, every: 0.4, amount: 4 }, SLIP = { time: 1.1, rest: 3 };      // 燃え移ると left 秒続く
 
   // team は 0 が自軍、1 が敵軍。lead は、倒れたら勝負が決まる者（自分と敵の大将）
@@ -188,7 +200,7 @@
     const stats = CLASSES[kind];
     return { id, kind, team, lead, floor: 0, taken: 0, downs: 0, struck: [], burnBy: null, x, z, y: 0, g: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw, hp: stats.hp, stats, pace: Math.sqrt(stats.spd / SAMURAI.spd) * (heavy ? HEAVY : 1),
       state: 'idle', t: 0, stun: 0, short: false, dir: WEAPONS[weapon].combo[0], pitch: 0, loads: {}, slowT: 0, fx: { haste: 0, might: 0, ward: 0, mist: 0, weak: 0, frail: 0, seal: 0, brace: 0, dash: 0, zeal: 0, firm: 0 },
-      turn: [0, 0, 0, 0], breath: 0, chant: null, spellQ: null, spellT: 0, last: [null, null, null, null], heldK: undefined, holdT: 0, repeat: false, rites: Object.fromEntries(artsOf(kind).map(k => [k, 0])), jab: false, jabAt: 0, jabbed: -9, slot: 0, file: 0, skill: null, slid: false, rite: null, riteQ: null, riteQT: 0, wet: false, mud: false, wade: false, weapon, swapTo: null, swapT: 0, windup: WEAPONS[weapon].windup, hitDone: false,
+      turn: [0, 0, 0, 0], breath: 0, chant: null, spellQ: null, spellT: 0, last: [null, null, null, null], heldK: undefined, holdT: 0, repeat: false, rites: Object.fromEntries(artsOf(kind).map(k => [k, 0])), jab: false, jabAt: 0, heard: 0, call: null, slot: 0, skill: null, step: 0, solo: false, slid: false, rite: null, riteQ: null, riteQT: 0, wet: false, mud: false, wade: false, weapon, swapTo: null, swapT: 0, windup: WEAPONS[weapon].windup, hitDone: false,
       wantReady: false, wantRelease: false, queueT: 0,
       lock: 0, riposte: 0, counter: false, guardKey: false, through: false, dodgeQ: 0, dodgeCd: 0, dodgeX: 0, dodgeZ: 0, combo: 0, comboT: 9,
       guard: false, guardT: 0, guardOffT: 9, canParry: false, blocks: [], flinchT: 9, hits: 0,
@@ -204,7 +216,7 @@
   const strikeTime = f => f.skill ? skillOf(f).strike : arm(f).strike + (SWING[f.dir].slow || 0);
 
   const readyTime = f => { const g = arm(f), t = f.dir === 'shoot' ? Math.max(f.chant ? f.chant.cast : g.windup, f.windup) : f.short ? Math.min(f.windup, g.haft.windup) : f.windup; return f.counter && !g.shot ? Math.min(t, CFG.riposteWindup) : t; };      // 構えてから出るまで
-  const restTime = f => f.jab ? JAB.recover : f.skill ? (f.struck.length ? skillOf(f).recover : skillOf(f).miss) : (f.short ? arm(f).haft : arm(f)).recover * (f.fx.zeal > 0 ? FX.brisk : 1);      // 振り終えてから動けるまで。short: 懐の相手を柄で打っているか
+  const restTime = f => f.jab ? JAB.recover : f.skill ? (!f.struck.length && skillOf(f).miss || skillOf(f).recover) : (f.short ? arm(f).haft : arm(f)).recover * (f.fx.zeal > 0 ? FX.brisk : 1);      // 振り終えてから動けるまで。short: 懐の相手を柄で打っているか
   /* 障害物と川。w.solids は、円 { x, z, r, h } か、軸に沿った箱 { x, z, hx, hz, h }。w.river は川（stages.js の形）。どちらもなければ、ただの平原 */
   /* 地面の高さ。f.y は体の高さ（平らなステージの地面が 0）、f.g は足元の地面の高さ。平らなステージでは、w.land はなく、どこも 0
      SLOPE: 坂 1（45度）を登るときに遅くなる割合。登りは最も遅くて 0.75 倍、下りは最も速くて 1.12 倍 */
@@ -276,11 +288,11 @@
 
   // 今回の刻みで刃が相手を通ったか
   function sweepHits(f, o, p0, p1) {
-    const d = dist(f, o); if (f.jab) return d <= jabReach(f) + CFG.radius && Math.abs(hop(f) - hop(o)) <= 1.4 && Math.abs(bearing(f, o)) * 180 / Math.PI <= JAB.arc + 8 && jabReach(f) * (0.35 + 0.65 * ease(p1)) + CFG.radius >= d;
+    const d = dist(f, o); if (f.jab) return d <= JAB.reach + CFG.radius && Math.abs(hop(f) - hop(o)) <= 1.4 && Math.abs(bearing(f, o)) * 180 / Math.PI <= JAB.arc + 8 && JAB.reach * (0.35 + 0.65 * ease(p1)) + CFG.radius >= d;
     if (f.dir === 'shoot' || d > (skillOf(f) || arm(f)).reach + CFG.radius || Math.abs(hop(f) - hop(o)) > 1.4) return false;
     const deg = bearing(f, o) * 180 / Math.PI;
     const half = Math.atan2(CFG.radius, Math.max(d, 0.4)) * 180 / Math.PI;
-    if (f.dir === 'thrust') return Math.abs(deg) <= half + 5 && (skillOf(f) || arm(f)).reach * (0.35 + 0.65 * ease(p1)) + CFG.radius >= d;      // 穂先が伸びて届いた瞬間
+    if (f.dir === 'thrust' || f.dir === 'butt') return Math.abs(deg) <= half + 5 && (skillOf(f) || arm(f)).reach * (f.dir === 'butt' ? ease(p1) : 0.35 + 0.65 * ease(p1)) + CFG.radius >= d;      // 穂先が伸びて届いた瞬間
     const A = swingPose(f.dir, p0), B = swingPose(f.dir, p1);
     if (f.dir === 'down' || f.dir === 'up') {
       const crossed = (A[1] - 25) * (B[1] - 25) <= 0 && A[1] !== B[1];
@@ -290,12 +302,12 @@
     return deg >= lo && deg <= hi;
   }
 
-  // 槍衾の構え。武器の届く正面に、向かってくるか斬りかかってくる敵がいるか
-  const jabReach = f => Math.max(JAB.reach, arm(f).reach);
-  function charger(w, f) {
-    let best = null, min = jabReach(f) + CFG.radius; for (const e of foesOf(w, f)) {
-      const d = dist(f, e); if (d > min || e.state === 'stagger' || e.state === 'dodge' || w.time - e.jabbed < JAB.each || Math.abs(hop(f) - hop(e)) > 1.4 || Math.abs(bearing(f, e)) * 180 / Math.PI > JAB.arc) continue;
-      const near = (e.vx * (f.x - e.x) + e.vz * (f.z - e.z)) / (d || 1), swung = (e.state === 'ready' || e.state === 'strike') && e.dir !== 'shoot'; if ((near > 0.8 || swung) && free(w, f, e, SIGHT, -0.12)) { min = d; best = e; }
+  // 槍の連携。partners: 大将に付く2人  signal: 大将が斬った・防いだことを、2人に知らせる（to は、防いだときの相手）  prey: 大将 l が戦っている敵。防いだ相手を先に、いなければ大将の正面でいちばん近い敵を選ぶ
+  const partners = (w, f) => w.all.filter(m => m.team === f.team && !m.lead && alive(m) && dist(m, f) < TACTICS.brace.r).sort((p, q) => dist(p, f) - dist(q, f)).slice(0, 2);
+  const signal = (w, f, to) => { if (f.lead && f.fx.brace > 0) f.call = { t: w.time, to }; };
+  function prey(w, f, l, r) {
+    const to = l.call && w.time - l.call.t < JAB.keep ? l.call.to : null; let best = null, min = 1e9; for (const e of foesOf(w, f)) {
+      if (dist(f, e) > r) continue; const front = Math.abs(bearing(l, e)) < 0.9, n = e.id === to ? -1 : front ? dist(l, e) : 1e9; if (n < min) { min = n; best = e; }
     } return best;
   }
   const closeK = (f, d) => { const g = arm(f); return g.nearK !== undefined ? lerp(g.nearK, 1, clamp((d - g.near + 0.4) / (g.full - g.near + 0.4), 0, 1)) : 1; };
@@ -304,7 +316,7 @@
   const fate = d => d.hp > 0 ? 'hit' : d.lead ? 'kill' : 'fall';
   function hurt(w, a, d, by) {      // 倒れるか、ひるむか
     d.taken++; if (d.hp <= 0) fell(w, a, d);
-    else if (!steady(d) && d.flinchT >= (by.flinchRest ?? CFG.flinchRest) && d.state !== 'stagger') { stagger(d, by.flinch ?? CFG.flinch); d.flinchT = 0; }
+    else if (!steady(d) && d.flinchT >= (by.flinchRest ?? CFG.flinchRest) && (d.state !== 'stagger' || by.link)) { stagger(d, by.flinch ?? CFG.flinch); d.flinchT = 0; }
   }
 
   /* 飛び道具。w.shots に入れて、相手か地面に当たるまで飛ばす */
@@ -481,22 +493,30 @@
       wound(w, f, lerp(24, g.power, k) * lerp(0.9, 1.1, w.rng()) * (f.id === t.by ? g.self : 1), 'blast', t.x, t.z, t.by); }
   }
   // 儀式や戦法ができないときは、その理由。使えるのは、その身分の大将だけ
-  const refuseRite = (f, k) => !f.lead || !(k in f.rites) ? 'none' : f.rites[k] > 0 ? 'rest' : FEATS[k]?.strike && sealed(f) ? 'seal' : null;
-  const castTime = f => ARTS[f.rite].cast * (f.slowHand && ARTS[f.rite].tell || 1);
+  const alone = f => f.solo && f.rite === 'brace';      // 1人で四連続技を出そうとしているか
+  const refuseRite = (f, k) => !f.lead || !(k in f.rites) ? 'none' : f.rites[k] > 0 ? 'rest' : (FEATS[k]?.strike || (k === 'brace' && f.solo)) && sealed(f) ? 'seal' : null;
+  const castTime = f => { const g = alone(f) ? ALONE : ARTS[f.rite]; return g.cast * (f.slowHand && g.tell || 1); };
   const jammed = f => f.wet && !!arm(f).load;      // 雨で火縄がしめっている
   const palsOf = (w, f, r) => w.all.filter(m => m.team === f.team && alive(m) && (m === f || dist(m, f) < r));
   // 戦法を行ったとき
   function order(w, f, k) {
     const g = TACTICS[k], ev = { type: 'rited', by: f.id, rite: k, x: f.x, z: f.z }; f.rites[k] = g.rest;
     if (k === 'stone') hurl(w, f, k); if (k === 'dash') f.fx.dash = g.time;
-    if (k === 'brace' || k === 'cheer') {
+    if (k === 'cheer') {
       const pals = palsOf(w, f, g.r).filter(m => m === f || !m.lead); ev.pals = pals.map(m => m.id);
-      for (const m of pals) { m.fx[k === 'brace' ? 'brace' : 'zeal'] = g.time; if (k === 'cheer') { m.fx.brace = 0; if (m.mind) m.mind.wait = Math.min(m.mind.wait ?? 0, w.rng() * 0.4); } else m.jabAt = 0; }
-      if (k === 'brace') { const c = Math.cos(f.yaw), s = Math.sin(f.yaw), all = pals.filter(m => m !== f).map(m => [(m.x - f.x) * c - (m.z - f.z) * s, m, (m.x - f.x) * s + (m.z - f.z) * c]).sort((p, q) => p[2] - q[2]);      // 前にいる者から順に、1列ぶんずつ
-        for (let r = 0; r * SIZE.row < all.length; r++) { const l = all.slice(r * SIZE.row, (r + 1) * SIZE.row).sort((p, q) => p[0] - q[0]), L = l.length >> 1;      // いま居る側へ並ぶので、すれ違わない
-          l.forEach(([, m], i) => { m.slot = i < L ? i - L : i - L + 1; m.file = r; m.guard = false; m.wantReady = m.wantRelease = false; if (m.state === 'ready') setState(m, 'idle'); }); } }
+      for (const m of pals) { m.fx.zeal = g.time; m.fx.brace = 0; if (m.mind) m.mind.wait = Math.min(m.mind.wait ?? 0, w.rng() * 0.4); }
+    }
+    if (k === 'brace') {
+      const c = Math.cos(f.yaw), s = Math.sin(f.yaw), side = m => (m.x - f.x) * c - (m.z - f.z) * s, l = f.solo ? [] : partners(w, f).sort((p, q) => side(p) - side(q)); ev.pals = [f.id, ...l.map(m => m.id)]; ev.solo = !l.length;
+      if (ev.solo) { w.events.push(ev); return link(w, f, 0); }
+      f.fx.brace = g.time; f.call = null; l.forEach((m, i) => { m.fx.brace = g.time; m.slot = l.length > 1 ? i * 2 - 1 : side(m) < 0 ? -1 : 1; m.heard = w.time; m.jabAt = 0; m.guard = false; m.wantReady = m.wantRelease = false; if (m.state === 'ready') setState(m, 'idle'); });      // いま居る側へ並ぶので、すれ違わない
     }
     w.events.push(ev);
+  }
+  // 四連続技の i 番目を出す
+  function link(w, f, i) {
+    const g = CHAIN[i]; f.jab = f.short = f.counter = f.hitDone = f.stopped = false; f.struck = []; f.combo = 0; f.dir = g.dir; f.step = i; setState(f, 'strike'); f.skill = 'chain';
+    f.kx -= Math.sin(f.yaw) * g.lunge; f.kz -= Math.cos(f.yaw) * g.lunge; w.events.push({ type: 'swing', by: f.id, dir: f.dir, step: i });
   }
   // 武芸を行ったとき
   function feat(w, f, k) {
@@ -568,23 +588,22 @@
       if (d.canParry && d.guardT <= CFG.parryWindow) {
         stagger(a, CFG.parryStun); a.kx -= ux * 1.2; a.kz -= uz * 1.2;   // 反撃が届くよう、押し戻しは小さく
         d.lock = 0; d.dodgeCd = 0; d.riposte = CFG.parryStun;                  // 弾いた側は隙なしで動ける
-        d.blocks = []; w.events.push({ type: 'parry', ...ev }); return true;
+        d.blocks = []; signal(w, d, a.id); w.events.push({ type: 'parry', ...ev }); return true;
       }
       d.blocks = d.blocks.filter(t => w.time - t < CFG.breakSpan); for (let i = 0; i < ((skillOf(a) || arm(a)).heavy || 1); i++) d.blocks.push(w.time);
       const g = skillOf(a) || a.jab ? {} : arm(a), broke = d.blocks.length >= CFG.breakCount, back = (!broke && g.shove || 2.2) * sway(d); d.kx += ux * back; d.kz += uz * back;      // 受けが崩れたときは、追い打ちが届くように、あまり飛ばさない
       if (g.chip) { ev.ux = ux; ev.uz = uz; ev.amount = Math.min(d.hp - 1, Math.max(1, Math.round(damage(g.power, atkOf(a), defOf(d), 1, SWING[a.dir].mult * (a.fx.dash > 0 ? FX.charge : 1), w.rng, 0).amount * g.chip))); if (ev.amount > 0) d.hp = Math.max(d.floor || 0, d.hp - ev.amount); }
       if (broke) {
         d.blocks = []; stagger(d, CFG.breakTime); w.events.push({ type: 'break', ...ev });
-      } else w.events.push({ type: 'block', ...ev });
+      } else { signal(w, d, a.id); w.events.push({ type: 'block', ...ev }); }
       return true;
     }
     const closing = (a.vx - d.vx) * ux + (a.vz - d.vz) * uz;
-    const J = a.jab ? JAB : skillOf(a) || null, near = !J && n < arm(a).near; if (near) ev.near = true; if (a.jab) ev.jab = true; if (a.skill) ev.feat = a.skill;      // J: 武器によらず、決まった強さの技
-    const r = damage((J || arm(a)).power, atkOf(a), defOf(d, false, a.fx.mist > 0), 1 + 0.3 * closing / CFG.speed, J ? 1 : SWING[a.dir].mult * closeK(a, n) * (a.fx.dash > 0 ? FX.charge : 1), w.rng, J ? 0 : arm(a).crit); if (!J && arm(a).fixed) Object.assign(r, { amount: arm(a).fixed, crit: false });
-    if (d.fx.brace > 0 && Math.abs(bearing(d, a)) * 180 / Math.PI < CFG.guardArc) r.amount = Math.max(1, Math.round(r.amount * JAB.shield));      // 槍衾の正面
+    const J = a.jab ? JAB : skillOf(a) || null, near = !J && n < arm(a).near; if (near) ev.near = true; if (a.jab) ev.jab = true; if (a.skill) ev.feat = a.skill; if (a.skill === 'chain') ev.step = a.step;      // J: 武器によらず、決まった強さの技
+    const r = damage((J || arm(a)).power, atkOf(a), defOf(d, false, a.fx.mist > 0), 1 + 0.3 * closing / CFG.speed, (J ? 1 : SWING[a.dir].mult * closeK(a, n)) * (a.fx.dash > 0 && !a.jab ? FX.charge : 1), w.rng, J ? 0 : arm(a).crit); if (!J && arm(a).fixed) Object.assign(r, { amount: arm(a).fixed, crit: false });
     d.hp = Math.max(d.floor || 0, d.hp - r.amount); a.hits++;
     const push = Math.max(3.4 * (J ? J.push : SWING[a.dir].push || 1), !J && arm(a).shove || 0) * sway(d); d.kx += ux * push; d.kz += uz * push;
-    if (a.dir === 'up' && !steady(d)) d.vy = 3;
+    if ((a.dir === 'up' || J?.pop) && !steady(d)) d.vy = J?.pop || 3;
     hurt(w, a, d, J || arm(a));
     w.events.push({ type: fate(d), amount: r.amount, crit: r.crit, ux, uz, ...ev });
   }
@@ -602,7 +621,7 @@
     if (inp.pressed) { f.wantReady = true; f.wantRelease = false; f.queueT = 0; }
     if (inp.released) f.wantRelease = true;
     if (f.state === 'stagger' && f.t >= f.stun) setState(f, 'idle');
-    if (f.state === 'recover' && f.t >= restTime(f)) setState(f, 'idle');
+    if (f.state === 'recover' && f.t >= restTime(f)) { if (f.skill === 'chain' && f.step < CHAIN.length - 1 && !w.over && !sealed(f) && !f.dodgeQ && !inp.dodge) link(w, f, f.step + 1); else setState(f, 'idle'); }
     // 持ち替え。斬っている間とよろめき中に押した分は、終わったら替える。押してあったクリックは、替えた後に出る
     if (inp.weapon) { f.swapTo = inp.weapon === f.weapon ? null : inp.weapon; f.swapT = 1; } else f.swapT -= dt;
     if (f.swapTo && f.swapT <= 0) f.swapTo = null;
@@ -614,6 +633,7 @@
     if (f.itemQ && (['idle', 'recover'].includes(f.state) || (f.state === 'ready' && f.dir === 'shoot'))) { f.using = f.itemQ; f.itemQ = null; f.guard = false; f.wantReady = f.wantRelease = false; setState(f, 'use'); w.events.push({ type: 'use', by: f.id, item: f.using }); }
     if (f.state === 'use' && f.t >= useTime(f)) { setState(f, 'idle'); useItem(w, f, f.using); }
     // 儀式。やり終える前に斬られたり、回避や受けを出したりすると、やり直しになる
+    if (f.lead && f.kind === 'ashigaru' && f.state !== 'rite') f.solo = !partners(w, f).length;
     if (inp.rite) { const why = refuseRite(f, inp.rite); if (why && !(why === 'rest' && f.rites[inp.rite] < 0.4)) w.events.push({ type: 'refuse', by: f.id, rite: inp.rite, why }); else { f.riteQ = inp.rite; f.riteQT = 0.5; } } else f.riteQT -= dt;
     if (f.riteQ && f.riteQT <= 0) f.riteQ = null;
     if (f.riteQ && (['idle', 'recover'].includes(f.state) || (f.slid && f.riteQ === 'firm')) && !refuseRite(f, f.riteQ)) { if (f.slid) { f.kx *= 0.2; f.kz *= 0.2; }      // 油で滑っている途中でも、不動なら踏みとどまれる
@@ -639,13 +659,14 @@
       const n = hyp(dx, dz), s = Math.sin(f.yaw), c = Math.cos(f.yaw); dx /= n; dz /= n;
       f.dodgeX = dx * c - dz * s; f.dodgeZ = -dx * s - dz * c;
       f.dodgeQ = 0; f.dodgeCd = CFG.dodgeRest; f.wantReady = f.wantRelease = false; setState(f, 'dodge');
+      if (f.fx.brace > 0) { const e = foesOf(w, f).find(e => ['ready', 'strike'].includes(e.state) && e.dir !== 'shoot' && dist(e, f) < JAB.reach); if (e) signal(w, f, e.id); }      // 斬りかかってきた敵から跳びのいたとき
       w.events.push({ type: 'dodge', by: f.id, side: dx });
     }
 
     // 振り終わりの隙は受けで打ち消せる（ただし次に斬れるまでの時間は縮まない）
     // 受けのキーを押したままでも、クリックしたら受けを解いて斬る。構えた後にキーを押し直せば、受けに切り替わる
     const guardNew = !!inp.guard && !f.guardKey; f.guardKey = !!inp.guard;
-    const canGuard = f.state === 'idle' || f.state === 'ready' || f.state === 'recover' || ((f.state === 'use' || f.state === 'rite') && guardNew);
+    const canGuard = f.state === 'idle' || f.state === 'ready' || (f.state === 'recover' && (f.skill !== 'chain' || guardNew || f.guard)) || ((f.state === 'use' || f.state === 'rite') && guardNew);
     if (guardNew || !inp.guard) f.through = false;
     const canFire = (!arm(f).shot || loaded(f)) && !sealed(f) && !jammed(f), strikingBack = (f.wantReady && canFire && f.state === 'idle' && f.lock <= 0) || (f.through && f.state === 'ready');
     const g = !!inp.guard && canGuard && !strikingBack;
@@ -658,9 +679,10 @@
     if (!g) f.guardOffT = f.guard ? 0 : f.guardOffT + dt;
     f.guard = g;
 
-    // 槍衾の構え。向かってくる敵を、自動で突く
-    if (f.fx.brace > 0 && f.state === 'idle' && !f.guard && !f.wantReady && !w.over && w.time >= f.jabAt && !sealed(f)) { const e = charger(w, f);
-      if (e) { e.jabbed = w.time; f.jabAt = w.time + JAB.every; f.jab = true; f.short = f.counter = f.hitDone = f.stopped = false; f.struck = []; f.dir = arm(f).combo[0] === 'shoot' ? 'sweep' : arm(f).combo[0]; setState(f, 'strike'); w.events.push({ type: 'swing', by: f.id, dir: f.dir, jab: true }); } }
+    // 槍の連携。大将の合図に合わせて、敵を突く
+    if (!f.lead && f.fx.brace > 0 && f.state === 'idle' && !w.over && w.time >= f.jabAt) { const l = f.team ? w.b : w.a, c = l.call, late = c ? w.time - c.t : 9;
+      if (c && c.t > f.heard && late >= JAB.lag[f.slot < 0 ? 0 : 1] && late < JAB.keep) { const e = prey(w, f, l, JAB.reach + CFG.radius + 0.4);
+        if (e && free(w, f, e, SIGHT, -0.12)) { f.heard = c.t; f.jabAt = w.time + JAB.every; f.jab = true; f.short = f.counter = f.hitDone = f.stopped = false; f.struck = []; f.dir = 'thrust'; setState(f, 'strike'); f.kx -= Math.sin(f.yaw) * JAB.lunge; f.kz -= Math.cos(f.yaw) * JAB.lunge; w.events.push({ type: 'swing', by: f.id, dir: f.dir, jab: true }); } } }
     if (f.state === 'idle' && !f.guard) {
       if (f.wantReady) {
         if (f.lock <= 0 && canFire) {
@@ -678,7 +700,7 @@
       f.short = !!arm(f).haft && dist(f, o) < arm(f).near; if (f.short) f.dir = 'sweep';      // 近すぎる相手には、突かずに柄で素早く払って押し返す
       if ((f.chant || f.wantRelease) && f.t >= readyTime(f)) {
         f.wantRelease = f.wantReady; f.counter = f.jab = false; f.hitDone = f.stopped = false; f.struck = [];      // 構えの間に次を押していたら、その分は残す
-        f.combo++; f.comboT = 0; setState(f, 'strike');
+        f.combo++; f.comboT = 0; setState(f, 'strike'); signal(w, f);
         if (f.dir === 'shoot') { f.hitDone = true; f.chant ? recite(w, f) : shoot(w, f); return move(w, f, inp, dt); }
         f.kx += -Math.sin(f.yaw) * 1.3; f.kz += -Math.cos(f.yaw) * 1.3;
         w.events.push({ type: 'swing', by: f.id, dir: f.dir });
@@ -704,7 +726,7 @@
   }
   function move(w, f, inp, dt) {
     let mx = inp.mx || 0, mz = inp.mz || 0; const n = hyp(mx, mz); if (n > 1) { mx /= n; mz /= n; }
-    const g = arm(f); let sp = CFG.speed * f.pace * (mz < 0 ? 0.8 : 1) * (f.slowT > 0 ? 0.5 : 1) * (f.fx.haste > 0 ? FX.haste : 1) * (f.fx.dash > 0 ? FX.dash : 1) * (f.fx.firm > 0 ? FX.firm : 1) * (f.fx.brace > 0 ? (f.lead ? JAB.slow : JAB.run) : 1) * (f.fx.zeal > 0 && !f.lead ? FX.surge : 1) * (f.mud ? FX.mud : 1) * (f.wade ? WADE : 1) * (g.loadMove && !loaded(f) ? g.loadMove : 1);
+    const g = arm(f); let sp = CFG.speed * f.pace * (mz < 0 ? 0.8 : 1) * (f.slowT > 0 ? 0.5 : 1) * (f.fx.haste > 0 ? FX.haste : 1) * (f.fx.dash > 0 ? FX.dash : 1) * (f.fx.firm > 0 ? FX.firm : 1) * (f.fx.brace > 0 && !f.lead ? JAB.run : 1) * (f.fx.zeal > 0 && !f.lead ? FX.surge : 1) * (f.mud ? FX.mud : 1) * (f.wade ? WADE : 1) * (g.loadMove && !loaded(f) ? g.loadMove : 1);
     if (f.guard) sp *= 0.5; else sp *= f.state === 'ready' && f.dir === 'shoot' ? g.move : { ready: 0.75, strike: 0.6, stagger: 0.15, use: 0.8, rite: ARTS[f.rite]?.move ?? 0.5, dead: 0 }[f.state] ?? 1;
     const s = Math.sin(f.yaw), c = Math.cos(f.yaw); if (w.land && (mx || mz)) { const q = hyp(mx, mz); sp *= clamp(1 - SLOPE.up * gradeAt(w, f.x, f.z, (mx * c - mz * s) / q, (-mx * s - mz * c) / q), SLOPE.min, SLOPE.max); }      // 登りは遅く、下りは少し速い
     const tx = (mx * c - mz * s) * sp, tz = (-mx * s - mz * c) * sp, k = 1 - Math.exp(-14 * dt), stand = f.y <= f.g;
@@ -733,8 +755,8 @@
   const resting = (b, w) => b.foe && w.time < b.lullT;
   /* 合戦。大将の後ろ盾になる足軽の数と、その動かし方 */
   // 足軽の頭脳。両軍とも同じ強さで、大将よりゆっくり突く。pace は足の速さの割合（隊列がばらけないように抑える）
-  const SIZE = { min: 3, max: 20, row: 8 };      // 合戦で選べる、片方の軍の足軽の数。row: 横1列に並ぶ最大の人数。それより多ければ、後ろに列を重ねる
-  const CREW = { windup: 0.7, guard: 0.2, parry: 0, rest: [0.9, 1.9], aim: 0.06, wary: 0.6, still: 0.3, lead: 0.4, pace: 0.7, gang: 2, awe: 1.8, zeal: 0.6, mob: 2, pack: 3, brash: 0.3, near: 3.6, late: 22, hunt: 7 };
+  const SIZE = { min: 3, max: 20, row: 8 };      // 合戦で選べる、片方の軍の足軽の数。row: 始まりのときに、横1列に並ぶ最大の人数。それより多ければ、後ろに列を重ねる
+  const CREW = { windup: 0.7, guard: 0.2, parry: 0, rest: [0.9, 1.9], aim: 0.06, wary: 0.6, still: 0.3, lead: 0.4, pace: 0.7, gang: 2, awe: 1.8, zeal: 0.6, mob: 2, pack: 3, near: 3.6, late: 22, hunt: 7 };
   const mates = (w, f, o) => w.all.filter(m => m !== f && m.team === f.team && alive(m) && m.mind?.mark === o.id);
   const mateN = (w, f, o) => { let n = 0; for (const m of w.all) if (m.team === f.team && m !== f && m.mind?.mark === o.id && alive(m)) n++; return n; };      // mates の人数だけ
   // 狙う相手を選ぶ。近い敵がよいが、味方がもう向かっている敵は後回しにする。大将は相手の大将を、足軽は飛び道具の使い手を優先する
@@ -744,11 +766,10 @@
     for (const o of foesOf(w, f)) { const v = dist(f, o) + (f.lead ? (o.lead ? -3 : 0) : mateN(w, f, o) * (o.lead ? 2.8 : 1.7) - (o.lead && arm(o).range ? CREW.hunt : 0)) - (o === now ? 1.2 : 0); if (v < min) { min = v; best = o; } }
     b.mark = best.id; return best;
   }
-  // 槍衾の列に並ぶ。大将が動けば、列も付いていく。体は大将と同じ方へ向け、近くの敵には穂先を合わせる
+  // 槍の連携で、大将の横に並ぶ。大将が動けば付いていく。体は、大将が戦っている敵へ向ける
   function rank(w, f, dt) {
-    const l = f.team ? w.b : w.a, s = Math.sin(l.yaw), c = Math.cos(l.yaw), h = JAB.ahead - f.file * JAB.deep, dx = l.x + c * f.slot * JAB.gap - s * h - f.x, dz = l.z - s * f.slot * JAB.gap - c * h - f.z, n = hyp(dx, dz) || 1, v = clamp(n * 2.5 - 0.1, 0, 1);
-    let want = l.yaw, min = 5; for (const e of foesOf(w, f)) { const d = dist(f, e), y = Math.atan2(f.x - e.x, f.z - e.z); if (d < min && Math.abs(wrap(l.yaw - y)) < 0.9) { min = d; want = y; } }
-    const yaw = wrap(f.yaw - clamp(wrap(f.yaw - want), -7 * dt, 7 * dt)), S = Math.sin(yaw), C = Math.cos(yaw); return { yaw, mx: (dx * C - dz * S) / n * v, mz: (-dx * S - dz * C) / n * v };
+    const l = f.team ? w.b : w.a, s = Math.sin(l.yaw), c = Math.cos(l.yaw), h = JAB.ahead, dx = l.x + c * f.slot * JAB.gap - s * h - f.x, dz = l.z - s * f.slot * JAB.gap - c * h - f.z, n = hyp(dx, dz) || 1, v = clamp(n * 2.5 - 0.1, 0, 1);
+    const e = prey(w, f, l, 5), want = e ? Math.atan2(f.x - e.x, f.z - e.z) : l.yaw, yaw = wrap(f.yaw - clamp(wrap(f.yaw - want), -9 * dt, 9 * dt)), S = Math.sin(yaw), C = Math.cos(yaw); return { yaw, mx: (dx * C - dz * S) / n * v, mz: (-dx * S - dz * C) / n * v };
   }
   function soldier(w, f, dt) {
     const b = f.mind; if (!b || w.over || !alive(f)) return {};
@@ -811,17 +832,19 @@
   // 足軽の大将の頭脳が、戦法を選ぶ。どれを使うかを決めたら true
   function command(b, f, o, rng, dt, w, inp) {
     const calm = () => { for (const q of ['pressed', 'weapon', 'dodge', 'guard', 'parry']) delete inp[q]; return true; }, d = dist(f, o); f.slowHand = !!b.foe;
+    if (f.skill === 'chain') { inp.mz = d > 1.7 ? 1 : 0; inp.mx = 0; return calm(); }
     if (f.state === 'rite') {
+      if (f.rite === 'brace') { inp.mz = d > 2 ? 0.7 : 0; inp.mx = 0; if (f.solo && f.t > castTime(f) - b.lv.still * 0.5) inp.yaw = f.yaw; return calm(); }
       if (f.rite !== 'stone') { inp.mz = f.rite === 'dash' ? inp.mz : d < 5 ? -0.7 : 0; return calm(); }
       if (f.t > castTime(f) - b.lv.still * 0.5) { inp.yaw = f.yaw; inp.pitch = f.pitch; return calm(); }      // 投げる直前は狙いを止める
       const g = TACTICS.stone.shot, T = d / g.speed, L = (T + castTime(f) - f.t) * b.lv.lead; inp.yaw = wrap(f.yaw - clamp(wrap(f.yaw - Math.atan2(f.x - o.x - o.vx * L, f.z - o.z - o.vz * L)) + b.slant, -6 * dt, 6 * dt)); inp.pitch = Math.atan2(o.y + 1.2 - EYE - f.y + 0.5 * g.g * T * T, d); return calm();
     }
     b.artT = (b.artT ?? 0.4 + rng() * 0.8) - dt; if (f.state !== 'idle' || f.guard || b.guardT > 0 || hop(f) > 0 || b.artT > 0 || resting(b, w)) return false; b.artT = 0.2;
     const can = k => !refuseRite(f, k), foes = foesOf(w, f), min = Math.min(...foes.map(e => dist(e, f))), pals = palsOf(w, f, TACTICS.cheer.r).filter(m => !m.lead), keen = (0.3 + b.lv.wary * 0.6) * (b.foe && !pals.length ? b.lv.alone : 1), seen = free(w, f, o);
-    const busy = (o.state === 'ready' && o.dir === 'shoot') || o.state === 'rite' || o.state === 'use', rush = foes.filter(e => { const n = dist(e, f); return n > 2.2 && n < 5.5 && (e.vx * (f.x - e.x) + e.vz * (f.z - e.z)) / n > 1.2; }).length; let k = null;
+    const busy = (o.state === 'ready' && o.dir === 'shoot') || o.state === 'rite' || o.state === 'use', open_ = ['recover', 'stagger', 'use', 'rite'].includes(o.state); let k = null;
     b.plan ??= rng() < 0.6; b.save = b.foe && b.plan && pals.length > 1 && f.rites.cheer <= 0 && w.time > b.lv.cry - b.lv.lull && w.time < b.lv.cry + 5;      // 鬨の声の頃合いが近い。ほかの技や道具で、待ち時間を使ってしまわない。狙うかどうかは、合戦ごとに決める
     if (can('stone') && seen && !b.save && d > 2 && d < 12 && rng() < (busy ? keen * 0.8 : (0.04 + b.lv.wary * 0.08) * (b.foe ? 0.3 : 1))) { k = 'stone'; b.slant = (rng() - 0.5) * 2 * b.lv.aim; }
-    else if (can('brace') && (!pals.length || min < 3 || !can('cheer') || (b.foe && w.time <= b.lv.cry)) && rush && !(f.fx.zeal > 0 && !pals.length) && rng() < keen * (rush > 1 ? 0.7 : 0.4)) k = 'brace';      // 味方がいるなら、鬨の声を先に上げる。間に合わないほど近ければ構える
+    else if (can('brace') && seen && (f.solo ? d > 1 && d < CHAIN[0].reach + 0.5 && !o.guard && rng() < keen * (open_ ? 0.8 : 0.22) : d < 3.6 && rng() < keen * 0.5)) k = 'brace';      // 味方がいれば、斬り合いが始まったら呼ぶ。1人なら、間合いに入った隙に四連続技を出す
     else if (can('cheer') && min > 4 && f.fx.brace <= 0 && (!b.foe || !pals.length || w.time > b.lv.cry) && (pals.length ? pals.filter(m => foes.some(e => dist(e, m) < 9)).length * 2 >= pals.length : d < 9) && rng() < keen * 0.5) k = 'cheer';
     else if (can('dash') && !b.save && ((d > 4.5 && (arm(o).range || ((b.chase || 0) > 0.6 && !(b.arms || []).some(m => WEAPONS[m].range)))) || (f.hp < f.stats.hp * 0.45 && d < 3.2 && count(f.items, true) > 0)) && rng() < keen) { k = 'dash'; if (d < 4) { b.mode = 'back'; b.modeT = 1.6; } }      // 飛び道具の相手へ詰める。傷ついたら、離れて食べる。逃げる相手には、弓か銃があればそちらを使う
     if (!k) return false; b.artT = 0.5 + rng() * 0.8; inp.rite = k; return calm();
@@ -837,7 +860,7 @@
     b.plan ??= rng() < 0.6; b.save = b.foe && b.plan && d < 9;      // 道具から入る合戦と、武芸で攻める合戦がある
     const can = k => !refuseRite(f, k), foes = foesOf(w, f), gaps = foes.map(e => dist(e, f)), within = r => gaps.filter(g => g < r).length, sore = f.flinchT < 1.3, keen = (0.3 + b.lv.wary * 0.6) * (b.foe ? b.lv.show * (w.all.some(e => e !== f && e.team === f.team && alive(e)) ? 1 : 0.4) : 1);
     const open_ = ['recover', 'stagger', 'use', 'rite'].includes(o.state); let k = null;
-    const cut = !arm(f).range && d > 1 && !o.guard && !(o.fx.brace > 0) && free(w, f, o) && rng() < keen * (open_ ? 0.8 : 0.22), far = farOf('thrust') - 0.5;      // 近くて囲まれているなら居合、離れているなら突き
+    const cut = !arm(f).range && d > 1 && !o.guard && free(w, f, o) && rng() < keen * (open_ ? 0.8 : 0.22), far = farOf('thrust') - 0.5;      // 近くて囲まれているなら居合、離れているなら突き
     if (cut && d < farOf('iai') && can('iai') && (d < 2.4 || !can('thrust') || within(3.4) > 1)) k = 'iai'; else if (cut && d > 1.6 && d < far && can('thrust')) k = 'thrust';
     else if (can('roar') && (within(FEATS.roar.r - 1) > 2 || (within(3) > 1 && sore) || (within(2.4) && sore && f.hp < f.stats.hp * 0.6)) && rng() < keen * 0.6) k = 'roar';
     else if (can('firm') && within(3.2) && (sore || within(3.6) > 1) && f.hp > f.stats.hp * 0.3 && rng() < keen * 0.3) k = 'firm';
@@ -882,7 +905,7 @@
     const g = arm(o), beat = g.windup + g.strike + g.recover; if (b.rival !== o.id) { b.rival = o.id; b.heat = 0; b.gap = 9; }
     b.swiftT = Math.max(0, (b.swiftT || 0) - dt); if (o.state !== 'stagger' || b.swiftT <= 0) b.gap += dt;      // 切り返されてよろめいた後、すぐ振れば「続けた」と数える
     if (o.state === 'stagger' && b.swiftT > 0) { b.wait = 0; b.mode = 'close'; }
-    if (o.state !== 'strike' || b.seen === 'strike' || o.dir === 'shoot' || g.fixed || d > g.reach + 0.9) return false;
+    if (o.state !== 'strike' || b.seen === 'strike' || o.dir === 'shoot' || o.skill === 'chain' || g.fixed || d > g.reach + 0.9) return false;
     b.heat = (b.gap < beat + READ.gap ? b.heat : 0) + Math.min(1, beat / 0.5); b.gap = 0;      // 鎌のように速い武器は、1回を軽く数える
     if (b.heat < READ.from - 0.01 || !['idle', 'ready', 'recover'].includes(f.state) || hop(f) > 0) return false;
     if (rng() >= b.lv.read * Math.min(READ.cap, 1 + READ.more * (b.heat - READ.from + (b.wise || 0))) * Math.min(1, READ.quick / beat) * (d < arm(f).full ? READ.inside : 1)) return false;      // 槍や鍬のように遅い武器は、もともと隙が大きいので読みにくくする
@@ -963,7 +986,7 @@
     if (b.lv.read && foresee(b, f, o, rng, dt, inp, d)) { b.seen = o.state; return inp; }
 
     if (b.foe && (sealed(f) || (jammed(f) && !b.arms))) { b.mode = 'back'; b.modeT = Math.max(b.modeT, 0.3); b.wait = Math.max(b.wait ?? 0, 0.25); }      // 武器を封じられたら、離れて待つ
-    const shot = o.dir === 'shoot' && !(o.chant && !o.chant.speed), far0 = shot ? arm(o).range : arm(o).reach + 0.9;
+    const shot = o.dir === 'shoot' && !(o.chant && !o.chant.speed), far0 = shot ? arm(o).range : (o.skill === 'chain' ? CHAIN[o.step] : arm(o)).reach + 0.9;
     // 飛び道具で狙われたら、少し間をおいて横へ跳ぶ。放たれてからは受ける
     if (shot && o.state === 'ready' && b.seen !== 'ready' && rng() < b.lv.guard * 1.2) { b.duck = 0.2 + rng() * 0.5; b.side = rng() < 0.5 ? -1 : 1; }
     if (b.duck > 0 && (b.duck -= dt) <= 0 && f.state !== 'strike') { inp.dodge = true; inp.mx = b.side; inp.mz = 0.4; b.seen = o.state; return inp; }
@@ -974,8 +997,9 @@
     }
     // 雷は、放たれてからでは間に合わず、受けられもしない。詠んでいるのに気づいた者は、落ちる直前に横へ跳ぶ
     if (!(o.state === 'ready' && o.chant?.sky)) b.hark = undefined; else if ((b.hark ??= rng() < b.lv.guard) && f.state === 'idle' && b.guardT <= 0 && readyTime(o) - o.t < 0.12 && f.dodgeCd <= 0) { b.duck = 0; b.seen = o.state; b.side = rng() < 0.5 ? -1 : 1; inp.dodge = true; inp.mx = b.side; inp.mz = 0.4; return inp; }
-    // 居合と突きは、放たれてからでは間に合わない。納めた・引いたのを見て気づいた者は、手を止めて下がり、放つ直前に受ける
-    if (o.state !== 'rite' || !FEATS[o.rite]?.strike) b.wary = undefined; else if (d < farOf(o.rite) + 0.6 && (b.wary ??= rng() < b.lv.guard * 0.8) && f.state === 'idle' && b.guardT <= 0) { b.seen = o.state; if (castTime(o) - o.t > 0.1) { inp.mz = -0.5; return inp; } b.guardT = 0.4; b.parry = rng() < b.lv.parry; }
+    // 居合と突き、槍の四連続技は、放たれてからでは間に合わない。納めた・引いたのを見て気づいた者は、手を止めて下がり、放つ直前に受ける
+    const lunge = o.state !== 'rite' ? 0 : FEATS[o.rite]?.strike ? farOf(o.rite) : alone(o) ? CHAIN[0].reach + 0.8 : 0;
+    if (!lunge) b.wary = undefined; else if (d < lunge + 0.6 && (b.wary ??= rng() < b.lv.guard * 0.8) && f.state === 'idle' && b.guardT <= 0) { b.seen = o.state; if (castTime(o) - o.t > 0.1) { inp.mz = -0.5; return inp; } b.guardT = 0.4; b.parry = rng() < b.lv.parry; }
     b.seen = o.state;
     if (b.guardT > 0) { b.guardT -= dt; inp.guard = true; inp.parry = b.parry; return inp; }
 
@@ -983,8 +1007,6 @@
     b.wait -= dt; b.sideT -= dt; b.modeT -= dt;
     if (b.sideT <= 0) { b.side = rng() < 0.5 ? -1 : 1; b.sideT = 0.8 + rng() * 1.6; }
     if (b.mode === 'back' && b.modeT <= 0) b.mode = 'close';
-    // 槍衾を構えた相手には、気づけば近寄らない。気づかなければ突っ込んで、突き止められる
-    if (!(o.fx.brace > 0)) b.heed = undefined; else if (d > 1.4 && f.state === 'idle' && !arm(f).range && (b.heed ??= rng() < (f.lead ? b.lv.wary : CREW.brash))) { inp.mz = clamp((d - jabReach(o) - 1.4) * 1.6, -0.7, 1); inp.mx = b.side * 0.5; return inp; }
     const busy = o.state === 'use' || o.state === 'rite'; if (busy && !b.sawUse && rng() < b.lv.wary) { b.wait = Math.min(b.wait, 0.1); b.mode = 'close'; }      // 食べている隙や、儀式の隙を突く
     b.sawUse = busy;
 
@@ -1090,7 +1112,7 @@
     look.yaw = wrap(look.yaw - clamp(wrap(look.yaw - Math.atan2(f.x - m.x, f.z - m.z)) * soft, -turn, turn)); look.pitch += clamp((pitch - look.pitch) * soft, -turn, turn);
   }
 
-  const Sim = { LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
+  const Sim = { LINGER, again, SIZE, READ, gaze, nextAim, setAim, GAZE, ITEMS, HOLD, KNACK, holdOf, RITES, TACTICS, FEATS, SHEATH, farOf, ARTS, artsOf, JAB, CHAIN, ALONE, alone, castTime, refuseRite, jammed, LOOT, room, wants, refuse, useTime, pack, CFG, CLASSES, WEAPONS, WAKA, SPELLS, BREATH, LIGHT, barred, free, setWalls, topOf, FX, spellOf, refuseSpell, sealed, cure, atkOf, defOf, loaded, shoots, readyTime, restTime, SAMURAI, LEVELS, SWING, clamp, wrap, lerp, ease, swingDir, swingPose, strikeTime,
     damage, bearing, dist, brain, kitOf, think, createFight, step, CREW, alive, chief, nearest, foesOf, clear, open, route, press, gapTo, inRiver, WADE, SLOPE, levelAt, gradeAt, hop };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sim; else root.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);

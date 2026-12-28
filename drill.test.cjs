@@ -78,8 +78,8 @@ test('農民には儀式の課題が4つ並び、番号を押すだけで順に�
 });
 test('足軽には戦法の課題が4つ並び、番号を押すだけで順に済む', () => {
   const ids = D.lessonsFor('ashigaru').map(l => l.id); assert.deepEqual(ids.filter(i => S.TACTICS[i]), ['stone', 'brace', 'dash', 'cheer']); for (const k of ['samurai', 'noumin', 'kuge']) assert.ok(!D.lessonsFor(k).some(l => S.TACTICS[l.id]), k);
-  for (const weapon of ['spear', 'katana']) { const g = dojo('ashigaru', { skipTo: 'stone', weapon }), order = []; g.run(24, (g, i) => { const n = g.d.now?.id; if (n !== order.at(-1)) order.push(n); return { rite: S.TACTICS[n] && i % 60 === 0 && g.w.a.state === 'idle' ? n : undefined, mz: n === 'dash' ? Math.sin(i / 60) > 0 ? 1 : -1 : 0, pitch: 0 }; });
-    for (const k in S.TACTICS) assert.equal(g.d.done[k], 'ok', `${weapon} ${k}`); assert.deepEqual(order.slice(0, 5), ['stone', 'brace', 'dash', 'cheer', 'tab']); assert.ok(Object.values(g.w.a.rites).every(t => t <= 3)); }
+  for (const weapon of ['spear', 'katana']) { const g = dojo('ashigaru', { skipTo: 'stone', weapon }), order = []; g.run(30, (g, i) => { const n = g.d.now?.id, k = n === 'chain' ? 'brace' : n, far = S.dist(g.w.a, g.w.b); if (n !== order.at(-1)) order.push(n); return { rite: S.TACTICS[k] && i % 60 === 0 && g.w.a.state === 'idle' && (n !== 'chain' || far < 2.6) ? k : undefined, pressed: n === 'brace' && i % 120 === 0, released: n === 'brace' && i % 120 === 0, mz: n === 'dash' ? Math.sin(i / 60) > 0 ? 1 : -1 : ['brace', 'chain'].includes(n) && far > 1.6 ? 1 : 0, pitch: 0 }; });
+    for (const k of [...Object.keys(S.TACTICS), 'chain']) assert.equal(g.d.done[k], 'ok', `${weapon} ${k}`); assert.deepEqual(order.slice(0, 6), ['stone', 'brace', 'chain', 'dash', 'cheer', 'tab']); assert.ok(Object.values(g.w.a.rites).every(t => t <= 3)); }
 });
 test('侍には武芸の課題が4つ並び、番号を押すだけで順に済む', () => {
   const ids = D.lessonsFor('samurai').map(l => l.id); assert.deepEqual(ids.filter(i => S.FEATS[i]), ['iai', 'thrust', 'roar', 'firm']); for (const k of ['ashigaru', 'noumin', 'kuge']) assert.ok(!D.lessonsFor(k).some(l => S.FEATS[l.id]), k);
@@ -89,8 +89,9 @@ test('武芸の課題は、空振りでは済まない', () => {
   for (const k of ['iai', 'thrust', 'roar']) { const g = dojo('samurai', { skipTo: k }); g.w.a.z = 20; g.run(3.4, (g, i) => ({ rite: i ? undefined : k })); assert.ok(g.ev.some(e => e.type === 'rited')); assert.ok(!g.d.done[k], k); }
   const f = dojo('samurai', { skipTo: 'firm' }); f.run(1, (g, i) => ({ rite: i ? undefined : 'firm' })); assert.ok(!f.d.done.firm); f.run(5); assert.equal(f.d.done.firm, 'ok');
 });
-test('槍衾の課題では、構えるまで相手は近寄らず、味方が左右に並ぶ', () => {
-  const g = dojo('ashigaru', { skipTo: 'brace' }), pals = g.w.all.filter(f => !f.team && !f.lead); assert.equal(pals.length, 2); g.run(4); assert.ok(S.dist(g.w.a, g.w.b) > 4 && !g.d.done.brace); g.run(2.5, (g, i) => ({ rite: i ? undefined : 'brace' })); assert.equal(g.d.done.brace, 'ok'); assert.ok(pals.every(f => Math.abs(Math.abs(f.x - g.w.a.x) - S.JAB.gap) < 0.4), pals.map(f => f.x).join());
+test('槍の連携の課題: 味方が左右に並び、自分が斬ると合わせて突く。一人の課題の間だけ味方が下がり、終わると戻る', () => {
+  const g = dojo('ashigaru', { skipTo: 'brace' }), pals = () => g.w.all.filter(f => !f.team && !f.lead); assert.equal(pals().length, 2); g.run(1.6, (g, i) => ({ rite: i ? undefined : 'brace' })); assert.ok(pals().every(f => Math.abs(Math.abs(f.x - g.w.a.x) - S.JAB.gap) < 0.4), pals().map(f => f.x).join()); assert.ok(!g.d.done.brace);
+  g.run(6, (g, i) => ({ mz: S.dist(g.w.a, g.w.b) > 1.6 ? 1 : 0, pressed: g.d.now?.id === 'brace' && i % 120 === 0, released: g.d.now?.id === 'brace' && i % 120 === 0 })); assert.equal(g.d.done.brace, 'ok'); assert.equal(g.d.now.id, 'chain'); assert.equal(pals().length, 0); D.skip(g.d); g.run(0.2); assert.equal(g.d.now.id, 'dash'); assert.equal(pals().length, 2); assert.ok(pals().every(f => S.dist(f, g.w.a) < 4));
 });
 test('練習場の味方は、ふだんは戦わず、鬨の声の間だけ攻める。倒れず、相手の足軽が戻るときも残る', () => {
   const g = dojo('ashigaru', { skipTo: 'dash' }), n = () => g.ev.filter(e => e.type === 'swing' && /^f/.test(e.by)).length; g.run(5); assert.equal(n(), 0); g.run(9, (g, i) => ({ rite: i ? undefined : 'cheer' })); assert.ok(n() >= 3, String(n()));
