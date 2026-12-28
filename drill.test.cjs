@@ -89,13 +89,13 @@ test('武芸の課題は、空振りでは済まない', () => {
   for (const k of ['iai', 'thrust', 'roar']) { const g = dojo('samurai', { skipTo: k }); g.w.a.z = 20; g.run(3.4, (g, i) => ({ rite: i ? undefined : k })); assert.ok(g.ev.some(e => e.type === 'rited')); assert.ok(!g.d.done[k], k); }
   const f = dojo('samurai', { skipTo: 'firm' }); f.run(1, (g, i) => ({ rite: i ? undefined : 'firm' })); assert.ok(!f.d.done.firm); f.run(5); assert.equal(f.d.done.firm, 'ok');
 });
-test('槍の連携の課題: 味方が左右に並び、自分が斬ると合わせて突く。一人の課題の間だけ味方が下がり、終わると戻る', () => {
-  const g = dojo('ashigaru', { skipTo: 'brace' }), pals = () => g.w.all.filter(f => !f.team && !f.lead); assert.equal(pals().length, 2); g.run(1.6, (g, i) => ({ rite: i ? undefined : 'brace' })); assert.ok(pals().every(f => Math.abs(Math.abs(f.x - g.w.a.x) - S.JAB.gap) < 0.4), pals().map(f => f.x).join()); assert.ok(!g.d.done.brace);
-  g.run(6, (g, i) => ({ mz: S.dist(g.w.a, g.w.b) > 1.6 ? 1 : 0, pressed: g.d.now?.id === 'brace' && i % 120 === 0, released: g.d.now?.id === 'brace' && i % 120 === 0 })); assert.equal(g.d.done.brace, 'ok'); assert.equal(g.d.now.id, 'chain'); assert.equal(pals().length, 0); D.skip(g.d); g.run(0.2); assert.equal(g.d.now.id, 'dash'); assert.equal(pals().length, 2); assert.ok(pals().every(f => S.dist(f, g.w.a) < 4));
+test('槍の連携の課題: 味方が4人まわりに付き、近くの相手を攻める。一人の課題の間だけ味方が下がり、終わると戻る', () => {
+  const g = dojo('ashigaru', { skipTo: 'brace' }), pals = () => g.w.all.filter(f => !f.team && !f.lead); assert.equal(pals().length, 4); g.run(3); assert.ok(!g.d.done.brace); g.run(1, (g, i) => ({ rite: i ? undefined : 'brace' })); assert.ok(pals().every(f => f.fx.brace > 0));
+  g.run(7, g => ({ mz: S.dist(g.w.a, g.w.b) > 1.8 ? 1 : 0 })); assert.equal(g.d.done.brace, 'ok'); assert.equal(g.d.now.id, 'chain'); assert.equal(pals().length, 0); D.skip(g.d); g.run(0.2); assert.equal(g.d.now.id, 'dash'); assert.equal(pals().length, 4); assert.ok(pals().every(f => S.dist(f, g.w.a) < 5));
 });
 test('練習場の味方は、ふだんは戦わず、鬨の声の間だけ攻める。倒れず、相手の足軽が戻るときも残る', () => {
   const g = dojo('ashigaru', { skipTo: 'dash' }), n = () => g.ev.filter(e => e.type === 'swing' && /^f/.test(e.by)).length; g.run(5); assert.equal(n(), 0); g.run(9, (g, i) => ({ rite: i ? undefined : 'cheer' })); assert.ok(n() >= 3, String(n()));
-  for (const f of g.w.all) if (f.team && !f.lead) { f.hp = 0; f.state = 'dead'; } g.run(3.4); assert.equal(g.w.all.filter(f => !f.team && !f.lead).length, 2); assert.equal(g.w.all.filter(f => f.team && !f.lead && S.alive(f)).length, 3);
+  for (const f of g.w.all) if (f.team && !f.lead) { f.hp = 0; f.state = 'dead'; } g.run(3.4); assert.equal(g.w.all.filter(f => !f.team && !f.lead).length, 4); assert.equal(g.w.all.filter(f => f.team && !f.lead && S.alive(f)).length, 3);
 });
 test('豊年踊りの課題では、体力が半分に減ってから始まる', () => { const g = dojo('noumin', { skipTo: 'dance' }); g.run(0.1); assert.equal(g.w.a.hp, 62); g.run(1.6, (g, i) => ({ rite: i === 0 ? 'dance' : undefined })); assert.equal(g.d.done.dance, 'ok'); assert.equal(g.w.a.hp, 62 + S.RITES.dance.heal); });
 test('画面に出す名前と説明は英語。和歌の文だけは日本語', () => { const s = JSON.stringify([D.lessonsFor('kuge'), ...['samurai', 'ashigaru', 'noumin'].map(k => D.lessonsFor(k)), S.WAKA.map(({ uta, ...k }) => k), S.ITEMS, S.ARTS]); assert.ok(!/[\u3000-\u30ff\u3400-\u9fff\uff01-\uff5e]/.test(s), s.match(/.{0,20}[\u3000-\u30ff\u3400-\u9fff].{0,20}/)?.[0]);

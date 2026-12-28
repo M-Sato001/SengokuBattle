@@ -31,7 +31,7 @@
     { id: 'dance', key: ['dance'], name: 'Harvest Dance', how: 'Your HP was lowered. Heal yourself and nearby allies.', need: 1, only: 'noumin' },
     { id: 'oath', key: ['oath'], name: 'Oath Water', how: 'Greatly raises your attack and defense for 8 seconds. Nearby allies get a smaller boost.', need: 1, only: 'noumin' },
     { id: 'stone', key: ['stone'], name: 'Stone Throw', how: 'Look at your partner and throw a handful of pebbles. More hit up close. They make the enemy flinch. Land 1.', need: 1, only: 'ashigaru' },
-    { id: 'brace', key: ['brace'], name: 'Spear Combo', how: 'Two allies line up beside you. Attack your partner, and they stab right after you.', need: 2, only: 'ashigaru' },
+    { id: 'brace', key: ['brace'], name: 'Spear Combo', how: 'Four allies gather around you and sweep at nearby enemies. Stay close to your partner until they land 4 hits.', need: 4, only: 'ashigaru' },
     { id: 'chain', key: ['brace'], name: 'Spear Combo, alone', how: 'With no allies near, you attack four times in a row by yourself. Get close and land all 4 hits.', need: 4, only: 'ashigaru', alone: true },
     { id: 'dash', key: ['dash'], name: 'Sprint', how: 'Run 12 m while you are fast.', need: 12, only: 'ashigaru' },
     { id: 'cheer', key: ['cheer'], name: 'War Cry', how: 'You and your allies hit harder, and your allies attack all at once.', need: 1, only: 'ashigaru' },
@@ -55,8 +55,9 @@
   // style: auto は課題に合わせる、still は立っている、slow はゆっくり攻める、real は本気
   function create(kind, aid = true) { return { kind, list: lessonsFor(kind, aid), got: {}, done: {}, now: null, hold: 0, all: false, style: 'auto', wait: SLOW.first, turn: 0, press: -9, miss: -9, calm: 0, empty: 0 }; }
   const crewOf = rng => S.createFight(rng, {}, {}, 3).all.filter(f => f.team && !f.lead).map((f, i) => Object.assign(f, { mind: null }, [{ x: -4.6, z: -5.4 }, { x: 4.6, z: -5.4 }, { x: 3.1, z: -7 }][i]));      // mind がなければ、立っているだけ
-  // 足軽の練習では、味方の足軽が2人、後ろに控える。鬨の声の間だけ戦い、槍の連携では左右に並ぶ。alone の課題の間は、いなくなる
-  const palsFor = (d, rng) => d.kind !== 'ashigaru' ? [] : S.createFight(rng, {}, {}, 2).all.filter(f => !f.team && !f.lead).map((f, i) => { f.mind.idle = true; return Object.assign(f, { floor: 1, items: {}, x: i ? 1.8 : -1.8, z: 4.6 }); });
+  // 足軽の練習では、味方の足軽が4人、後ろに控える。鬨の声の間だけ戦い、槍の連携ではまわりに付く。alone の課題の間は、いなくなる
+  const PALS_X = [-1.8, 1.8, -3.2, 3.2];
+  const palsFor = (d, rng) => d.kind !== 'ashigaru' ? [] : S.createFight(rng, {}, {}, PALS_X.length).all.filter(f => !f.team && !f.lead).map((f, i) => { f.mind.idle = true; return Object.assign(f, { floor: 1, items: {}, x: PALS_X[i], z: 4.6 }); });
   function field(d, rng, weapon) {
     const w = S.createFight(rng, { kind: d.kind, weapon, items: d.kind === 'kuge' ? {} : { ...KIT } }, { kind: 'samurai', weapon: 'katana' }, 3);
     w.all = [w.a, w.b, ...palsFor(d, w.rng), ...crewOf(w.rng)]; Object.assign(w.a, { z: 3, floor: 1 }); Object.assign(w.b, { z: -1.6, floor: 1, out: true }); d.hp = w.b.hp; return w;
@@ -101,7 +102,7 @@
     const mine = e.by === 'player', me = e.to === 'player', tip = text => (d.news ??= []).push({ type: 'tip', text }), timing = d.now?.ring && d.hold <= 0;
     if (mine && (e.type === 'hit' || e.type === 'fall')) { if (e.shot === 'torch' || e.shot === 'stone') gain(d, e.shot); else if (e.shot === 'card') { if (e.waka !== d.last) gain(d, 'waka0'); d.last = e.waka; } else if (e.shot === 'arrow' || e.shot === 'ball') gain(d, 'shoot'); else if (!e.shot) { gain(d, 'cut'); gain(d, 'slap'); if (e.feat) gain(d, e.feat, e.to === 'enemy' || e.feat !== 'chain' ? 1 : 0); } }
     if (mine && e.type === 'hex') gain(d, 'waka1'); if (mine && e.type === 'cast' && e.key > 1) gain(d, 'waka' + e.key);      // 氷は3つに分かれて当たるので、同じ歌は1回と数える
-    if (mine && e.type === 'rited' && !['torch', 'stone', 'brace', 'dash', 'iai', 'thrust', 'firm'].includes(e.rite) && (e.hits || [0]).length) gain(d, e.rite); if (e.jab && e.type === 'hit' && !w.all.find(f => f.id === e.by)?.team) gain(d, 'brace');      // 味方の槍が当たったら、できたと数える
+    if (mine && e.type === 'rited' && !['torch', 'stone', 'brace', 'dash', 'iai', 'thrust', 'firm'].includes(e.rite) && (e.hits || [0]).length) gain(d, e.rite); if (e.jab && e.type === 'hit' && !w.all.find(f => f.id === e.by)?.team) gain(d, 'brace');      // 味方の攻撃が当たったら、できたと数える
     if (mine) { const id = { swap: 'swap', eat: 'eat', spark: 'fire', loot: 'loot' }[e.type]; if (id) gain(d, id); if (e.type === 'dodge') d.slid = w.time; if (e.type === 'cast' && e.again) gain(d, 'repeat'); }
     if (e.type === 'spill') gain(d, 'oil'); if (e.type === 'boom') gain(d, 'bomb');
     if (!me || e.shot) return;
@@ -132,7 +133,7 @@
     if (d.hold <= 0 && !d.all && (!d.now || d.done[d.now.id])) {
       d.now = left(d)[0] || null; d.wait = SLOW.first; d.miss = -9;
       if (d.now?.alone) { d.away = pals; w.all = w.all.filter(f => !pals.includes(f)); news.push({ type: 'crew' }); }      // 1人でやる課題の間、味方は下がる
-      else if (d.away) { d.away.forEach((f, i) => Object.assign(f, { x: a.x + (i ? 1.8 : -1.8), z: a.z + 1.6 })); w.all.push(...d.away); d.away = null; news.push({ type: 'crew' }); }
+      else if (d.away) { d.away.forEach((f, i) => Object.assign(f, { x: a.x + PALS_X[i], z: a.z + 1.6 })); w.all.push(...d.away); d.away = null; news.push({ type: 'crew' }); }
       if (!d.now) { d.all = true; news.push({ type: 'all' }); } else { if (d.now.id === 'eat' && a.hp > a.stats.hp * 0.5) { a.hp = Math.round(a.stats.hp * 0.5); a.foodT = 0; } if (d.now.id === 'dance') a.hp = Math.min(a.hp, Math.round(a.stats.hp * 0.5)); if (d.now.id === 'waka3') { a.hp = Math.round(a.stats.hp * 0.5); a.turn[3] = 0; } news.push({ type: 'next', lesson: d.now }); }
     }
     d.news = null; return news;

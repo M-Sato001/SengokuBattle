@@ -783,29 +783,44 @@ test('敵の足軽の大将は、間近では石を投げない', () => {
 });
 test('投石: 立て続けには投げられない', () => { const w = foot(8), n = run(w, 8.9, () => ({ yaw: 0, rite: 'stone' })).filter(e => e.type === 'rited').length; assert.equal(n, 4); });
 test('敵の足軽は、大きく振りかぶってから石を投げる', () => { const f = foot().a; f.rite = 'stone'; const t = S.castTime(f); f.slowHand = true; assert.ok(S.castTime(f) > t * 2); f.rite = 'cheer'; assert.equal(S.castTime(f), S.TACTICS.cheer.cast); });
-/* 槍の連携。味方が近くにいれば二人が合わせて突き、いなければ一人で四連続技 */
+/* 槍の連携。味方が近くにいれば4人までが付いて近くの敵を払い、いなければ一人で四連続技 */
 const pair = (gap = 2.4, o = {}, e = {}, n = 4) => { const w = foot(gap, o, e, n); for (const f of w.all) if (f.team && !f.lead) Object.assign(f, { mind: null, x: 16, z: -10 }); w.a.floor = w.b.floor = 1; return w; }, mates = w => w.all.filter(f => !f.team && !f.lead), jabs = ev => ev.filter(e => e.type === 'swing' && e.jab);
-const lined = w => { run(w, 1.6, does('brace'), back({})); return w; }, beat = (i, at = 10) => ({ yaw: 0, pressed: i === at, released: i === at });
-test('槍の連携: いちばん近い味方の足軽2人だけが、左右に並んで付いてくる。時間が過ぎると離れる', () => {
-  const w = pair(20); run(w, 2.2, does('brace'), back({})); const l = mates(w).filter(f => f.fx.brace > 0), a = w.a; assert.equal(l.length, 2); assert.deepEqual(l.map(f => f.slot).sort((p, q) => p - q), [-1, 1]); const rest = mates(w).filter(f => !(f.fx.brace > 0)); assert.equal(rest.length, 2);
-  const off = yaw => Math.max(...l.map(f => { const dx = f.x - a.x, dz = f.z - a.z; return Math.hypot(dx * Math.cos(yaw) - dz * Math.sin(yaw) - f.slot * S.JAB.gap, -dx * Math.sin(yaw) - dz * Math.cos(yaw) - S.JAB.ahead); })); assert.ok(off(0) < 0.3, `ずれ${off(0)}`); run(w, 2, i => ({ yaw: 0.8, mz: i < 130 ? 1 : 0 })); assert.ok(off(0.8) < 0.4, `動いた後のずれ${off(0.8)}`);
+const lined = w => { run(w, 1.6, does('brace'), back({})); return w; }, beat = (i, at = 10) => ({ yaw: 0, pressed: i === at, released: i === at }), calmed = w => { for (const f of mates(w)) Object.assign(f, { jabAt: w.time + 9, jabbed: -9, state: 'idle' }); return w; };      // calmed: 自分からは、しばらく攻めない
+test('槍の連携: いちばん近い味方の足軽が4人まで、まわりに付いてくる。時間が過ぎると離れる', () => {
+  const w = pair(20, {}, {}, 6); run(w, 2.6, does('brace'), back({})); const l = mates(w).filter(f => f.fx.brace > 0), a = w.a; assert.equal(l.length, 4); assert.deepEqual(l.map(f => f.slot).sort((p, q) => p - q), [-2, -1, 1, 2]); assert.equal(mates(w).filter(f => !(f.fx.brace > 0)).length, 2);
+  const off = yaw => Math.max(...l.map(f => { const dx = f.x - a.x, dz = f.z - a.z; return Math.hypot(dx * Math.cos(yaw) - dz * Math.sin(yaw) - f.slot * S.JAB.gap, -dx * Math.sin(yaw) - dz * Math.cos(yaw) - S.JAB.ahead + (Math.abs(f.slot) - 1) * S.JAB.back); })); assert.ok(off(0) < 0.3, `ずれ${off(0)}`); run(w, 2, i => ({ yaw: 0.8, mz: i < 130 ? 1 : 0 })); assert.ok(off(0.8) < 0.4, `動いた後のずれ${off(0.8)}`);
   run(w, S.TACTICS.brace.time); assert.ok(w.all.every(f => !(f.fx.brace > 0)));
+  for (const [n, slots] of [[1, 1], [2, 2], [3, 3]]) { const v = pair(20); mates(v).slice(n).forEach(f => { f.state = 'dead'; }); run(v, 1, does('brace'), back({})); assert.equal(mates(v).filter(f => f.fx.brace > 0).length, slots); }
 });
-test('槍の連携: 自分が斬ると、二人が少しずつ遅れて同じ敵を突く。何もしなければ突かない', () => {
-  for (const weapon of ['spear', 'katana', 'hoe', 'sickle']) { const w = lined(pair(1.7, { weapon })); assert.equal(jabs(run(w, 1, () => ({ yaw: 0 }), back({}))).length, 0, weapon); const ev = run(w, 1.2, i => beat(i), back({})), j = jabs(ev); assert.equal(j.length, 2, `${weapon} ${j.length}`); assert.equal(new Set(j.map(e => e.by)).size, 2); assert.equal(ev.filter(e => e.type === 'hit' && e.jab && e.to === 'enemy').length, 2, weapon); }
+test('槍の連携: 自分が何もしなくても、近くの敵を攻める。おもに薙ぎ払い、自分から離れすぎない', () => {
+  const n = { sweep: 0, stab: 0 }; let far = 0, hits = 0; for (let s = 1; s <= 12; s++) { const w = pair(4.4); w.rng = seeded(s); run(w, 1.6, does('brace'), back({})); for (let i = 0; i < 960; i++) { S.step(w, { yaw: 0 }, { yaw: Math.PI, mz: S.dist(w.a, w.b) > 2 ? 1 : 0 }, DT); for (const e of w.events.splice(0)) if (e.jab) { if (e.type === 'swing') n[e.jab]++; else if (e.type === 'hit') hits++; } for (const f of mates(w)) if (f.fx.brace > 0) far = Math.max(far, S.dist(f, w.a)); } }
+  assert.ok(n.sweep + n.stab > 12 * 10, JSON.stringify(n)); assert.ok(n.sweep / (n.sweep + n.stab) > 0.7 && n.stab > 0, JSON.stringify(n)); assert.ok(hits > (n.sweep + n.stab) * 0.6, `${hits}`); assert.ok(far < S.JAB.leash + 0.8, `${far}`);
+  assert.equal(jabs(run(lined(pair(12)), 3, () => ({ yaw: 0 }), back({}))).length, 0, '遠い敵へは行かない');
 });
-test('槍の連携: 受けたとき・弾いたとき・かわしたときも、二人が相手を突く', () => {
-  const go = me => { const w = lined(pair(1.6)); return run(w, 1.6, me, back(i => ({ pressed: i === 20, released: i === 20, dir: 'diag' }))); };
-  for (const [type, me] of [['block', () => ({ yaw: 0, guard: true, parry: false })], ['parry', i => ({ yaw: 0, guard: i > 36, parry: true })], ['dodge', i => ({ yaw: 0, dodge: i === 36, mx: 1 })]]) { const ev = go(me), at = ev.findIndex(e => e.type === type && (e.to === 'player' || e.by === 'player')); assert.ok(at >= 0, type); assert.ok(jabs(ev.slice(at)).length >= 1, type + 'の後に突かない'); assert.equal(jabs(ev.slice(0, at)).length, 0, type); }
-  const w = lined(pair(2)); assert.equal(jabs(run(w, 1, i => ({ yaw: 0, dodge: i === 10, mx: 1 }), back({}))).length, 0, '攻めてこない敵の前で跳んでも突かない');
+test('槍の連携: 薙ぎ払いは突きより強く、並んだ敵をまとめて払う。突きは1人だけ', () => {
+  assert.ok(S.JAB.sweep.power > 12 && S.JAB.stab.power < 12);
+  for (const [move, many] of [['sweep', 3], ['stab', 1]]) { const w = pair(9); mates(w).slice(1).forEach(f => { f.state = 'dead'; }); w.all.filter(f => f.team && !f.lead).slice(0, 3).forEach((f, i) => Object.assign(f, { x: (i - 1) * 0.9 + 1, z: i === 1 ? 1.9 : 1.6, yaw: Math.PI })); run(w, 0.55, does('brace'), back({})); const f = mates(w)[0]; Object.assign(f, { x: 1, z: 4, yaw: 0, move, jabAt: w.time, state: 'idle', kx: 0, kz: 0 }); w.a.x = 1; const by = {}; for (const e of run(w, 0.9, () => ({ yaw: 0 }), back({}))) if (e.jab === move && ['hit', 'fall'].includes(e.type)) by[e.to] = 1; assert.equal(Object.keys(by).length, many, move); }
 });
-test('槍の連携: 連打しても、1人の突きは決まった間隔より速くならない。敵が遠ければ突かない', () => {
-  const w = lined(pair(1.4, { weapon: 'sickle' })), t = {}; for (let i = 0; i < 480; i++) { S.step(w, { yaw: 0, pressed: i % 6 === 0, released: i % 6 === 1, mz: 1 }, back({})(i), DT); for (const e of w.events.splice(0)) if (e.type === 'swing' && e.jab) { if (t[e.by]) assert.ok(w.time - t[e.by] > S.JAB.every - 0.02); t[e.by] = w.time; } } assert.equal(Object.keys(t).length, 2);
-  assert.equal(jabs(run(lined(pair(8)), 1.2, i => beat(i), back({}))).length, 0);
+test('槍の連携: 自分が斬ると、付いている者も早めに、少しずつ遅れて同じ敵を攻める', () => {
+  for (const weapon of ['spear', 'katana', 'hoe', 'sickle']) { assert.equal(jabs(run(calmed(lined(pair(1.7, { weapon }))), 1.4, () => ({ yaw: 0 }), back({}))).length, 0, weapon); const w = calmed(lined(pair(1.7, { weapon }))), ev = run(w, 1.4, i => beat(i), back({})), j = jabs(ev); assert.ok(j.length >= 3, `${weapon} ${j.length}`); assert.equal(new Set(j.map(e => e.by)).size, j.length); assert.ok(ev.filter(e => e.type === 'hit' && e.jab && e.to === 'enemy').length >= 2, weapon); }
 });
-test('槍の連携: 味方が1人でも並ぶ。敵の大将が使えば、敵の足軽が合わせる', () => {
-  const w = pair(2.2); mates(w).slice(1).forEach(f => { f.state = 'dead'; }); lined(w); assert.equal(jabs(run(w, 1.2, i => beat(i), back({}))).length, 1);
-  const v = foot(2.2, { kind: 'samurai', weapon: 'katana' }, { kind: 'ashigaru', weapon: 'spear' }, 3); for (const f of v.all) if (!f.team && !f.lead) f.mind = null; v.a.floor = 1; run(v, 1.6, {}, back(i => ({ rite: i ? undefined : 'brace' }))); assert.ok(jabs(run(v, 1.2, {}, back(i => ({ pressed: i === 10, released: i > 40 })))).some(e => /^e/.test(e.by)));
+test('槍の連携: 受けたとき・弾いたとき・かわしたときも、早めに攻める', () => {
+  const go = me => { const w = calmed(lined(pair(1.6))); Object.assign(w.b, { x: w.a.x, z: w.a.z - 1.6, state: 'idle', kx: 0, kz: 0 }); return run(w, 1.6, me, back(i => ({ pressed: i === 20, released: i === 20, dir: 'diag' }))); };
+  for (const [type, me] of [['block', () => ({ yaw: 0, guard: true, parry: false })], ['parry', i => ({ yaw: 0, guard: i > 36, parry: true })], ['dodge', i => ({ yaw: 0, dodge: i === 36, mx: 1 })]]) { const ev = go(me), at = ev.findIndex(e => e.type === type && (e.to === 'player' || e.by === 'player')); assert.ok(at >= 0, type); assert.ok(jabs(ev.slice(at)).length >= 1, type + 'の後に攻めない'); assert.equal(jabs(ev.slice(0, at)).length, 0, type); }
+  assert.equal(jabs(run(calmed(lined(pair(2))), 1, i => ({ yaw: 0, dodge: i === 10, mx: 1 }), back({}))).length, 0, '攻めてこない敵の前で跳んでも、早めない');
+});
+test('槍の連携: 連打しても、1人の攻撃は決まった間隔より速くならない', () => {
+  const w = lined(pair(1.4, { weapon: 'sickle' })), t = {}; for (let i = 0; i < 480; i++) { S.step(w, { yaw: 0, pressed: i % 6 === 0, released: i % 6 === 1, mz: 1 }, back({})(i), DT); for (const e of w.events.splice(0)) if (e.type === 'swing' && e.jab) { if (t[e.by]) assert.ok(w.time - t[e.by] > S.JAB.least - 0.02, `${w.time - t[e.by]}`); t[e.by] = w.time; } } assert.equal(Object.keys(t).length, 4);
+});
+test('槍の連携: 味方が1人でも付く。敵の大将が使えば敵の足軽も攻めるが、構えが長く、自分へは2人ずつ', () => {
+  const w = pair(2.2); mates(w).slice(1).forEach(f => { f.state = 'dead'; }); lined(w); assert.ok(new Set(jabs(run(w, 3, () => ({ yaw: 0 }), back({}))).map(e => e.by)).size === 1);
+  assert.ok(S.JAB.tell >= S.JAB.windup * 2); let n = 0, most = 0; for (let s = 1; s <= 6; s++) { const v = foot(2.6, { kind: 'samurai', weapon: 'katana' }, { kind: 'ashigaru', weapon: 'spear' }, 5); v.rng = seeded(s); for (const f of v.all) if (!f.team && !f.lead) Object.assign(f, { mind: null, x: 18, z: 10 }); v.a.floor = v.b.floor = 1; for (let i = 0; i < 1100; i++) { S.step(v, { yaw: 0 }, { yaw: Math.PI, rite: i ? undefined : 'brace' }, DT); n += jabs(v.events.splice(0)).filter(e => /^e/.test(e.by)).length; most = Math.max(most, v.all.filter(f => f.team && f.jab && ['ready', 'strike'].includes(f.state)).length); } }
+  assert.ok(n > 20, `${n}`); assert.equal(most, S.JAB.mob);
+});
+test('槍の連携: 敵の足軽の薙ぎ払いは、受ければ防げ、弾けば相手がよろける。跳んでかわすこともできる', () => {
+  const go = me => { const v = foot(2.2, { kind: 'samurai', weapon: 'katana' }, { kind: 'ashigaru', weapon: 'spear' }, 1), e = v.all.find(f => f.team && !f.lead); Object.assign(v.all.find(f => !f.team && !f.lead), { mind: null, x: 18, z: 10 }); run(v, 0.6, { yaw: 0 }, back(i => ({ rite: i ? undefined : 'brace' }))); Object.assign(v.b, { x: 0, z: -4 }); Object.assign(e, { x: 0, z: v.a.z - 1.9, yaw: Math.PI, state: 'idle', move: 'sweep', jabAt: v.time, kx: 0, kz: 0 }); const T = S.JAB.tell; return run(v, 1.2, i => ({ yaw: 0, ...me(i * DT, T) }), back({})).filter(q => q.to === 'player' || q.by === 'player'); };
+  assert.ok(go(() => ({})).some(q => q.type === 'hit' && q.jab === 'sweep')); const g = go(() => ({ guard: true, parry: false })); assert.ok(g.some(q => q.type === 'block') && !g.some(q => q.type === 'hit'));
+  const p = go((t, T) => ({ guard: t > T - 0.04, parry: true })); assert.ok(p.some(q => q.type === 'parry') && !p.some(q => q.type === 'hit')); assert.ok(!go((t, T) => ({ dodge: Math.abs(t - T) < DT * 0.6, mz: -1 })).some(q => q.type === 'hit'));
 });
 const solo = (gap, me = {}, fb = {}, sec = 2.6, e = {}) => { const w = foot(gap, me, e); w.b.floor = 1; return [run(w, sec, does('brace'), back(fb)), w]; };
 test('一人のときの四連続技: 突き・薙ぎ払い・薙ぎ払い・柄の突きの4発がつながり、最後に大きく吹き飛ばす', () => {
@@ -841,8 +856,8 @@ test('合戦の足軽は、3人から20人まで1人単位で選べる。8人を
   for (let n = S.SIZE.min; n <= S.SIZE.max; n++) { const w = S.createFight(seeded(n), {}, {}, n); for (const t of [0, 1]) { const l = w.all.filter(f => !f.lead && f.team === t); assert.equal(l.length, n); assert.ok(l.every(f => Math.abs(f.x) < 7.5)); assert.equal(new Set(l.map(f => Math.round((Math.abs(f.z) - 4.6) / 2 - 0.2))).size, Math.ceil(n / S.SIZE.row)); }
     for (const p of w.all) { assert.ok(Math.hypot(p.x, p.z) < S.CFG.arena - 2); for (const q of w.all) assert.ok(p === q || S.dist(p, q) > 1.4, `${n}人 ${p.id} ${q.id} ${S.dist(p, q)}`); } }
 });
-test('鬨の声の勢いは、槍の連携をしても消えない。先に連携していたら、声を上げると二人も離れて攻める', () => {
-  const w = foot(20, {}, {}, 4); run(w, 1.2, does('cheer'), back({})); const l = w.all.filter(f => !f.team); assert.ok(l.every(f => f.fx.zeal > 9)); run(w, 0.8, does('brace'), back({})); assert.ok(l.every(f => f.fx.zeal > 8)); assert.equal(l.filter(f => f.fx.brace > 4).length, 3);
+test('鬨の声の勢いは、槍の連携をしても消えない。先に連携していたら、声を上げると皆も離れて攻める', () => {
+  const w = foot(20, {}, {}, 4); run(w, 1.2, does('cheer'), back({})); const l = w.all.filter(f => !f.team); assert.ok(l.every(f => f.fx.zeal > 9)); run(w, 0.8, does('brace'), back({})); assert.ok(l.every(f => f.fx.zeal > 8)); assert.equal(l.filter(f => f.fx.brace > 4).length, 5);
   const v = foot(20, {}, {}, 4); run(v, 0.8, does('brace'), back({})); run(v, 1, does('cheer'), back({})); assert.ok(v.all.filter(f => !f.team).every(f => f.fx.zeal > 9 && !(f.fx.brace > 0)));
 });
 test('鬨の声: 自分と味方の足軽の攻撃が強くなる。敵には効かない', () => {
