@@ -96,7 +96,7 @@
      luck: この割合で、もう1発出る  gap: 次の1発までの間（秒）。毎回くじで決まり、放つたびに、そのとき向いている方へ飛ぶ。途中でよろめくと、残りは出ない
      fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の全文で、画面には上の句を出す。画面の文字は英語だが、和歌と札だけは日本語（ユーザー指定） */
   const BREATH = 1.5;      // 息継ぎ。どの和歌も、詠み終わってから次を詠み始められるまでの秒数
-  const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, slow: 0.5, dash: 1.5, charge: 1.4, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。charge: 早駆け中に、手の武器で当てた攻撃の威力。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
+  const FX = { haste: 1.35, might: 1.4, ward: 1.6, vow: { might: 1.7, ward: 2 }, weak: 0.6, frail: 0.6, bare: 50, slow: 0.5, dash: 1.5, charge: 1.4, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。vow: 誓いを立てた農民の大将の、攻撃力と守り（might・ward は公家の歌）。dash: 早駆けの足の速さ。charge: 早駆け中に、手の武器で当てた攻撃の威力。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
   const WAKA = [
     { key: 0, name: 'Fire', note: 'Can’t be guarded, explodes', cast: 0.3, power: 13, speed: 32, fat: 0.12, pierce: true, burn: 2, pop: { r: 1.6, push: 3 }, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
     { key: 0, name: 'Thunder', note: 'Can’t be guarded, spreads', cast: 0.3, power: 16, speed: 45, sky: true, pierce: true, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['鳴る神の', '少しとよみて', 'さし曇り', '雨も降らぬか', '君を留めむ'], by: 'Man’yoshu, Book 11' },
@@ -120,8 +120,8 @@
   const shoots = f => !!arm(f).shot;      // いま押したら飛び道具が出るか
   const sealed = f => f.fx.seal > 0, ailing = f => f.burnT > 0 || f.slowT > 0 || f.fx.weak > 0 || f.fx.frail > 0 || sealed(f);
   // 強めと弱めを入れた、攻撃力と防御力。mist: 相手の守りを無視しているか
-  const atkOf = (f, mag) => (mag ? f.stats.mat : f.stats.atk) * (f.fx.might > 0 ? FX.might : 1) * (f.fx.zeal > 0 ? FX.zeal : 1) * (f.fx.weak > 0 ? FX.weak : 1);
-  const defOf = (f, mag, mist) => { const v = (mag ? f.stats.mdf : f.stats.dfe) * (f.fx.ward > 0 ? FX.ward : 1) * (f.fx.frail > 0 ? FX.frail : 1); return mist ? Math.min(v, FX.bare) : v; };
+  const atkOf = (f, mag) => (mag ? f.stats.mat : f.stats.atk) * (f.fx.might > 0 ? (f.vow ? FX.vow : FX).might : 1) * (f.fx.zeal > 0 ? FX.zeal : 1) * (f.fx.weak > 0 ? FX.weak : 1);
+  const defOf = (f, mag, mist) => { const v = (mag ? f.stats.mdf : f.stats.dfe) * (f.fx.ward > 0 ? (f.vow ? FX.vow : FX).ward : 1) * (f.fx.frail > 0 ? FX.frail : 1); return mist ? Math.min(v, FX.bare) : v; };
   const comboDir = (n, idle, weapon = 'katana') => { const c = WEAPONS[weapon].combo; return c[idle > CFG.comboRest ? 0 : n % c.length]; };
 
   function swingPose(dir, p) {
@@ -150,10 +150,10 @@
   /* 儀式。農民が行う、村の風習。cast: 行い終わるまでの秒数  rest: 同じ儀式を次に行えるまでの秒数  r: 届く広さ（m）
      行っている間に斬られると、やり直しになる（待ち時間は要らない） */
   const RITES = {
-    rain:  { name: 'Rain Prayer', cast: 1.3, rest: 30, time: 12 },      // 雨の間は、火がつかず、火縄銃が撃てず、敵の足の速さが半分になる（公家の歌の「足を遅くする」と同じ。重なっても、それより遅くはならない）
+    rain:  { name: 'Rain Prayer', cast: 0.9, rest: 30, time: 12 },      // 雨の間は、火がつかず、火縄銃が撃てず、敵の足の速さが半分になる（公家の歌の「足を遅くする」と同じ。重なっても、それより遅くはならない）
     torch: { name: 'Torch Rite', cast: 0.65, rest: 14, r: 5, power: 16, push: 2.6, burn: 1.6, flinch: 0.5, flinchRest: 0 },
-    dance: { name: 'Harvest Dance', cast: 1.3, rest: 20, r: 8, heal: 40 },
-    oath:  { name: 'Oath Water', cast: 1.3, rest: 34, r: 8, time: 8 },
+    dance: { name: 'Harvest Dance', cast: 0.9, rest: 20, r: 8, heal: 40 },
+    oath:  { name: 'Oath Water', cast: 0.9, rest: 34, r: 8, time: 8 },      // 強さは FX.vow。誓いの間は、農民の攻撃力も守りも侍を上回る
   };
   /* 戦法。足軽の大将の技。仕組みは儀式と同じ（行う・待つ・斬られるとやり直し）。move: 行っている間の足の速さの割合  tell: 敵が使うときに、かかる時間が何倍になるか（見てからよけられるように）
      stone 投石: 傷は浅いが、必ずひるませる。狙い・和歌・儀式・食事を止められる
@@ -533,7 +533,7 @@
     const g = RITES[k], ev = { type: 'rited', by: f.id, rite: k, x: f.x, z: f.z }, pals = palsOf(w, f, g.r || 0); f.rites[k] = g.rest;
     if (k === 'rain') { w.rain = g.time; w.rainTeam = f.team; }
     if (k === 'dance') ev.heals = pals.map(m => { const n = Math.min(m.stats.hp - m.hp, g.heal); m.hp += n; return [m.id, Math.round(n)]; });
-    if (k === 'oath') { for (const m of pals) m.fx.might = m.fx.ward = g.time; ev.pals = pals.map(m => m.id); }
+    if (k === 'oath') { for (const m of pals) { m.fx.might = m.fx.ward = g.time; m.vow = m.lead; } ev.pals = pals.map(m => m.id); }      // 味方の足軽には、公家の歌と同じ強さで効く（全員に強く効かせると、合戦で勝ちすぎる）
     if (k !== 'torch') return w.events.push(ev);
     // 虫送り: 悪いものを追い払い、まわりの敵を松明の火で押し返す。威力は MAT と MDF で決まる
     for (const m of pals) cure(m); w.events.push(ev);

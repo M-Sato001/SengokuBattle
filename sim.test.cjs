@@ -733,6 +733,11 @@ test('虫送り: まわりの敵を焼いて押し返し、自分の悪い効き
 test('虫送り: まわりの油に火がつくが、自分の立っている油にはつかない', () => {
   const w = farm(9); w.zones.push({ id: 90, kind: 'oil', by: 'player', x: 0, z: 4.5, r: 1.8, t: 0, life: 25 }, { id: 91, kind: 'oil', by: 'player', x: 4.4, z: 4.5, r: 1.8, t: 0, life: 25 }); const ev = run(w, 0.7, does('torch')); assert.equal(ev.filter(e => e.type === 'ignite').length, 1); assert.equal(w.zones.find(z => z.id === 90).kind, 'oil');
 });
+test('誓い: 大将の攻撃力と守りが侍を上回り、味方の足軽には公家の歌と同じだけ効く。唱える時間は0.9秒', () => {
+  for (const k of ['rain', 'dance', 'oath']) assert.equal(S.RITES[k].cast, 0.9); const sam = S.CLASSES.samurai, m = S.createFight(() => 0.5, { kind: 'noumin', weapon: 'hoe' }, {}, 2), pal = m.all.find(f => f.team === 0 && !f.lead); for (const f of m.all) f.mind = null; Object.assign(m.a, { x: 0, z: 9 }); Object.assign(m.b, { x: 0, z: -15 }); Object.assign(pal, { x: 2, z: 9 }); const a0 = S.atkOf(pal), d0 = S.defOf(pal);
+  run(m, 1, does('oath')); assert.ok(Math.abs(S.atkOf(m.a) - 124 * S.FX.vow.might) < 1e-9 && S.atkOf(m.a) > sam.atk); assert.ok(Math.abs(S.defOf(m.a) - 124 * S.FX.vow.ward) < 1e-9 && S.defOf(m.a) > sam.dfe); assert.ok(S.FX.vow.might > S.FX.might && S.FX.vow.ward > S.FX.ward);
+  assert.ok(Math.abs(S.atkOf(pal) / a0 - S.FX.might) < 1e-9 && Math.abs(S.defOf(pal) / d0 - S.FX.ward) < 1e-9); run(m, S.RITES.oath.time); assert.equal(S.atkOf(m.a), 124); assert.equal(S.defOf(m.a), 124);
+});
 test('豊年踊りと一味神水は、近くの味方にも効き、敵には効かない', () => {
   const w = farm(12, {}, {}, 2), pal = w.all.find(f => f.id === 'f0'), far = w.all.find(f => f.id === 'f1'); for (const f of w.all) { f.mind = null; f.hp = 50; } Object.assign(pal, { x: 2, z: 6 }); Object.assign(far, { x: -11, z: 6 }); Object.assign(w.b, { x: 0, z: 3 });
   const ev = run(w, 1.4, does('dance')); assert.deepEqual([w.a.hp, pal.hp, far.hp, w.b.hp], [90, 90, 50, 50]); assert.equal(ev.find(e => e.type === 'rited').heals.length, 2);
