@@ -11,7 +11,7 @@ test('C は武器の持ち替え。扇子しか持たない公家では、何も
 });
 test('はじめの割り当ては、ユーザーが指を動かして決めたもの', () => {
   const b = K.create(), f = (c, k = 'samurai') => K.ids(b, c, k).join(); clean(b);
-  assert.deepEqual(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyV', 'Space', 'KeyC', 'Tab', 'KeyR', 'Enter', 'KeyT'].map(c => f(c)), ['forward', 'left', 'back', 'right', 'attack', 'guard', 'dodge', 'jump', 'swap', 'target', 'again', 'skip', 'tune']);
+  assert.deepEqual(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyV', 'Space', 'KeyC', 'Tab', 'KeyR', 'Enter', 'KeyL', 'KeyT'].map(c => f(c)), ['forward', 'left', 'back', 'right', 'attack', 'guard', 'dodge', 'jump', 'swap', 'target', 'again', 'skip', 'list', 'tune']);
   assert.deepEqual(['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map(c => f(c)), ['forward', 'left', 'back', 'right']);
   assert.deepEqual([5, 6, 7, 8, 9, 0].map(n => f('Digit' + n)), ['hyoro', 'ume', 'hoshii', 'oil', 'flint', 'powder']); assert.deepEqual([1, 2, 3, 4, 5, 7].map(n => f('Digit' + n, 'kuge')), ['waka0', 'waka1', 'waka2', 'waka3', '', '']);
   assert.deepEqual([1, 2, 3, 4, 5, 0].map(n => f('Digit' + n, 'noumin')), ['rain', 'torch', 'dance', 'oath', 'hyoro', 'powder']); assert.deepEqual([1, 2, 3, 4, 5].map(n => f('Digit' + n, 'ashigaru')), ['stone', 'brace', 'dash', 'cheer', 'hyoro']); assert.deepEqual([1, 2, 3, 4, 5].map(n => f('Digit' + n)), ['iai', 'thrust', 'roar', 'firm', 'hyoro']); assert.equal(f('KeyQ') + f('KeyE'), ''); assert.equal(f('Numpad8'), 'oil'); assert.equal(f('Numpad1', 'kuge'), 'waka0');
@@ -79,6 +79,6 @@ test('説明の文に書いてあるキーは、はじめの割り当てと同�
 });
 test('前の初期設定から変えて保存していた人の割り当ては、そのまま残る', () => {
   const old = { forward: 'KeyW', left: 'KeyA', back: 'KeyS', right: 'KeyD', attack: 'KeyF', guard: 'KeyE', dodge: 'KeyX', jump: 'Space', swap: 'KeyC', target: 'Tab', hyoro: 'Digit1', ume: 'Digit2', hoshii: 'Digit3', oil: 'Digit4', flint: 'Digit5', powder: 'Digit6', waka0: 'Digit1', waka1: 'Digit2', waka2: 'Digit3', waka3: 'Digit4', rain: 'Digit7', torch: 'Digit8', dance: 'Digit9', oath: 'Digit0', again: 'KeyR', skip: 'Enter', tune: 'KeyT' };
-  const added = ['stone', 'brace', 'dash', 'cheer', 'iai', 'thrust', 'roar', 'firm']; assert.deepEqual([...Object.keys(old), ...added].sort(), [...all].sort()); const b = K.unpack(JSON.stringify({ v: 1, keys: old, caps: {} })); for (const id in old) assert.equal(b.keys[id], old[id], id); assert.deepEqual(added.map(id => b.keys[id]), ['Digit7', 'Digit8', 'Digit9', 'Digit0', 'Digit7', 'Digit8', 'Digit9', 'Digit0']); clean(b);      // 1〜4 が道具なら、足軽の戦法と侍の武芸は空いている 7〜0 へ
+  const added = ['stone', 'brace', 'dash', 'cheer', 'iai', 'thrust', 'roar', 'firm', 'list']; assert.deepEqual([...Object.keys(old), ...added].sort(), [...all].sort()); const b = K.unpack(JSON.stringify({ v: 1, keys: old, caps: {} })); for (const id in old) assert.equal(b.keys[id], old[id], id); assert.deepEqual(added.map(id => b.keys[id]), ['Digit7', 'Digit8', 'Digit9', 'Digit0', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'KeyL']); clean(b);      // 1〜4 が道具なら、足軽の戦法と侍の武芸は空いている 7〜0 へ
   K.reset(b); assert.equal(b.keys.guard, 'KeyG'); assert.ok(K.isDefault(K.unpack(JSON.stringify({ v: 1, keys: K.create().keys, caps: {} }))));      // 新しい初期設定と同じものを保存していた人は、初期設定と見なされる
 });

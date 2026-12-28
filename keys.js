@@ -13,10 +13,10 @@
     ['rain', 'Rain Prayer', 'Digit1', 'rite'], ['torch', 'Torch Rite', 'Digit2', 'rite'], ['dance', 'Harvest Dance', 'Digit3', 'rite'], ['oath', 'Oath Water', 'Digit4', 'rite'],
     ['stone', 'Stone Throw', 'Digit1', 'tactic'], ['brace', 'Spear Combo', 'Digit2', 'tactic'], ['dash', 'Sprint', 'Digit3', 'tactic'], ['cheer', 'War Cry', 'Digit4', 'tactic'],
     ['iai', 'Iai Draw', 'Digit1', 'feat'], ['thrust', 'Thrust', 'Digit2', 'feat'], ['roar', 'Roar', 'Digit3', 'feat'], ['firm', 'Stand Firm', 'Digit4', 'feat'],
-    ['again', 'Rematch after a battle', 'KeyR'], ['skip', 'Skip a lesson', 'Enter'], ['tune', 'Tuning panel', 'KeyT'],
+    ['again', 'Rematch after a battle', 'KeyR'], ['skip', 'Skip a lesson', 'Enter'], ['list', 'Show / hide lessons', 'KeyL'], ['tune', 'Tuning panel', 'KeyT'],
   ].map(([id, name, code, use = 'all']) => ({ id, name, code, use }));
   const BY = Object.fromEntries(LIST.map(a => [a.id, a])), KINDS = ['kuge', 'samurai', 'ashigaru', 'noumin'], pick = f => LIST.filter(f).map(a => a.id);
-  const GROUPS = [['Basics', LIST.slice(0, 10).map(a => a.id)], ['Items', pick(a => a.use === 'item')], ['Other', ['again', 'skip', 'tune']], ['Waka (Kuge)', pick(a => a.use === 'waka')], ['Rituals (Noumin)', pick(a => a.use === 'rite')], ['Tactics (Ashigaru)', pick(a => a.use === 'tactic')], ['Martial Arts (Samurai)', pick(a => a.use === 'feat')]];
+  const GROUPS = [['Basics', LIST.slice(0, 10).map(a => a.id)], ['Items', pick(a => a.use === 'item')], ['Other', ['again', 'skip', 'list', 'tune']], ['Waka (Kuge)', pick(a => a.use === 'waka')], ['Rituals (Noumin)', pick(a => a.use === 'rite')], ['Tactics (Ashigaru)', pick(a => a.use === 'tactic')], ['Martial Arts (Samurai)', pick(a => a.use === 'feat')]];
   const ARROWS = { ArrowUp: 'forward', ArrowLeft: 'left', ArrowDown: 'back', ArrowRight: 'right' };      // ほかに割り当てていなければ、矢印でも動ける
 
   const OWNER = { waka: 'kuge', rite: 'noumin', tactic: 'ashigaru', feat: 'samurai' }, usable = (id, kind) => { const u = BY[id].use; return u === 'all' || (u === 'item' || u === 'arm' ? kind !== 'kuge' : kind === OWNER[u]); };
