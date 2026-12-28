@@ -96,7 +96,7 @@
      luck: この割合で、もう1発出る  gap: 次の1発までの間（秒）。毎回くじで決まり、放つたびに、そのとき向いている方へ飛ぶ。途中でよろめくと、残りは出ない
      fx: 当たった相手か自分に付く効き目（time 秒）。uta は歌の全文で、画面には上の句を出す。画面の文字は英語だが、和歌と札だけは日本語（ユーザー指定） */
   const BREATH = 1.5;      // 息継ぎ。どの和歌も、詠み終わってから次を詠み始められるまでの秒数
-  const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, mud: 0.65, dash: 1.5, charge: 1.4, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。charge: 早駆け中に、手の武器で当てた攻撃の威力。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
+  const FX = { haste: 1.35, might: 1.4, ward: 1.6, weak: 0.6, frail: 0.6, bare: 50, slow: 0.5, dash: 1.5, charge: 1.4, zeal: 1.25, brisk: 0.7, surge: 1.25, firm: 0.75, sway: 0.12 };      // 倍率。dash: 早駆けの足の速さ。charge: 早駆け中に、手の武器で当てた攻撃の威力。zeal・brisk・surge: 鬨の声での、攻撃力・次の攻撃までの時間・足軽の足の速さ。firm・sway: 不動での、足の速さと、押される量。mud: 雨のぬかるみ。bare: 霧の間は、相手の守りをこの値までしか数えない
   const WAKA = [
     { key: 0, name: 'Fire', note: 'Can’t be guarded, explodes', cast: 0.3, power: 13, speed: 32, fat: 0.12, pierce: true, burn: 2, pop: { r: 1.6, push: 3 }, uta: ['ちはやぶる', '神代も聞かず', '竜田川', 'からくれなゐに', '水くくるとは'], by: 'Ariwara no Narihira' },
     { key: 0, name: 'Thunder', note: 'Can’t be guarded, spreads', cast: 0.3, power: 16, speed: 45, sky: true, pierce: true, arc: 2.8, flinch: 0.5, flinchRest: 0.8, uta: ['鳴る神の', '少しとよみて', 'さし曇り', '雨も降らぬか', '君を留めむ'], by: 'Man’yoshu, Book 11' },
@@ -144,14 +144,14 @@
     powder: { name: 'Gunpowder', throws: true, use: 0.25, fuse: 1.6, near: 0.3, r: 2.8, power: 90, self: 0.4 },      // near: 体に当たってから爆発するまで。self: 投げた本人が受ける割合
   };
   const HOLD = { food: 10, trick: 4 };      // 持てる数の上限（選ぶときも、拾うときも同じ）
-  // 道具の名人。hold: 持てる数の倍率  use: 食べ終わる・投げ終わるまでの時間の割合  rest: 次に使えるまでの時間の割合  sure: 油やぬかるみで足を取られない
+  // 道具の名人。hold: 持てる数の倍率  use: 食べ終わる・投げ終わるまでの時間の割合  rest: 次に使えるまでの時間の割合  sure: 油で足を取られない
   const KNACK = { noumin: { hold: 2, use: 0.6, rest: 0.6, sure: true } }, PLAIN = { hold: 1, use: 1, rest: 1, sure: false };
   const knack = f => KNACK[f.kind] || PLAIN, holdOf = (kind, food) => (food ? HOLD.food : HOLD.trick) * (KNACK[kind] || PLAIN).hold;
   /* 儀式。農民が行う、村の風習。cast: 行い終わるまでの秒数  rest: 同じ儀式を次に行えるまでの秒数  r: 届く広さ（m）
      行っている間に斬られると、やり直しになる（待ち時間は要らない） */
   const RITES = {
-    rain:  { name: 'Rain Prayer', cast: 1.3, rest: 30, time: 10 },      // 雨の間は、火がつかず、火縄銃が撃てず、敵の足が鈍る
-    torch: { name: 'Torch Rite', cast: 0.65, rest: 14, r: 3.6, power: 10, push: 2.6, burn: 1.6, flinch: 0.5, flinchRest: 0 },
+    rain:  { name: 'Rain Prayer', cast: 1.3, rest: 30, time: 12 },      // 雨の間は、火がつかず、火縄銃が撃てず、敵の足の速さが半分になる（公家の歌の「足を遅くする」と同じ。重なっても、それより遅くはならない）
+    torch: { name: 'Torch Rite', cast: 0.65, rest: 14, r: 5, power: 16, push: 2.6, burn: 1.6, flinch: 0.5, flinchRest: 0 },
     dance: { name: 'Harvest Dance', cast: 1.3, rest: 20, r: 8, heal: 40 },
     oath:  { name: 'Oath Water', cast: 1.3, rest: 34, r: 8, time: 8 },
   };
@@ -549,7 +549,7 @@
   }
   function stepRain(w, dt) {      // 雨。火が消え、火薬の火も消え、火縄銃は構えが解ける
     w.rain = Math.max(0, w.rain - dt); const on = w.rain > 0;
-    for (const f of w.all) { f.wet = on; f.mud = on && f.team !== w.rainTeam && !knack(f).sure; if (!on) continue; f.burnT = 0; if (f.state === 'ready' && f.dir === 'shoot' && arm(f).load) { f.wantReady = f.wantRelease = false; setState(f, 'idle'); } }
+    for (const f of w.all) { f.wet = on; f.mud = on && f.team !== w.rainTeam; if (!on) continue; f.burnT = 0; if (f.state === 'ready' && f.dir === 'shoot' && arm(f).load) { f.wantReady = f.wantRelease = false; setState(f, 'idle'); } }
     if (!on) return;
     for (const z of w.zones) if (z.kind === 'fire') z.life = Math.min(z.life, z.t + 0.6);
     for (const t of w.things) if (t.kind === 'powder' && t.down && !t.done) { t.done = true; w.events.push({ type: 'fizz', x: t.x, z: t.z }); }
@@ -726,7 +726,7 @@
   }
   function move(w, f, inp, dt) {
     let mx = inp.mx || 0, mz = inp.mz || 0; const n = hyp(mx, mz); if (n > 1) { mx /= n; mz /= n; }
-    const g = arm(f); let sp = CFG.speed * f.pace * (mz < 0 ? 0.8 : 1) * (f.slowT > 0 ? 0.5 : 1) * (f.fx.haste > 0 ? FX.haste : 1) * (f.fx.dash > 0 ? FX.dash : 1) * (f.fx.firm > 0 ? FX.firm : 1) * (f.fx.brace > 0 && !f.lead ? JAB.run : 1) * (f.fx.zeal > 0 && !f.lead ? FX.surge : 1) * (f.mud ? FX.mud : 1) * (f.wade ? WADE : 1) * (g.loadMove && !loaded(f) ? g.loadMove : 1);
+    const g = arm(f); let sp = CFG.speed * f.pace * (mz < 0 ? 0.8 : 1) * (f.slowT > 0 || f.mud ? FX.slow : 1) * (f.fx.haste > 0 ? FX.haste : 1) * (f.fx.dash > 0 ? FX.dash : 1) * (f.fx.firm > 0 ? FX.firm : 1) * (f.fx.brace > 0 && !f.lead ? JAB.run : 1) * (f.fx.zeal > 0 && !f.lead ? FX.surge : 1) * (f.wade ? WADE : 1) * (g.loadMove && !loaded(f) ? g.loadMove : 1);
     if (f.guard) sp *= 0.5; else sp *= f.state === 'ready' && f.dir === 'shoot' ? g.move : { ready: 0.75, strike: 0.6, stagger: 0.15, use: 0.8, rite: ARTS[f.rite]?.move ?? 0.5, dead: 0 }[f.state] ?? 1;
     const s = Math.sin(f.yaw), c = Math.cos(f.yaw); if (w.land && (mx || mz)) { const q = hyp(mx, mz); sp *= clamp(1 - SLOPE.up * gradeAt(w, f.x, f.z, (mx * c - mz * s) / q, (-mx * s - mz * c) / q), SLOPE.min, SLOPE.max); }      // 登りは遅く、下りは少し速い
     const tx = (mx * c - mz * s) * sp, tz = (-mx * s - mz * c) * sp, k = 1 - Math.exp(-14 * dt), stand = f.y <= f.g;
@@ -823,7 +823,7 @@
     else if (d > 2.6 && arm(o).load && can('rain') && !(w.rain > 0) && rng() < keen) k = 'rain';      // 火縄銃が相手なら、まず雨
     else if (!b.save && (safe || d > 2.7) && can('dance') && lost > RITES.dance.heal * (b.foe ? 1.6 : 0.8) && rng() < keen) k = 'dance';      // 敵は、だいぶ減ってから踊る。待ち時間を、囲まれたときの虫送りに残す
     else if (!b.save && safe && can('oath') && d < 11 && (b.vow ??= !b.foe || rng() < 0.45) && rng() < keen) k = 'oath';
-    else if ((!b.save || f.burnT > 1) && safe && can('rain') && !(w.rain > 0) && (f.burnT > 1 || fire || rng() < (b.foe ? 0.03 : 0.12)) && rng() < keen) k = 'rain';
+    else if ((!b.save || f.burnT > 1) && safe && can('rain') && !(w.rain > 0) && (f.burnT > 1 || fire || rng() < (b.foe ? 0.08 : 0.25)) && rng() < keen) k = 'rain';
     if (k) { b.riteT = k === 'torch' ? 0.1 : 0.8 + rng() * 1.2; inp.rite = k;      // 虫送りで押し返したら、すぐ次を考える
       return calm(); }
     if (!safe && rng() < keen * (can('dance') && lost > RITES.dance.heal ? 0.3 : can('oath') ? 0.12 : 0)) { b.mode = 'back'; b.modeT = 1.2; if (f.dodgeCd <= 0) { calm(); inp.dodge = true; inp.mx = b.side * 0.3; inp.mz = -1; } }      // 近すぎるときは、跳びのいて間を作る
@@ -1033,7 +1033,7 @@
 
   // 公家が次に詠む番号を選ぶ。詠むものがなければ null（扇子で叩くか、離れて息継ぎを待つ）
   function choose(b, f, o, rng, d) {
-    if (refuseSpell(f)) return null; const low = f.hp / f.stats.hp, ill = { slow: o.slowT > 1, weak: o.fx.weak > 0, frail: o.fx.frail > 0, seal: o.fx.seal > 0 };
+    if (refuseSpell(f)) return null; const low = f.hp / f.stats.hp, ill = { slow: o.slowT > 1 || o.mud, weak: o.fx.weak > 0, frail: o.fx.frail > 0, seal: o.fx.seal > 0 };
     if (!(spellOf(f, 3).heal ? low >= 0.65 && (b.cover || d < 7) : b.cover || (d > 9 && !arm(o).range)) && rng() < 0.5) return 3;      // 相手との間に壁がなければ立てる。離れているうちに、壁の番まで回しておく
     if (d > 3.2 && rng() < 0.25) return 2;
     if (d < 9 && !ill[spellOf(f, 1).fx] && rng() < 0.35) return 1;

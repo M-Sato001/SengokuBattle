@@ -720,12 +720,14 @@ test('雨乞い: 火が消え、火薬もしめり、火打石も使えない', 
   assert.deepEqual(types(run(w, 2)), ['fizz']); run(w, S.RITES.rain.time); assert.equal(w.rain, 0); assert.equal(S.refuse(w.a, 'flint'), null);
 });
 test('雨乞い: 油に火がつかない', () => { const w = farm(); w.rain = 5; w.zones.push({ id: 90, kind: 'oil', by: 'player', x: 6, z: 0, r: 1.8, t: 0, life: 25 }, { id: 92, kind: 'fire', by: 'player', x: 6, z: 0, r: 1, t: 0, life: 9 }); run(w, 1); assert.deepEqual(w.zones.map(z => z.kind), ['oil']); });
-test('雨乞い: 火縄銃が撃てず、敵だけ足が鈍る。弓と農民はそのまま', () => {
+test('雨乞い: 火縄銃が撃てず、敵の足の速さが半分になる。農民も鈍り、降らせた側と弓はそのまま', () => {
   const shots = weapon => { const w = farm(8, {}, { weapon }); w.rain = 5; w.rainTeam = 0; return run(w, 1.2, undefined, i => ({ yaw: Math.PI, pressed: i === 5, released: i > 60 })).filter(e => e.type === 'shoot').length; }; assert.equal(shots('gun'), 0); assert.equal(shots('bow'), 1);
-  const pace = (rain, kind) => { const w = farm(8, {}, { kind }); w.rain = rain; w.rainTeam = 0; run(w, 1, undefined, () => ({ yaw: 0, mz: 1 })); return -w.b.z; }; assert.ok(pace(5, 'samurai') < pace(0, 'samurai')); assert.equal(pace(5, 'noumin'), pace(0, 'noumin'));
+  const pace = (rain, kind) => { const w = farm(8, {}, { kind }); w.rain = rain; w.rainTeam = 0; run(w, 1, undefined, () => ({ yaw: 0, mz: 1 })); return -w.b.z; }; assert.equal(S.RITES.rain.time, 12); const go = kind => { const w = farm(8, {}, { kind }), at = w.b.z; w.rain = 5; w.rainTeam = 0; run(w, 1, undefined, () => ({ yaw: 0, mz: 1 })); const wet = Math.abs(w.b.z - at), d = farm(8, {}, { kind }); run(d, 1, undefined, () => ({ yaw: 0, mz: 1 })); return wet / Math.abs(d.b.z - at); }; for (const k of ['samurai', 'noumin']) assert.ok(Math.abs(go(k) - 0.5) < 0.04, `${k} ${go(k)}`); assert.ok(pace(5, 'samurai') < pace(0, 'samurai'));
+  const both = slowT => { const w = farm(8, {}, { kind: 'samurai' }), at = w.b.z; w.rain = 5; w.rainTeam = 0; w.b.slowT = slowT; run(w, 1, undefined, () => ({ yaw: 0, mz: 1 })); return w.b.z - at; }; assert.ok(Math.abs(both(9) - both(0)) < 0.05);      // 公家の歌と重なっても、それより遅くはならない
+  const mine = rain => { const w = farm(8); const at = w.a.z; w.rain = rain; w.rainTeam = 0; run(w, 1, () => ({ yaw: Math.PI, mz: 1 })); return w.a.z - at; }; assert.equal(mine(5), mine(0));
 });
 test('虫送り: まわりの敵を焼いて押し返し、自分の悪い効き目が消える', () => {
-  const w = farm(2.4); w.a.fx.weak = 9; w.a.slowT = 9; const ev = run(w, 1, does('torch')); const hit = ev.find(e => e.type === 'hit'); assert.equal(hit.shot, 'torch'); assert.ok(hit.amount >= 18 && hit.amount <= 32, `傷${hit.amount}`); assert.ok(S.dist(w.a, w.b) > 3, `距離${S.dist(w.a, w.b)}`); assert.ok(w.b.burnT > 0); assert.equal(w.a.fx.weak + w.a.slowT, 0);
+  const w = farm(2.4); w.a.fx.weak = 9; w.a.slowT = 9; const ev = run(w, 1, does('torch')); const hit = ev.find(e => e.type === 'hit'); assert.equal(hit.shot, 'torch'); assert.ok(hit.amount >= 30 && hit.amount <= 50, `傷${hit.amount}`); assert.ok(run(farm(4.6), 1, does('torch')).some(e => e.type === 'hit')); assert.ok(S.dist(w.a, w.b) > 3, `距離${S.dist(w.a, w.b)}`); assert.ok(w.b.burnT > 0); assert.equal(w.a.fx.weak + w.a.slowT, 0);
   const far = farm(S.RITES.torch.r + 0.5); assert.ok(!run(far, 1, does('torch')).some(e => e.type === 'hit'));
 });
 test('虫送り: まわりの油に火がつくが、自分の立っている油にはつかない', () => {

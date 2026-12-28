@@ -1,5 +1,5 @@
 /* 公家の火球・氷・気弾の見た目。飛んでいる姿、手元で育つ姿、当たったときの爆発や砕け方を作る。
-   描き方は「気」（火と気弾と爆発で共用）と「氷」の2つだけ。ここで光源は足さない（足すと、全部の材質の準備をやり直すことになり、画面が止まる） */
+   農民の虫送りの炎もここ。描き方は「気」（火と気弾と爆発で共用）と「氷」と「炎の壁」の3つだけ。ここで光源は足さない（足すと、全部の材質の準備をやり直すことになり、画面が止まる） */
 (function () {
   window.Spells = ({ THREE, M, scene, camera, puff, burst, highAt, onGround, flashOf, waveGeo, sheen }) => {
     const V = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), UP = V(0, 1, 0), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), now = { value: 0 };
@@ -38,6 +38,25 @@
     const wind = new THREE.TorusGeometry(1, 0.026, 5, 40, Math.PI * 1.25), windMat = new THREE.MeshBasicMaterial({ color: 0x9dffd8, transparent: true, opacity: 0.55, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
     { const p = wind.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let a = Math.atan2(y, x); if (a < -0.01) a += 6.283; const k = Math.sin(clamp(a / (Math.PI * 1.25)) * Math.PI), r = Math.hypot(x, y), q = 1 + (r - 1) * k; p.setXYZ(i, x / r * q, y / r * q, z * k); } }      // 両端ほど細い
     const ball = new THREE.SphereGeometry(1, 28, 20), pool = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), FLAMES = [0xc92a08, 0xff8a1c, 0xfff1b0], JADE = [0x0fa574, 0x4fe8b0, 0xe6fff5], fires = [];
+    /* ---------- 虫送り: 炎の壁が輪になって広がる ----------
+       low は、輪の下の地面の高さ。広がるたびに測り直すので、坂でも裾が浮かない。lean は、先が外へ倒れる量 */
+    const WALL = 72, wallMat = () => new THREE.ShaderMaterial({ uniforms: { t: now, seed: { value: rnd(0, 50) }, R: { value: 1 }, H: { value: 1 }, lean: { value: 0.3 }, burn: { value: 0 }, alpha: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: 'attribute float low;uniform float R,H,lean;varying vec2 vU;varying float vD;void main(){float y=position.y;vec3 p=vec3(position.x*(R+lean*y*y),low+y*H-.04,position.z*(R+lean*y*y));vU=vec2(uv.x,y);vec4 e=modelViewMatrix*vec4(p,1.);vD=-e.z;gl_Position=projectionMatrix*e;}',
+      fragmentShader: `uniform float t,seed,burn,alpha,R;varying vec2 vU;varying float vD;${NOISE}
+        void main(){float a=vU.x*6.28318,y=vU.y;vec3 d=vec3(cos(a),0.,sin(a))*(1.6+R*.75);float big=vn(d*1.1+vec3(seed,-t*2.6+y*.7,seed)),fine=vn(d*2.6+vec3(7.,y*3.2-t*7.5,seed));
+        float lick=vn(d*vec3(5.2,1.,5.2)+vec3(seed,y*2.2-t*9.,3.)),top=.22+.78*big+.34*(lick-.4)-burn*1.15,h=(top-y)*1.25+(fine-.5)*1.15*(.3+y)-.16*lick,o=smoothstep(0.,.14,h)*alpha*smoothstep(.5,2.,vD)*smoothstep(-.02,.2,y+(fine-.5)*.16)*(1.-smoothstep(.8,.99,y));if(o<.02)discard;h=h*(.62+.55*lick)-burn*.25;
+        vec3 k=mix(vec3(.72,.10,.02),vec3(1.,.42,.06),smoothstep(.05,.32,h));k=mix(k,vec3(1.,.80,.30),smoothstep(.32,.62,h));k=mix(k,vec3(1.,.96,.76),smoothstep(.72,1.05,h));gl_FragColor=vec4(k,o*mix(.82,1.,smoothstep(.1,.5,h)));}` });
+    const wallGeo = () => { const g = new THREE.CylinderGeometry(1, 1, 1, WALL, 7, true).translate(0, 0.5, 0); g.setAttribute('low', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; };
+    function inferno(x, z, r, mine) {      // mine: 自分が使った。輪の真ん中に目があるので、前がふさがらないように、低く、早く引かせる
+      const ring = (wait, reach, high, life) => { const g = wallGeo(), m = wallMat(), u = m.uniforms, l = g.attributes.low, p = g.attributes.position; flashOf(g, m, life, (o, k) => {
+        const s = Math.max(0, k * life - wait), q = 1 - (1 - clamp(s / 0.42)) ** 2.6; u.R.value = 0.9 + (reach - 0.9) * q; u.H.value = high * clamp(0.25 + s * 4) * (1 - 0.25 * k); u.lean.value = 0.7 * (1 - q) + 0.12; u.burn.value = clamp((k - 0.42) / 0.58) ** 1.3; u.alpha.value = s > 0 ? clamp(s * 14) : 0;
+        for (let i = 0; i <= WALL; i++) { const h = highAt(x + p.getX(i) * u.R.value, z + p.getZ(i) * u.R.value); for (let j = i; j < l.count; j += WALL + 1) l.setX(j, h); } l.needsUpdate = true; o.position.set(x, 0, z); }, () => g.dispose()); };
+      ring(0, r, mine ? 2 : 2.9, mine ? 0.95 : 1.2); ring(0.1, r * 0.68, mine ? 1.1 : 1.9, mine ? 0.7 : 1);
+      const at = (a, d, y) => onGround(x + Math.cos(a) * d, y, z + Math.sin(a) * d), a0 = rnd(0, 6);
+      for (let i = 0; i < 9; i++) { const a = a0 + i * 0.698, d = r * rnd(0.72, 0.92), p = at(a, d, 0), q = at(a, 1, 0.25); if (mine || Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > 2.6) bloom(q, FLAMES, 0.12, rnd(0.45, 0.75), rnd(0.6, 0.9), p.sub(q).add(V(0, rnd(0.5, 1.1), 0)), { cut: 0.16, wob: 0.8 }); }      // 炎の玉が、壁といっしょに外へ走り、噴き上がる
+      for (let i = 0; i < 34; i++) { const a = rnd(0, 6.283), v = rnd(4, 9); puff(at(a, 1.4, rnd(0.2, 0.9)), V(Math.cos(a) * v, rnd(1.5, 6), Math.sin(a) * v), i % 2 ? 0xffd070 : 0xff8a30, rnd(0.04, 0.09), rnd(0.7, 1.3), 0.1, 1, true); }
+      for (let i = 0; i < 9; i++) { const a = a0 + i * 0.7; puff(at(a, r * 0.75, 0.9), V(Math.cos(a) * 1.4, rnd(1, 2), Math.sin(a) * 1.4), 0x3c322c, rnd(0.6, 1), rnd(1, 1.6), 1.5, 0.3); } wave(V(x, highAt(x, z), z), 0xffc07a, r * 1.15, 0.5);
+    }
     /* ---------- 飛んでいる姿。進む向きが +y ---------- */
     const make = {
       [FIRE]() { const g = new THREE.Group(), a = new THREE.Mesh(ball, aura({ c: FLAMES, tail: 2.6, wob: 0.5, flow: 5, cut: 0.2 })), b = new THREE.Mesh(ball, aura({ c: [0xff9a24, 0xffd75a, 0xffffff], tail: 1.9, wob: 0.3, flow: 6, cut: 0.1 })); a.scale.setScalar(0.24); b.scale.setScalar(0.15); b.renderOrder = 1; g.add(haloOf(0xff7a24, 1.5, 0.5), a, b); return g; },
@@ -91,7 +110,7 @@
     }
     const clear = () => { for (const e of seeds.values()) done(e.o); seeds.clear(); for (const c of chips.splice(0)) c.o.removeFromParent(); spikes = 0; };
     // 起動してすぐ、見えない大きさで描いておくもの
-    const samples = () => [...Object.values(make).map(f => f()), new THREE.Mesh(chipGeo, iceMat), new THREE.Mesh(waveGeo, sheen(0xffffff)), new THREE.Sprite(new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false })), shine(0, 0xffffff), new THREE.Mesh(pool, new THREE.MeshBasicMaterial({ map: frostTex, transparent: true, depthWrite: false, polygonOffset: true }))];
-    return { inFrontOf: (n, f) => { over = n; f(); over = 0; }, make: i => make[i](), has, done, whirl, trail, explode, flare, shatter, gust, charge, step, clear, shine: i => shine(i, GLOW[i]), samples };
+    const samples = () => [...Object.values(make).map(f => f()), new THREE.Mesh(chipGeo, iceMat), new THREE.Mesh(waveGeo, sheen(0xffffff)), new THREE.Mesh(wallGeo(), wallMat()), new THREE.Sprite(new THREE.SpriteMaterial({ map: flakeTex, transparent: true, depthWrite: false })), shine(0, 0xffffff), new THREE.Mesh(pool, new THREE.MeshBasicMaterial({ map: frostTex, transparent: true, depthWrite: false, polygonOffset: true }))];
+    return { inFrontOf: (n, f) => { over = n; f(); over = 0; }, make: i => make[i](), has, done, whirl, trail, explode, inferno, flare, shatter, gust, charge, step, clear, shine: i => shine(i, GLOW[i]), samples };
   };
 })();
