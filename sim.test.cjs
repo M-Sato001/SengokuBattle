@@ -467,7 +467,7 @@ test('構え中に斬られると、引いた弓は戻る。持ち替えと受�
   for (const [inp, st] of [[{ weapon: 'katana' }, 'swap'], [{ guard: true }, 'idle']]) { const w = hold('bow', 8); run(w, 0.3, i => ({ pressed: i === 0 })); assert.equal(w.a.state, 'ready'); run(w, 0.05, () => inp); assert.equal(w.a.state, st); assert.equal(run(w, 1).filter(e => e.type === 'shoot').length, 0); }
 });
 test('自動対戦: どの身分とどの武器の組でも、止まらずに決着する', () => {
-  for (const [kind, list] of [['samurai', ['bow', 'gun']], ['ashigaru', ['hoe', 'sickle']], ['noumin', ['hoe', 'sickle']], ['kuge', ['fan']]]) for (const weapon of list) for (let n = 0; n < 4; n++) {
+  for (const [kind, list] of [['samurai', ['bow', 'gun']], ['ashigaru', ['hoe', 'sickle', 'bow', 'gun']], ['noumin', ['hoe', 'sickle', 'bow']], ['kuge', ['fan']]]) for (const weapon of list) for (let n = 0; n < 4; n++) {
     const r = seeded(n * 31 + 7), w = S.createFight(r, { kind, weapon }), A = S.brain('normal', weapon === 'fan' ? undefined : [weapon, 'katana']), B = S.brain('normal'); let i = 0;
     while (!w.over && i++ < 60 * 90) { S.step(w, S.think(A, w.a, w.b, r, 1 / 60), S.think(B, w.b, w.a, r, 1 / 60), 1 / 60); w.events.length = 0; assert.ok(Number.isFinite(w.a.x + w.b.x + w.a.hp + w.b.hp)); }
     assert.ok(w.over, `${kind} ${weapon}`);
@@ -485,7 +485,7 @@ test('敵の弓と銃: 立っていれば当たり、直前に回避すれば当
 test('敵の弓と銃: ふつうは歩けばかわせ、強いは向きを変えないと当たる', () => { for (const weapon of ['bow', 'gun']) { assert.ok(aimed(weapon, 'normal', 'walk') < 0.1); assert.ok(aimed(weapon, 'hard', 'walk') > 0.7); assert.ok(aimed(weapon, 'hard', 'turn') < 0.1); } });
 test('敵の弓と銃: 強い敵でも、放つまでに0.7秒以上の前ぶれがある', () => { for (const weapon of ['bow', 'gun']) { const r = seeded(5), w = S.createFight(r, {}, { weapon }), B = S.brain('hard', undefined, true); let t0 = null, ok = 0; w.a.z = 7; w.b.z = 0; for (let i = 0; i < 600; i++) { const was = w.b.state; S.step(w, {}, S.think(B, w.b, w.a, r, 1 / 60), 1 / 60); if (was !== 'ready' && w.b.state === 'ready') t0 = w.time; if (was === 'ready' && w.b.state === 'strike') { assert.ok(w.time - t0 >= 0.7); ok++; } } assert.ok(ok); } });
 test('敵の身分: どの身分とどの武器でも、止まらずに決着する', () => {
-  for (const [kind, list] of [['samurai', ['katana', 'spear', 'bow', 'gun']], ['ashigaru', ['spear', 'katana', 'hoe', 'sickle']], ['noumin', ['hoe', 'sickle', 'spear', 'katana']], ['kuge', ['fan']]]) for (const weapon of list) for (const me of [['samurai', 'katana'], ['kuge', 'fan']]) for (let n = 0; n < 2; n++) {
+  for (const [kind, list] of [['samurai', ['katana', 'spear', 'bow', 'gun']], ['ashigaru', ['spear', 'katana', 'hoe', 'sickle', 'bow', 'gun']], ['noumin', ['hoe', 'sickle', 'spear', 'katana', 'bow']], ['kuge', ['fan']]]) for (const weapon of list) for (const me of [['samurai', 'katana'], ['kuge', 'fan']]) for (let n = 0; n < 2; n++) {
     const r = seeded(n * 17 + 3), w = S.createFight(r, { kind: me[0], weapon: me[1] }, { kind, weapon }), A = S.brain('normal'), B = S.brain('normal', S.WEAPONS[weapon].shot ? [weapon, 'katana'] : undefined, true); let i = 0; assert.equal(w.b.hp, S.CLASSES[kind].hp);
     while (!w.over && i++ < 60 * 180) { S.step(w, S.think(A, w.a, w.b, r, 1 / 60), S.think(B, w.b, w.a, r, 1 / 60), 1 / 60); w.events.length = 0; } assert.ok(w.over, `${me[0]} 対 ${kind} ${weapon}`); }
 });

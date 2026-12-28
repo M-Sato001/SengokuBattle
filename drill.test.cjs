@@ -15,7 +15,7 @@ const said = (g, type) => g.news.filter(n => n.type === type), tips = g => said(
 const onRing = (key, off = 0) => { let last = 9, on = 0; return g => { const r = D.ring(g.d, g.w), t = r === null ? null : r * (D.SLOW.windup + D.LAND[g.w.b.dir] - D.SLOW.aim); const hit = t !== null && last > off && t <= off; last = t === null ? 9 : t; if (hit) on = key === 'guard' ? 30 : 1; return on-- > 0 ? { [key]: true } : {}; }; };
 
 test('課題は身分に合ったものだけが並ぶ', () => {
-  const ids = (k, a) => D.lessonsFor(k, a).map(l => l.id); assert.ok(ids('samurai').includes('shoot') && !ids('samurai').some(i => i.startsWith('waka'))); assert.ok(!ids('noumin').includes('shoot'));
+  const ids = (k, a) => D.lessonsFor(k, a).map(l => l.id); assert.ok(ids('samurai').includes('shoot') && !ids('samurai').some(i => i.startsWith('waka'))); for (const k of ['ashigaru', 'noumin']) assert.ok(ids(k).includes('shoot')); assert.ok(!ids('kuge').includes('shoot'));
   assert.deepEqual(ids('kuge'), ['move', 'look', 'slap', 'waka0', 'waka1', 'waka2', 'waka3', 'repeat', 'jump', 'guard', 'parry', 'dodge', 'tab']); assert.ok(!ids('samurai', false).includes('tab'));
 });
 test('課題は上から順に出て、できると少し間をおいて次へ進む', () => {
@@ -65,7 +65,7 @@ test('氷は3つに分かれて当たっても、1回と数える', () => { cons
 test('扇子で5回叩くと済む', () => {
   const g = dojo('kuge', { skipTo: 'slap' }); g.run(5, g => ({ mz: S.dist(g.w.a, g.w.b) > 1.3 ? 1 : 0, pressed: true })); assert.equal(g.d.done.slap, 'ok');
 });
-test('火縄銃か長弓を当てると、放つ課題が済む', () => { for (const weapon of ['bow', 'gun']) { const g = dojo('samurai', { skipTo: 'shoot', weapon }); g.run(8, (g, i) => ({ pressed: i % 200 === 10, released: g.w.a.state === 'ready' && g.w.a.t > 1, pitch: -0.05 })); assert.equal(g.d.done.shoot, 'ok', weapon); } });
+test('火縄銃か長弓を当てると、放つ課題が済む', () => { for (const [kind, weapon] of [['samurai', 'bow'], ['samurai', 'gun'], ['ashigaru', 'bow'], ['ashigaru', 'gun'], ['noumin', 'bow']]) { const g = dojo(kind, { skipTo: 'shoot', weapon }); g.run(8, (g, i) => ({ pressed: i % 200 === 10, released: g.w.a.state === 'ready' && g.w.a.t > 1, pitch: -0.05 })); assert.equal(g.d.done.shoot, 'ok', weapon); } });
 test('全部済むと知らせが1回出て、相手はゆっくり攻めてくる', () => { const g = dojo(); g.run(0.1); for (const l of g.d.list) { g.d.done[l.id] = 'ok'; } g.run(6); assert.equal(said(g, 'all').length, 1); assert.ok(g.ev.some(e => e.type === 'swing' && e.by === 'enemy')); assert.ok(D.styleOf(g.d) === 'slow'); });
 test('相手の動きを選べる。立っている・ゆっくり・本気', () => {
   const n = style => { const g = dojo(); g.d.style = style; g.run(20); return g.ev.filter(e => e.type === 'swing' && e.by === 'enemy').length; }; assert.equal(n('still'), 0); const s = n('slow'), r = n('real'); assert.ok(s >= 5 && r > s, `ゆっくり${s} 本気${r}`);

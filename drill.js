@@ -18,7 +18,7 @@
     { id: 'repeat', key: ['waka0'], name: 'Repeat a waka', how: 'Recite once, then hold the same key. You recite that poem again instead of the next one. Repeat 2.', need: 2, only: 'kuge' },
     { id: 'jump', key: ['jump'], name: 'Jump', how: 'Jump once.', need: 1 },
     { id: 'swap', key: ['swap'], name: 'Switch weapons', how: 'Each press moves to the next weapon. Press twice.', need: 2, not: 'kuge' },
-    { id: 'shoot', key: ['Left click', 'attack'], name: 'Aim and shoot', how: 'Press {swap} for the longbow or matchlock. Hold to aim, release to shoot. Land 1.', need: 1, only: 'samurai' },
+    { id: 'shoot', key: ['Left click', 'attack'], name: 'Aim and shoot', how: 'Press {swap} until you hold a ranged weapon. Hold to aim, release to shoot. Land 1.', need: 1, not: 'kuge' },
     { id: 'guard', key: ['guard'], name: 'Guard', how: 'Face your partner and hold the key. Block 2 hits.', need: 2, slow: true },
     { id: 'parry', key: ['guard'], name: 'Parry', how: 'Press when the shrinking ring meets the inner ring. Do it twice.', need: 2, slow: true, ring: true },
     { id: 'dodge', key: ['dodge'], name: 'Dodge', how: 'Press when the rings meet. You slide the way you are moving. Do it twice.', need: 2, slow: true, ring: true },
