@@ -23,7 +23,7 @@
   .bar .men { margin:7px 0 0; display:flex; gap:5px; justify-content:center; } #me .men { display:inline-flex; margin:0 0 0 2px; } .bar .men i { width:20px; height:9px; background:#c8463a; clip-path:polygon(50% 0,100% 100%,0 100%); transition:none; } #me .men i { background:#6fa3dc; } #foe .men i.out, #me .men i.out { background:#fff3; } .bar .men.many { gap:3px; align-items:center; } .bar .men.many i { width:8px; } .bar .men.many span { margin-left:6px; font-size:14px; line-height:9px; font-variant-numeric:tabular-nums; }
   var { font-style:normal; white-space:nowrap; } var[data-key="arrowsToo"] { white-space:normal; }      /* 文の中に出すキーの名前 */
   .dot::before { content:''; display:inline-block; width:.62em; height:.62em; margin-right:.55em; border-radius:2px; background:var(--c); }
-  #pSetting .plain .row > small { font-size:.85em; } #armies .step { width:2.4em; padding-left:0; padding-right:0; text-align:center; } #armies input { width:min(260px,22vw); } #armies output { min-width:1.6em; } #armies.duel input { opacity:.45; } #pSetting .plain .row { margin-top:0; margin-bottom:0; padding-top:8px; padding-bottom:8px; }
+  #pSetting .plain .row > small { font-size:.85em; } #armies .step { width:2.4em; padding-left:0; padding-right:0; text-align:center; } #armies input { width:min(260px,22vw); } #armies output { min-width:1.6em; } #pSetting .plain .row { margin-top:0; margin-bottom:0; padding-top:8px; padding-bottom:8px; }
   #aim { z-index:2; left:0; top:0; width:20px; height:13px; background:#fff; clip-path:polygon(0 0,50% 38%,100% 0,50% 100%); opacity:0; } #tag.on { background:#e8402c; box-shadow:0 0 0 2px #fff; }
   #tag { z-index:3; left:0; top:0; padding:1px 9px 2px; font-size:15px; font-weight:700; background:var(--red); border:1px solid #fff; border-radius:3px; opacity:0; } #tag::after { content:''; position:absolute; left:50%; top:100%; transform:translateX(-50%); border:5px solid transparent; border-top-color:#fff; }
   #arms { display:flex; gap:7px; font-size:12px; text-shadow:0 1px 3px #000; } #arms span { padding:3px 9px; border:1px solid #fff4; border-radius:4px; background:#000a; } #arms .on { border-color:#fff; background:#6e6a68; box-shadow:0 0 0 1px #fff; font-weight:700; } #arms small { align-self:center; font-size:11px; } #arms:empty { display:none; }
@@ -108,8 +108,16 @@
   .rule { margin:1.2vh 0 0; font-size:clamp(13px,1.8vh,16px); line-height:1.5; min-height:3em; } .rule b { font-weight:700; } .rites { display:block; margin-top:.8vh; } .rites i { display:flex; align-items:baseline; gap:.5em; font-style:normal; white-space:nowrap; } .rites kbd { padding:0 .4em; font:inherit; font-size:.85em; color:#fff; border:1px solid #fff8; border-radius:3px; } .rites small { font-size:.88em; }
   .bag { padding:2.4vh 1.2vw; justify-content:flex-start; gap:2.6vh; } .bag > div { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:clamp(16px,2.6vh,22px); } .bag.off > div { display:none; } .bag > .songs { display:none; font-size:inherit; } .bag.off > .songs { display:block; } .songs h4 { margin:0 0 .5em; font-size:clamp(17px,2.6vh,23px); } .songs h4:not(:first-child) { margin-top:2.4vh; } .songs p { margin:0; padding:.28em 0; min-height:0; display:flex; gap:.4em; font-size:clamp(13px,1.95vh,17px); line-height:1.45; } .songs p b { flex:none; width:8.2em; } .bag .songs p span { flex:1; display:block; min-width:0; } .bag > div > div { min-width:0; } .bag b { display:block; } .bag kbd { margin-right:.5em; padding:0 .4em; font:inherit; font-size:.75em; font-weight:400; border:1px solid #ffffff80; border-radius:3px; } .bag small { display:block; margin-top:3px; font-size:clamp(12px,1.75vh,15px); line-height:1.45; } .bag span { flex:none; display:flex; align-items:center; gap:8px; } .bag output { min-width:1.3em; text-align:center; } .bag button { width:2.1em; height:2.1em; padding:0; font-size:18px; background:#2a211c; } .bag button:disabled { opacity:.3; cursor:default; }
   #pTitle { background:none; } #shade { position:absolute; width:100%; height:100%; }
-  #pTitle h1 { position:absolute; left:4vw; top:8vh; font-size:clamp(48px,min(8.4vw,15vh),150px); line-height:1.08; margin:0; } #pTitle nav { position:absolute; left:6vw; top:54vh; display:flex; flex-direction:column; gap:1.7vh; align-items:flex-start; }
-  #pTitle nav button { background:none; border:none; padding:2px 0; font-size:clamp(24px,4.4vh,40px); border-bottom:2px solid transparent; border-radius:0; } #pTitle nav button:hover, #pTitle nav button:focus-visible { border-color:#fff; } #pTitle nav button:disabled { opacity:.55; cursor:default; }
+  #pTitle h1 { position:absolute; left:4vw; top:8vh; font-size:clamp(48px,min(8.4vw,15vh),150px); line-height:1.08; margin:0; } #pTitle nav { position:absolute; left:6vw; top:55vh; display:flex; flex-direction:column; gap:4vh; align-items:flex-start; }
+  #pTitle nav button { font-weight:600; background:none; border:none; padding:2px 0; font-size:clamp(24px,4.4vh,40px); border-bottom:2px solid transparent; border-radius:0; } #pTitle nav button:hover, #pTitle nav button:focus-visible { border-color:#fff; } #pTitle nav button:disabled { opacity:.55; cursor:default; border-color:transparent; } #pTitle nav small { margin-left:.8em; font-size:.5em; }
+  /* 遊び方の選択。背の高いカードを横に並べ、はみ出すぶんは横へ送る */
+  #mRow { position:absolute; left:0; right:0; top:11vh; bottom:14vh; display:flex; gap:.5vw; padding:0 1vw 1.4vh; overflow-x:scroll; overflow-y:hidden; }
+  @supports not selector(::-webkit-scrollbar) { #mRow { scrollbar-color:#a09b98 #100c0a; } }
+  #mRow::-webkit-scrollbar { height:22px; background:#100c0a; } #mRow::-webkit-scrollbar-thumb { background:#a09b98 content-box; border:5px solid transparent; border-radius:11px; } #mRow::-webkit-scrollbar-thumb:hover { background-color:#fff; }
+  #mRow::-webkit-scrollbar-button:single-button { width:30px; background:no-repeat center / 14px; } #mRow::-webkit-scrollbar-button:single-button:horizontal:decrement { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath fill='%23a09b98' d='M13 1v12L1 7z'/%3E%3C/svg%3E"); } #mRow::-webkit-scrollbar-button:single-button:horizontal:increment { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath fill='%23a09b98' d='M1 1v12l12-6z'/%3E%3C/svg%3E"); }
+  #mRow button { flex:0 0 22.2vw; position:relative; display:flex; flex-direction:column; justify-content:flex-end; padding:3.6vh 1.5vw; overflow:hidden; text-align:center; background:#2a211c center / cover border-box; border:2px solid #ffffff3a; border-radius:3.4vw; }
+  #mRow button::before { content:''; position:absolute; inset:0; background:linear-gradient(#140d0a00 45%,#140d0ae6 82%); } #mRow b, #mRow span { position:relative; } #mRow b { font-size:clamp(18px,min(3.6vh,1.9vw),36px); line-height:1.2; } #mRow span { min-height:2.9em; margin-top:.5em; font-size:clamp(13px,min(2.1vh,1.15vw),21px); line-height:1.45; }
+  #mRow button:not([aria-disabled]):is(:hover, :focus-visible) { border-color:#fff; box-shadow:0 0 0 2px #fff inset; } #mRow [aria-disabled] { cursor:default; } #mRow [aria-disabled] > * { opacity:.6; } #mRow [aria-disabled]:hover { border-color:#ffffff3a; } #mRow [aria-disabled]:focus-visible { border-color:#fff; }
   /* 練習場と銃撃戦の準備画面。右に戦場が映り、左で選ぶ */
   .prep::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#140d0af2 0 34%,#140d0a66 58%,#140d0a00 76%); } .prep .rows { position:absolute; left:6vw; top:14vh; bottom:13vh; width:min(800px,38vw); display:flex; flex-direction:column; overflow-y:auto; scrollbar-color:#ffffff80 transparent; font-size:clamp(15px,2.6vh,28px); } .prep .rows::before, .prep .rows::after { content:''; margin:auto; }
   .prep p { margin:0 0 3.4vh; line-height:1.6; } .prep .row { flex-wrap:wrap; gap:1.2vh 10px; margin:0 0 3.4vh; } .prep .row b { width:100%; } .prep .row button { font-size:inherit; padding:.45em 1.05em; }
@@ -163,7 +171,8 @@ a{color:#fff}
 <div class="hud" id="ring"><i></i></div><div class="hud" id="drill" hidden></div><div class="hud" id="msg"></div><div class="hud" id="where"></div><div class="hud" id="hurt"></div>
 
 <canvas id="fade"></canvas>
-<div class="page" id="pTitle"><canvas id="shade"></canvas><h1>Sengoku<br>Battle</h1><nav><button id="toStart" disabled>Loading...</button><button id="toSiege" disabled>Firefight</button><button id="toDrill" disabled>Practice</button><button data-go="explain">Explain</button><button data-go="setting">Setting</button></nav></div>
+<div class="page" id="pTitle"><canvas id="shade"></canvas><h1>Sengoku<br>Battle</h1><nav><button id="toMatch" disabled>Loading...</button><button data-go="explain">Explain</button><button data-go="setting">Setting</button><button disabled>Exhibition<small>Coming Soon</small></button></nav></div>
+<div class="page" id="pMatch" hidden><h2>Match</h2><div id="mRow"></div><button class="back">Back</button></div>
 <div class="page" id="pChara" hidden><h2>Character Select</h2><div class="shot wait" id="cStage"></div><div id="cPower"><div id="cRadar"></div><div class="stats" id="cStats"></div></div><div id="cText"></div><div id="cNames"></div><button class="back">Back</button><button class="next">Next</button></div>
 <div class="page" id="pItem" hidden><h2>Item Select</h2><div class="cols three">
   <div class="col"><h3>Weapon (Starting Gear)</h3><div class="arms" id="iArms"></div><p class="rule" id="iRule"></p></div>
@@ -1569,14 +1578,14 @@ const guide = (() => {
         ['Techniques', [['[{waka0 waka1 waka2 waka3}]', 'Kuge', 'Recite a waka. Keep holding to repeat it'], ['[{iai thrust roar firm}]', 'Samurai', 'Use a martial art'], ['[{stone brace dash cheer}]', 'Ashigaru', 'Use a tactic'], ['[{rain torch dance oath}]', 'Noumin', 'Perform a ritual']]],
         ['Items and Menus', [['[{hyoro ume hoshii oil flint powder}]', 'Use an item right away', 'Thrown items land where you aim'], ['[Esc]', 'Pause', 'In the menus, go back one step']]],
       ]);
-      tips(e, [['New here?', 'Try Practice on the title screen. Your adversary never falls, and you can try the controls one at a time.'], ['Change the keys', 'Open Setting and choose Change Keys. Your choice is saved in this browser.'], ['Keys that never change', 'Left click, the mouse wheel and Esc always stay the same.']]);
+      tips(e, [['New here?', 'Choose Match, then Practice. Your adversary never falls, and you can try the controls one at a time.'], ['Change the keys', 'Open Setting and choose Change Keys. Your choice is saved in this browser.'], ['Keys that never change', 'Left click, the mouse wheel and Esc always stay the same.']]);
     }],
     ['How to Win', '', e => tips(e, [
       ['Victory', 'Defeat the enemy general and you win on the spot, however many ashigaru are left.'], ['Defeat', 'If you fall, you lose.'],
       ['The two armies', 'Both have the same number of ashigaru with the same strength. They carry spears and move on their own.'],
       ['The enemy general', 'The general stays back at first, and shoots with a bow or matchlock if you keep running away. After using a technique or an item, the general waits a few seconds before the next one, and longer on Easy.'],
       ['Mind your allies', 'Your blades and arrows don’t hurt them, but fire and explosions do.'],
-      ['Choose your battle', 'In Setting you can change the number of ashigaru, fight a one-on-one duel, and pick the general’s class and weapon.'],
+      ['Choose your battle', 'In Match, One on One Fight is just you and one enemy, and Battle adds ashigaru. In Setting you can change the number of ashigaru and pick the enemy’s class and weapon.'],
     ])],
     ['Attack and Guard', '', e => tips(e, [
       ['Your guard can break', 'It breaks if you block 3 times in a row, or just twice against a hoe. Dodge or parry instead.'], ['What you can’t guard', 'Fire, Thunder and matchlock shots go straight through a guard. Dodge them.'],
@@ -1609,7 +1618,7 @@ const guide = (() => {
     ['Ashigaru', 'Foot soldier', e => { lead(e, full(['Ashigaru lead with tactics. Each needs time before you can use it again.', RETRY])); arts(e, 'ashigaru'); tips(e, [['With allies', 'Spear Combo and War Cry also move the ashigaru on your side.'], ['On your own', 'With no allies near, Spear Combo becomes a four-hit attack of your own, and War Cry works on you alone.']]); }],
     ['Noumin', 'Farmer', e => { lead(e, full(['Noumin perform rituals based on village customs. Each needs time before you can use it again.', RETRY])); arts(e, 'noumin'); tips(e, [['Masters of items', 'They carry twice as many as the other classes, eat and throw faster, and wait less before the next one.'], ['Used to bad footing', 'Neither oil nor mud slows them down. Try spreading oil and fighting on top of it.'], ['When to perform', 'Use rituals away from enemies, or right after a parry.']]); }],
     ['More'],
-    ['Firefight', '', e => { lead(e, 'Firefight, on the title screen, is a separate mode with its own rules.'); tips(e, [
+    ['Firefight', '', e => { lead(e, 'Firefight, in Match, is a separate mode with its own rules.'); tips(e, [
       ['Two armies of eight', 'All samurai or all ashigaru. They shoot at each other from behind castle walls, 50 or 100 meters apart.'], ['Victory and defeat', 'There is no general. Wipe out the whole enemy army to win. You lose when no allies are left.'], ['If you fall', 'You take over an ally, with the HP and items that ally has left.'],
       ['Stand up and aim', 'You crouch behind your wall until you hold {attack} to stand up and aim, with up to 12x zoom. After you shoot, the view stays zoomed in for a moment so you can see whether you hit.'], ['Matchlock', 'Shots fly fast and straight, and break walls down bit by bit. If your wall breaks, move behind another one.'], ['Longbow', 'Arrows are slower, but they drop in behind the walls and reach enemies in hiding.'],
       ['Smoke Ball', `Throw it with {oil}. For ${S.ITEMS.smoke.life} seconds, enemies can’t aim at you through the smoke, but you can’t lock on to them through it either.`], ['What you can’t do', 'You carry only food and Smoke Balls. You can dodge, but you can’t guard, jump or use techniques.'],
@@ -1648,11 +1657,26 @@ function stagePage(real) {
 function showReady() {
   const w = choice.weapons, e = $('sum'), bag = k => BAGS[k].items.map((n, i) => choice[k][i] ? `${n} ×${choice[k][i]}`.replaceAll(' ', '\u00a0') : '').filter(Boolean), items = kindOf() === 'kuge' ? [] : [...bag('rec'), ...bag('gim')]; e.textContent = '';
   put('div', '', e, [CAST[choice.sel].name, w.map(n => ARM[n].name).join(' → '), items.join(', '), `${STAGES[choice.stage].name} (random time of day)`].filter(Boolean).join('\u2003/\u2003'));
-  const same = bagCount('rec') + bagCount('gim') > 0 && foeKind !== 'kuge'; put('div', 'vs', e, [armyN ? `Your ${armyN} ashigaru vs ${armyN} enemy ashigaru` : 'One-on-one duel', `${armyN ? 'Enemy general' : 'Enemy'}: ${foeKind === 'any' ? 'Random' : nameOf(foeKind)}${foeArm === 'any' ? '' : ` (${ARM[foeArm].name})`}`, same && (foeKind === 'any' ? 'Enemy items match yours (Noumin carry twice as many)' : `Enemy carries ${{ 0.5: 'half as many', 1: 'as many', 2: 'twice as many' }[S.holdOf(foeKind, true) / S.holdOf(kindOf(), true)]} items as you`)].filter(Boolean).join('\u2003/\u2003'));
+  const same = bagCount('rec') + bagCount('gim') > 0 && foeKind !== 'kuge'; put('div', 'vs', e, [armyN ? `Your ${armyN} ashigaru vs ${armyN} enemy ashigaru` : 'One on One Fight', `${armyN ? 'Enemy general' : 'Enemy'}: ${foeKind === 'any' ? 'Random' : nameOf(foeKind)}${foeArm === 'any' ? '' : ` (${ARM[foeArm].name})`}`, same && (foeKind === 'any' ? 'Enemy items match yours (Noumin carry twice as many)' : `Enemy carries ${{ 0.5: 'half as many', 1: 'as many', 2: 'twice as many' }[S.holdOf(foeKind, true) / S.holdOf(kindOf(), true)]} items as you`)].filter(Boolean).join('\u2003/\u2003'));
 }
 
+/* 遊び方の選択。pic: カードの絵（match フォルダー。ゲームの画面を写したもの）  pick: 選んだときに行うこと。無いものは、まだ遊べない */
+const MATCH = [
+  { name: 'Practice', text: 'Try the controls one at a time', pic: 'practice', pick: () => go('drill') },
+  { name: 'One on One Fight', text: 'You against a single enemy', pic: 'duel', pick: () => { armyN = 0; go('chara'); } },
+  { name: 'Battle', text: 'Lead your ashigaru and defeat the enemy general', pic: 'battle', pick: () => { armyN = armySize; go('chara'); } },
+  { name: 'Boss', text: 'Coming Soon' },
+  { name: 'Firefight', text: 'Two armies shoot it out from castle walls', pic: 'firefight', pick: () => go('siege') },
+];
+const matchCards = MATCH.map(m => { const b = put('button', '', $('mRow')); put('b', '', b, m.name); put('span', '', b, m.text); if (m.pic) b.style.backgroundImage = `url(match/${m.pic}.jpg)`; if (m.pick) b.onclick = clacked(m.pick); else b.setAttribute('aria-disabled', true); return b; });
+function matchKey(code) {      // 左右の矢印キーで、となりのカードへ移る。画面の外のカードは、選ぶと見える所まで流れてくる
+  const way = { ArrowLeft: -1, ArrowRight: 1 }[code]; if (!way) return false; const now = matchCards.indexOf(document.activeElement);
+  const b = matchCards[now < 0 ? 0 : S.clamp(now + way, 0, matchCards.length - 1)]; b.focus({ preventScroll: true }); b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); return true;
+}
+$('mRow').addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey) return; e.preventDefault(); $('mRow').scrollLeft += e.deltaY; }, { passive: false });      // ふつうのホイールでも横へ送る
+
 /* 画面の切り替え */
-const FLOW = ['title', 'chara', 'item', 'stage', 'ready'], PAGE = { title: 'pTitle', chara: 'pChara', item: 'pItem', stage: 'pStage', ready: 'pReady', zoom: 'pZoom', explain: 'pExplain', setting: 'pSetting', keys: 'pKeys', siege: 'pSiege', drill: 'pDrill' };
+const FLOW = ['title', 'match', 'chara', 'item', 'stage', 'ready'], PAGE = { title: 'pTitle', match: 'pMatch', chara: 'pChara', item: 'pItem', stage: 'pStage', ready: 'pReady', zoom: 'pZoom', explain: 'pExplain', setting: 'pSetting', keys: 'pKeys', siege: 'pSiege', drill: 'pDrill' };
 let page = 'title', origin = 'title', dressed = 0, ended = false;      // ended: 決着のあとに設定や説明を開いた
 function readyPage() {      // 選んだステージの用意ができるまで、始めるボタンは押せない
   const key = STAGES[choice.stage].key, ok = can(scene) && land.ok(key), b = $('fire'); if (b.disabled === ok) { b.disabled = !ok; b.textContent = ok ? 'Start' : 'Loading...'; }
@@ -1667,7 +1691,7 @@ function go(name) {
   if (name === 'title') openTitle(); else fadeOut(0); if (name in prep) { prepKey = ''; showPrep(); prepPage(0, true); }
   if (name === 'chara') { mark(); buildCast(); } if (name === 'item') showArms(); if (name === 'stage') { stageQ = STAGES.map((_, i) => i).filter(i => stageCards[i].drawn !== innerWidth * 1e4 + innerHeight); if (!stageQ.length) setScene(STAGES[choice.stage].key, STAGES[choice.stage].thumb); stageMark(); } if (name === 'ready') { showReady(); dressed = 0; readyPage(); }
 }
-function back() { if (page in prep) go('title'); else if (page === 'zoom') go('item'); else if (page === 'keys') go('setting'); else if (page === 'explain' || page === 'setting') go(origin); else if (page && page !== 'title') go(FLOW[FLOW.indexOf(page) - 1]); }
+function back() { if (page in prep) go('match'); else if (page === 'zoom') go('item'); else if (page === 'keys') go('setting'); else if (page === 'explain' || page === 'setting') go(origin); else if (page && page !== 'title') go(FLOW[FLOW.indexOf(page) - 1]); }
 function fullView() { renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); camera.clearViewOffset(); camera.fov = handFov = WIDE; aimK = 0; lens = 1; view.scale.set(1, 1, 1); camera.aspect = innerWidth / Math.max(1, innerHeight); camera.updateProjectionMatrix(); }
 function pageFrame(real) {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setClearColor(0x1b1512); renderer.clear(); renderer.setScissorTest(true); odd = !odd;
@@ -1775,7 +1799,6 @@ function perform(s, dt) {
   }
 }
 function titleFrame(real) {
-  if (window.__ready && $('toDrill').disabled && can(scene)) $('toDrill').disabled = $('toSiege').disabled = false;
   const s = SHOTS[shotN]; if (!shotReady(s)) { fullView(); renderer.setClearColor(0x1b1512); renderer.clear(); return; }      // まだ描けないので、暗いまま待つ
   shotT += real; const p = Math.min(1, shotT / s.sec), w = innerWidth, h = innerHeight; fullView(); view.visible = false;
   const cam = s.arm ? eye : camera; cam.fov = s.arm ? 40 : 46; cam.aspect = w / h; cam.setViewOffset(w, h, -w * 0.17, 0, w, h);      // 文字のある左を空けて、右寄りを画面の中心として撮る
@@ -1880,6 +1903,7 @@ addEventListener('keydown', e => {
   if (asking) { e.preventDefault(); if (!e.repeat) answerKey(e.code, e.key); return; }
   if (mode === 'play' && ['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) { if (mode === 'play' && !e.ctrlKey && !e.metaKey) e.preventDefault(); return; }
+  if (page === 'match' && mode === 'page' && matchKey(e.code)) return e.preventDefault();
   if (page === 'explain' && mode === 'page' && guideKey(e.code)) return e.preventDefault();
   if (e.code === 'Escape' && mode === 'page') clacked(back)();
   if (!(e.altKey && e.code === 'Tab')) press(e.code, e); });
@@ -1916,22 +1940,22 @@ $('keyReset').onclick = () => { Kb.reset(binds); saveKeys(); asking = null; rela
 const showAid = () => pickRow('aids', 'Aim assist', [[true, 'On'], [false, 'Off']], aid, v => { aid = v; sight = {}; showAid(); if (fight) hint(); }, 'Turns your view toward the nearest enemy in sight');
 // 敵の身分と武器の選択。武器は、選んだ身分が持てるものだけ並べる
 function pickRow(id, title, list, now, set, note) { const r = $(id); r.textContent = ''; put('b', '', r, title); for (const [v, name] of list) { const b = put('button', v === now ? 'on' : '', r, name); b.dataset.v = v; b.onclick = () => { set(v); showFoe(); }; } if (note) put('small', '', r, note); }
-// 足軽の数。つまみを動かしている間に作り直すと離れてしまうので、行は1回だけ作る。armyN: 次の合戦の数（一騎打ちは 0）  armySize: つまみの位置
+// 足軽の数。つまみを動かしている間に作り直すと離れてしまうので、行は1回だけ作る。armyN: 次の合戦の数（一騎打ちは 0。Match で選ぶ）  armySize: つまみの位置
 const armyRow = (() => {
-  const r = $('armies'), Z = S.SIZE; put('b', '', r, 'Ashigaru per army'); const duel = put('button', '', r, 'None (duel)'), war = put('button', '', r, 'Battle'), less = put('button', 'step', r, '−'), bar = put('input', '', r), more = put('button', 'step', r, '+'), out = put('output', '', r); put('small', '', r, 'From the next battle');
+  const r = $('armies'), Z = S.SIZE; put('b', '', r, 'Ashigaru per army'); const less = put('button', 'step', r, '−'), bar = put('input', '', r), more = put('button', 'step', r, '+'), out = put('output', '', r); put('small', '', r, 'For your next Battle');
   Object.assign(bar, { type: 'range', min: Z.min, max: Z.max, step: 1 }); bar.setAttribute('aria-label', 'Ashigaru per army'); less.setAttribute('aria-label', 'One fewer'); more.setAttribute('aria-label', 'One more');
-  const show = () => { bar.value = armySize; out.textContent = armyN || '–'; duel.classList.toggle('on', !armyN); war.classList.toggle('on', !!armyN); r.classList.toggle('duel', !armyN); less.disabled = armySize <= Z.min; more.disabled = armySize >= Z.max; };
-  const set = (n, fight = true) => { armySize = S.clamp(n, Z.min, Z.max); armyN = fight ? armySize : 0; show(); showFoe(); };
-  duel.onclick = () => set(armySize, false); war.onclick = () => set(armySize); less.onclick = () => set(armySize - 1); more.onclick = () => set(armySize + 1); bar.oninput = () => set(+bar.value); show(); return set;
+  const show = () => { bar.value = armySize; out.textContent = armySize; less.disabled = armySize <= Z.min; more.disabled = armySize >= Z.max; };
+  const set = n => { armySize = S.clamp(n, Z.min, Z.max); if (armyN) armyN = armySize; show(); };
+  less.onclick = () => set(armySize - 1); more.onclick = () => set(armySize + 1); bar.oninput = () => set(+bar.value); show(); return set;
 })();
 function showFoe() {
   const any = ['any', 'Random'], list = foeKind === 'any' ? [] : SHELF[foeKind]; if (foeArm !== 'any' && !list.includes(foeArm)) foeArm = 'any';
-  pickRow('foeKinds', armyN ? 'Enemy general' : 'Enemy class', [any, ...['samurai', 'ashigaru', 'noumin', 'kuge'].map(k => [k, nameOf(k)])], foeKind, v => { foeKind = v; }, 'From the next battle');
-  pickRow('foeArms', armyN ? 'General’s weapon' : 'Enemy weapon', list.length === 1 ? [['any', ARM[list[0]].name]] : [any, ...list.map(w => [w, ARM[w].name])], foeArm, v => { foeArm = v; }, foeKind === 'any' ? 'Choose a class to pick a weapon' : '');
+  pickRow('foeKinds', 'Enemy class', [any, ...['samurai', 'ashigaru', 'noumin', 'kuge'].map(k => [k, nameOf(k)])], foeKind, v => { foeKind = v; }, 'For your next One on One Fight or Battle');
+  pickRow('foeArms', 'Enemy weapon', list.length === 1 ? [['any', ARM[list[0]].name]] : [any, ...list.map(w => [w, ARM[w].name])], foeArm, v => { foeArm = v; }, foeKind === 'any' ? 'Choose a class to pick a weapon' : '');
 }
 showFoe(); showAid();
 $('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; ai && (ai.lv = S.LEVELS[l]); for (const b of $('levels').children) b.classList.toggle('on', b === e.target); };
-$('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toStart').onclick = clacked(() => go('chara')); $('toDrill').onclick = clacked(() => go('drill')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('toSiege').onclick = clacked(() => go('siege')); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting'));
+$('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting'));
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = clacked(() => go(b.dataset.go));
 for (const b of document.querySelectorAll('.back')) b.onclick = clacked(back); for (const b of document.querySelectorAll('.next:not(.begin)')) b.onclick = clacked(() => go(FLOW[FLOW.indexOf(page) + 1]));
 $('zShot').onmousedown = e => { spin = { x: e.clientX, y: e.clientY, moved: 0 }; };
@@ -1950,7 +1974,7 @@ tune(); relabel(); go('title');
 let last = performance.now();
 renderer.setAnimationLoop(t => { watchSpeed(t - last); preparing = false; const d = S.clamp((t - last) / 1000, 0, 0.05); last = t; frame(d); });
 await Promise.race([physicsReady, new Promise(r => setTimeout(r, 8000))]);
-window.__ready = true; $('toStart').disabled = false; $('toStart').textContent = 'Start';
+window.__ready = true; $('toMatch').disabled = false; $('toMatch').textContent = 'Match'; for (const m of MATCH) if (m.pic) new Image().src = `match/${m.pic}.jpg`;      // カードの絵は、始められるようになってから取りに行く
 if (location.search.includes('debug')) window.__g = { get drill() { return drill; }, firefight, B, prep, get siege() { return siege; }, get watch() { return watch; }, get aimK() { return aimK; }, clack, audio, binds, Kb, practice, land, stageCards, W, choice, cast, choose, page: () => page, go, back, become, crowd, shot: n => nextShot((n + SHOTS.length) % SHOTS.length), SHOTS, bodyReady: k => ready.has(k), arm, THREE, scene, camera, get foe() { return foe; }, get me() { return me; }, view1: () => ({ arm: vArm, hand: vHand }), frame, S, FEEL, renderer, get look() { return look; }, get fight() { return fight; }, get mode() { return mode; }, get ai() { return ai; }, highAt, slopeAt, get pit() { return pit; }, get R() { return R; }, get quality() { return quality; }, get physics() { return !!R; }, get dolls() { return dolls; }, loop: on => renderer.setAnimationLoop(on ? t => { watchSpeed(t - last); const d = S.clamp((t - last) / 1000, 0, 0.05); last = t; frame(d); } : null) };
 </script>
 </body>
