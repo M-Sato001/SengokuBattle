@@ -63,7 +63,7 @@
   #hurt { inset:0; opacity:0; box-shadow:inset 0 0 160px 40px #a0140c; }
   .screen { position:fixed; inset:0; z-index:5; display:flex; align-items:flex-start; background:linear-gradient(90deg,#140d0af2 0 34%,#140d0a66 62%,#140d0a00); }
   .screen { overflow-y:auto; } .screen .box { margin-top:auto; margin-bottom:auto; padding:20px 0; }
-  .screen[hidden] { display:none; }
+  .screen[hidden] { display:none; } #sub { white-space:pre-line; line-height:1.5; }
   .box { width:min(480px,90vw); margin-left:6vw; }
   h1 { font-size:54px; line-height:1.1; margin:0 0 6px; } h1 small { display:block; font-size:16px; font-weight:400; margin-top:10px; }
   table { border-collapse:collapse; margin:22px 0; font-size:15px; } td { padding:5px 18px 5px 0; vertical-align:top; } td:first-child { font-weight:700; white-space:nowrap; }
@@ -121,6 +121,7 @@
   /* 練習場と銃撃戦の準備画面。右に戦場が映り、左で選ぶ */
   .prep::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#140d0af2 0 34%,#140d0a66 58%,#140d0a00 76%); } .prep .rows { position:absolute; left:6vw; top:14vh; bottom:13vh; width:min(800px,38vw); display:flex; flex-direction:column; overflow-y:auto; scrollbar-color:#ffffff80 transparent; font-size:clamp(15px,2.6vh,28px); } .prep .rows::before, .prep .rows::after { content:''; margin:auto; }
   .prep p { margin:0 0 3.4vh; line-height:1.6; } .prep .row { flex-wrap:wrap; gap:1.2vh 10px; margin:0 0 3.4vh; } .prep .row b { width:100%; } .prep .row button { font-size:inherit; padding:.45em 1.05em; }
+  #rForm { position:absolute; left:0; right:0; top:13vh; margin:0; align-items:center; justify-content:center; font-size:clamp(15px,2.3vh,20px); } #rForm b { margin-right:.6em; } #rForm button { font-size:inherit; padding:.5em 1.3em; } #rForm[hidden] { display:none; }
   #pReady .ask { position:absolute; left:0; right:0; top:27vh; text-align:center; font-size:clamp(26px,5.4vh,52px); font-weight:700; } #fire { position:absolute; left:20vw; width:60vw; top:43vh; height:15vh; font-size:clamp(36px,8vh,74px); font-weight:700; text-shadow:0 2px 6px #0009; background:var(--green); border-color:var(--green); } #fire:not(:disabled):hover, #fire:focus-visible { background:var(--green2); border-color:#fff; } #sum { position:absolute; left:12vw; right:12vw; top:61vh; text-align:center; font-size:clamp(15px,2.3vh,20px); line-height:1.8; } 
   .plain { position:absolute; left:6vw; right:6vw; top:16vh; bottom:14vh; overflow-y:auto; scrollbar-color:#ffffff80 transparent; font-size:clamp(16px,2.4vh,21px); line-height:1.7; } .plain .row { align-items:center; margin:0 0 4vh; } .plain .row > b { width:11em; } .plain input { width:min(320px,40vw); accent-color:#fff; }
   /* 操作説明。左の一覧で項目を選ぶと、右にその項目だけが出る。本文は、キーの表（.keyset）、見出しつきの囲み（.tips）、技の囲み（.arts）、和歌の表（.songbook）を組み合わせる */
@@ -181,7 +182,7 @@ a{color:#fff}
   <div id="iArts"></div>
 </div><button class="back">Back</button><button class="next">Next</button></div>
 <div class="page" id="pStage" hidden><h2>Stage Select<small>The time of day is drawn at random for every battle</small></h2><div class="cols five" id="sCards"></div><button class="back">Back</button><button class="next">Next</button></div>
-<div class="page" id="pReady" hidden><div class="ask">Are you ready to start?</div><button id="fire">Start</button><div id="sum"></div><button class="back">Back</button></div>
+<div class="page" id="pReady" hidden><div class="row" id="rForm"></div><div class="ask">Are you ready to start?</div><button id="fire">Start</button><div id="sum"></div><button class="back">Back</button></div>
 <div class="page prep" id="pSiege" hidden><h2>Firefight</h2><div class="rows"><p>Two armies of eight shoot at each other from behind castle walls, with bows and matchlocks. Wipe out the enemy army to win. If you fall, you take over an ally.</p><div class="row" id="sKinds"></div><div class="row" id="sLevels"></div><div class="row" id="sGaps"></div></div><button class="back">Back</button><button class="next begin" id="fireSiege">Start</button></div>
 <div class="page prep" id="pDrill" hidden><h2>Practice</h2><div class="rows"><p>Try the controls one at a time, at your own pace. Your adversary never falls.</p><div class="row" id="tKinds"></div><div class="row" id="tFoes"></div><div class="row" id="tMoves"></div></div><button class="back">Back</button><button class="next begin" id="fireDrill">Start</button></div>
 <div class="page" id="pZoom" hidden><h2 id="zName"></h2><div class="shot" id="zShot"></div><div id="zInfo"></div><p id="zText"></p><button class="back">Back</button></div>
@@ -209,6 +210,7 @@ a{color:#fff}
 <script src="keys.js"></script>
 <script src="drill.js"></script>
 <script src="volley.js"></script>
+<script src="streak.js"></script>
 <script src="shapes.js"></script>
 <script src="shapes.data.js" defer></script>
 <script src="sounds.data.js" defer></script>
@@ -962,11 +964,13 @@ const hold = id => { for (const c in key) if (key[c] && key[c].includes(id)) ret
 
 function say(t, time = 0.8) { $('msg').textContent = t; msgT = time; }
 const battleArms = () => { const l = choice.weapons.filter(w => ARMS[kindOf()].includes(w)); return l.length ? l : [ARMS[kindOf()][0]]; };      // 持つ順番は、選んだ順
-const D = window.Drill, B = window.Volley; let drill = null, siege = null;      // 練習場にいるあいだだけ、課題の進み具合が入る
+const D = window.Drill, B = window.Volley, K = window.Streak; let ten = false, streak = null, bestRun = 0;      // ten: 一騎打ちを勝ち抜き戦にする  streak: 勝ち抜き戦の途中経過（over が付いたら終わり）  bestRun: ページを開いてからの最高記録（保存はしない）
+const newStreak = () => Object.assign(K.create(Math.random, ARMS, STAGES.map(s => s.key), STAGES[choice.stage].key), { old: bestRun }), bout = () => `Fight ${streak.won + 1} of ${K.RULE.n}`;
+let drill = null, siege = null;      // 練習場にいるあいだだけ、課題の進み具合が入る
 let armyN = 4, armySize = 4, arms = ['katana'], foeKind = 'samurai', foeArm = 'any';      // 敵の身分と武器。any は合戦ごとにくじ引き
 const oneOf = l => l[Math.random() * l.length | 0], nameOf = k => CAST.find(c => c.kind === k).name;
 const armed = () => fight.all.length > 2 && !siege;      // いまの戦いに足軽がいるか
-function foeName() { $('foe').firstChild.textContent = siege ? 'Enemy Army' : `${drill ? 'Adversary: ' : armed() ? 'Enemy General: ' : 'Enemy: '}${nameOf(foe.kind)} (${ARM[fight.b.weapon].name})`; }
+function foeName() { $('foe').firstChild.textContent = siege ? 'Enemy Army' : `${drill ? 'Adversary: ' : armed() ? 'Enemy General: ' : streak ? `Enemy ${Math.min(streak.won + 1, K.RULE.n)}/${K.RULE.n}: ` : 'Enemy: '}${nameOf(foe.kind)} (${ARM[fight.b.weapon].name})`; }
 // 持っている道具。番号は種類ごとに決まっていて、使い切っても、ほかの番号はずれない
 const ITEM_KEYS = { rec: ['hyoro', 'ume', 'hoshii'], gim: ['oil', 'flint', 'powder'] }, ALL = [...ITEM_KEYS.rec, ...ITEM_KEYS.gim], battleItems = () => fighterKind() === 'kuge' ? {} : Object.fromEntries(['rec', 'gim'].flatMap(k => ITEM_KEYS[k].map((n, i) => [n, choice[k][i]])).filter(e => e[1]));
 const bagCount = k => kindOf() === 'kuge' ? 0 : choice[k].reduce((a, b) => a + b, 0), foeItems = kind => { const k = S.holdOf(kind, true) / S.holdOf(kindOf(), true), n = q => Math.round(bagCount(q) * k); return kind === 'kuge' ? {} : kind === 'noumin' ? S.pack(Math.max(4, n('rec')), Math.max(2, n('gim')), Math.random) : S.pack(n('rec'), n('gim'), Math.random); };      // 敵も、こちらと同じ数だけ持つ。農民だけは2倍で、手ぶらでは来ない
@@ -984,10 +988,11 @@ function hudArms() { const e = $('arms'); e.textContent = ''; if (arms.length > 
 function swap(n) { if (mode === 'play' && arms.length > 1) want.weapon = arms[(arms.indexOf(want.weapon || fight.a.swapTo || fight.a.weapon) + n + arms.length) % arms.length]; }      // 続けて押すと、その回数だけ先の武器へ
 let lastTime = 'sunset', whereT = 0;      // 時間帯は、合戦のたびにくじで引く（夜はない）
 function reset(fresh) {
-  if (fresh) { land.show(siege ? 'siege' : drill ? 'plains' : STAGES[choice.stage].key); land.setTime(lastTime = T.drawTime(Math.random, lastTime)); $('where').textContent = `${siege ? 'Firefight' : drill ? 'Practice' : STAGES[choice.stage].name} ${T.timeOf(lastTime).when}`; whereT = drill ? 0 : 5; }
+  const next = streak && K.now(streak), field = next ? next.stage : STAGES[choice.stage].key;
+  if (fresh) { land.show(siege ? 'siege' : drill ? 'plains' : field); land.setTime(lastTime = T.drawTime(Math.random, lastTime)); $('where').textContent = `${siege ? 'Firefight' : drill ? 'Practice' : STAGES.find(s => s.key === field).name} ${T.timeOf(lastTime).when}`; whereT = drill ? 0 : 5; }
   for (const d of dolls) d.dispose(); dolls = []; calm(); $('waka').classList.remove('go');
-  const kind = siege ? siege.kind : drill ? drill.foe : foeKind === 'any' ? oneOf(CAST).kind : foeKind, w = siege ? 'gun' : drill ? D.ARM[kind] : foeArm === 'any' ? oneOf(ARMS[kind]) : foeArm; setFoe(kind);
-  voiceK = PITCH[kind]; arms = siege ? ['gun', 'bow'] : drill ? ARMS[drill.kind] : battleArms(); fight = siege ? B.create(undefined, { kind, level, gap: siege.gap }) : drill ? D.field(drill, undefined, arms[0]) : S.createFight(undefined, { kind: fighterKind(), heavy: choice.weapons.length === 3, weapon: arms[0], items: battleItems() }, { kind, weapon: w, items: foeItems(kind) }, armyN, T.place(land.key)); foeName(); hudArmy(); itemsKey = '-'; $('aura').classList.remove('go'); thrownT = useK = 0; sight = {}; hint(); ai = S.brain(level, drill ? undefined : S.kitOf(kind, w), true); lastB = 'idle'; look = { yaw: 0, pitch: -0.02 }; stop = slow = shake = endT = zoom = 0; camEnd = null; msgT = 0; whiffed = fled = false; clearPit(); land.pitch(true); if (siege) { land.siege(siege.gap, fight.solids); look.pitch = 0; } document.body.classList.toggle('siege', !!siege); watch = null; dropClouds(); crowd.reset(fight, T.place(land.key));
+  const kind = next ? next.kind : siege ? siege.kind : drill ? drill.foe : foeKind === 'any' ? oneOf(CAST).kind : foeKind, w = next ? next.weapon : siege ? 'gun' : drill ? D.ARM[kind] : foeArm === 'any' ? oneOf(ARMS[kind]) : foeArm; setFoe(kind);
+  voiceK = PITCH[kind]; arms = siege ? ['gun', 'bow'] : drill ? ARMS[drill.kind] : battleArms(); fight = siege ? B.create(undefined, { kind, level, gap: siege.gap }) : drill ? D.field(drill, undefined, arms[0]) : S.createFight(undefined, { kind: fighterKind(), heavy: choice.weapons.length === 3, weapon: arms[0], items: streak?.items || battleItems() }, { kind, weapon: w, items: foeItems(kind) }, armyN, T.place(land.key)); if (streak) K.enter(streak, fight.a); foeName(); hudArmy(); itemsKey = '-'; $('aura').classList.remove('go'); thrownT = useK = 0; sight = {}; hint(); ai = S.brain(next ? next.level : level, drill ? undefined : S.kitOf(kind, w), true); lastB = 'idle'; look = { yaw: 0, pitch: -0.02 }; stop = slow = shake = endT = zoom = 0; camEnd = null; msgT = 0; whiffed = fled = false; clearPit(); land.pitch(true); if (siege) { land.siege(siege.gap, fight.solids); look.pitch = 0; } document.body.classList.toggle('siege', !!siege); watch = null; dropClouds(); crowd.reset(fight, T.place(land.key));
   for (const d of [me, foe]) { d.face.reset(); d.joy = 0; d.nod.set(0, 0, 0); d.nodV.set(0, 0, 0); }
   me.root.visible = foe.root.visible = true; me.shadowOnly(true); view.visible = true; for (const d of [me, foe]) { d.lean.set(0, 0, 0); d.leanV.set(0, 0, 0); }
   want = { attack: false, dodge: false }; hud(); hudArms();
@@ -1001,8 +1006,14 @@ const tagAt = V(0, 0, 0); function tag() {      // 敵の大将の頭の上に�
   tagAt.set(fight.b.x, 2.25 + fight.b.y, fight.b.z).project(camera); const show = tagAt.z < 1 && Math.abs(tagAt.x) < 1.05; e.style.opacity = show ? S.clamp((d - 2.6) * 2, 0, 0.95) : 0; if (show) e.style.transform = `translate(${(tagAt.x + 1) / 2 * innerWidth}px,${(1 - tagAt.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
 function hud() { for (const [id, f] of [['me', fight.a], ['foe', fight.b]]) $(id).querySelector(':scope > div > i').style.width = (siege && id === 'foe' ? B.left(fight, 1) / B.RULE.n : Math.max(0, f.hp / f.stats.hp)) * 100 + '%'; $('me').querySelector('em').textContent = `HP ${Math.ceil(Math.max(0, fight.a.hp))} / ${fight.a.stats.hp}`; }
 function lock() { try { const p = canvas.requestPointerLock(); p?.catch?.(() => {}); } catch {} }
-function start() { audio(); if (mode === 'over') { reset(true); drum(); drum(0.35); drum(0.6, 1); say(siege ? 'Take aim!' : armyN ? 'Charge!' : 'Let the duel begin!', 1.4); foe.face.act('yell', 0.7); if (armyN || siege) { SND.horn(); roar('cheer', RED); roar('cheer', BLUE); } } mode = 'play'; $('menu').hidden = true; $('tune').hidden = true; lock(); }
-function pause() { if (mode !== 'play') return; mode = 'pause'; for (const k in key) key[k] = false; want = { attack: false, dodge: false }; screen(drill ? 'Practice' : 'Paused', '', 'Resume'); }
+function start() { audio(); if (mode === 'over') { if (streak?.over) streak = newStreak(); reset(true); drum(); drum(0.35); drum(0.6, 1); say(siege ? 'Take aim!' : armyN ? 'Charge!' : streak ? `${bout()}!` : 'Let the duel begin!', 1.4); foe.face.act('yell', 0.7); if (armyN || siege) { SND.horn(); roar('cheer', RED); roar('cheer', BLUE); } } mode = 'play'; $('menu').hidden = true; $('tune').hidden = true; lock(); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; for (const k in key) key[k] = false; want = { attack: false, dodge: false }; screen(drill ? 'Practice' : 'Paused', streak ? `${bout()}. If you leave, your run ends.` : '', 'Resume'); }
+// 勝ち抜き戦の、1戦ごとの区切り
+function boutEnd(won) {
+  const n = K.RULE.n, again = 'Press {again} to start again from the first enemy'; if (!won) { streak.over = true; const { old } = streak; return screen('Defeat', `You beat ${streak.won} of ${n}\n${old ? `Your best before this run: ${old}\n` : ''}${again}`, 'Fight Again'); }
+  const was = K.now(streak).level, got = K.win(streak, fight.a); bestRun = Math.max(bestRun, streak.won); if (K.done(streak)) { streak.over = true; return screen('Ten in a Row!', `You beat all ${n} enemies\n${again}`, 'Fight Again'); }
+  const e = K.now(streak); screen('Victory', `${streak.won} of ${n} beaten\nHP: ${streak.hp} / ${fight.a.stats.hp}${got > 0 ? ` (recovered ${got})` : ''}\nNext: ${nameOf(e.kind)} (${ARM[e.weapon].name}), ${STAGES.find(s => s.key === e.stage).name}\n${e.level !== was ? 'Enemies get stronger from here!\n' : ''}Press {again} to go on`, 'Next Fight');
+}
 function screen(t, sub, go) { $('mDrill').hidden = !drill; $('mSiege').hidden = !siege; $('mAgain').hidden = !drill && !siege; $('mPick').hidden = !!drill || !!siege; if (drill) showMoves(); if (siege) showSiege(); $('title').firstChild.textContent = t; rich($('sub'), sub); $('go').textContent = go; $('menu').hidden = false; }
 
 /* 足軽がからむ出来事。自分に関わるものは大将どうしと同じ手ごたえに、ほかは遠いほど控えめに見せる */
@@ -1585,7 +1596,7 @@ const guide = (() => {
       ['The two armies', 'Both have the same number of ashigaru with the same strength. They carry spears and move on their own.'],
       ['The enemy general', 'The general stays back at first, and shoots with a bow or matchlock if you keep running away. After using a technique or an item, the general waits a few seconds before the next one, and longer on Easy.'],
       ['Mind your allies', 'Your blades and arrows don’t hurt them, but fire and explosions do.'],
-      ['Choose your battle', 'In Match, One on One Fight is just you and one enemy, and Battle adds ashigaru. In Setting you can change the number of ashigaru and pick the enemy’s class and weapon.'],
+      ['Choose your battle', 'In Match, One on One Fight is just you against one enemy (or ten in a row), and Battle adds ashigaru. In Setting you can change the number of ashigaru and pick the enemy’s class and weapon.'],
     ])],
     ['Attack and Guard', '', e => tips(e, [
       ['Your guard can break', 'It breaks if you block 3 times in a row, or just twice against a hoe. Dodge or parry instead.'], ['What you can’t guard', 'Fire, Thunder and matchlock shots go straight through a guard. Dodge them.'],
@@ -1618,6 +1629,10 @@ const guide = (() => {
     ['Ashigaru', 'Foot soldier', e => { lead(e, full(['Ashigaru lead with tactics. Each needs time before you can use it again.', RETRY])); arts(e, 'ashigaru'); tips(e, [['With allies', 'Spear Combo and War Cry also move the ashigaru on your side.'], ['On your own', 'With no allies near, Spear Combo becomes a four-hit attack of your own, and War Cry works on you alone.']]); }],
     ['Noumin', 'Farmer', e => { lead(e, full(['Noumin perform rituals based on village customs. Each needs time before you can use it again.', RETRY])); arts(e, 'noumin'); tips(e, [['Masters of items', 'They carry twice as many as the other classes, eat and throw faster, and wait less before the next one.'], ['Used to bad footing', 'Neither oil nor mud slows them down. Try spreading oil and fighting on top of it.'], ['When to perform', 'Use rituals away from enemies, or right after a parry.']]); }],
     ['More'],
+    ['Ten in a Row', '', e => { lead(e, 'Fight ten enemies one after another. Choose Match, then One on One Fight, and pick Ten in a Row on the last page before you start.'); tips(e, [
+      ['Win or start over', 'Beat all ten to win. If you fall, you start again from the first enemy.'], ['Between fights', `You recover ${K.RULE.heal * 100}% of your full HP. Techniques are ready again, but items are not refilled, so save some for the end.`], ['Your enemies', 'Class, weapon and stage are drawn at random. You see who is next after each win.'],
+      ['Stronger as you go', `Fights 1 to ${K.RULE.steps[0]} are Easy, ${K.RULE.steps[0] + 1} to ${K.RULE.steps[1]} Normal, and the rest Hard. The enemy settings in Setting are not used here.`],
+    ]); }],
     ['Firefight', '', e => { lead(e, 'Firefight, in Match, is a separate mode with its own rules.'); tips(e, [
       ['Two armies of eight', 'All samurai or all ashigaru. They shoot at each other from behind castle walls, 50 or 100 meters apart.'], ['Victory and defeat', 'There is no general. Wipe out the whole enemy army to win. You lose when no allies are left.'], ['If you fall', 'You take over an ally, with the HP and items that ally has left.'],
       ['Stand up and aim', 'You crouch behind your wall until you hold {attack} to stand up and aim, with up to 12x zoom. After you shoot, the view stays zoomed in for a moment so you can see whether you hit.'], ['Matchlock', 'Shots fly fast and straight, and break walls down bit by bit. If your wall breaks, move behind another one.'], ['Longbow', 'Arrows are slower, but they drop in behind the walls and reach enemies in hiding.'],
@@ -1655,15 +1670,17 @@ function stagePage(real) {
 
 /* 最後の確認 */
 function showReady() {
+  $('rForm').hidden = !!armyN; pickRow('rForm', 'Format', [[false, 'Single Fight'], [true, 'Ten in a Row']], ten, v => { ten = v; showReady(); readyPage(); $('rForm').querySelector('.on').focus(); }); const all = ten && !armyN;
   const w = choice.weapons, e = $('sum'), bag = k => BAGS[k].items.map((n, i) => choice[k][i] ? `${n} ×${choice[k][i]}`.replaceAll(' ', '\u00a0') : '').filter(Boolean), items = kindOf() === 'kuge' ? [] : [...bag('rec'), ...bag('gim')]; e.textContent = '';
-  put('div', '', e, [CAST[choice.sel].name, w.map(n => ARM[n].name).join(' → '), items.join(', '), `${STAGES[choice.stage].name} (random time of day)`].filter(Boolean).join('\u2003/\u2003'));
+  put('div', '', e, [CAST[choice.sel].name, w.map(n => ARM[n].name).join(' → '), items.join(', '), all ? `${STAGES[choice.stage].name} first` : `${STAGES[choice.stage].name} (random time of day)`].filter(Boolean).join('\u2003/\u2003'));
+  if (all) { put('div', 'vs', e, 'Ten random enemies, stronger as you go. The stage changes every fight.'); put('div', 'vs', e, `After each win you recover ${K.RULE.heal * 100}% of your full HP. Items are not refilled.`); return; }
   const same = bagCount('rec') + bagCount('gim') > 0 && foeKind !== 'kuge'; put('div', 'vs', e, [armyN ? `Your ${armyN} ashigaru vs ${armyN} enemy ashigaru` : 'One on One Fight', `${armyN ? 'Enemy general' : 'Enemy'}: ${foeKind === 'any' ? 'Random' : nameOf(foeKind)}${foeArm === 'any' ? '' : ` (${ARM[foeArm].name})`}`, same && (foeKind === 'any' ? 'Enemy items match yours (Noumin carry twice as many)' : `Enemy carries ${{ 0.5: 'half as many', 1: 'as many', 2: 'twice as many' }[S.holdOf(foeKind, true) / S.holdOf(kindOf(), true)]} items as you`)].filter(Boolean).join('\u2003/\u2003'));
 }
 
 /* 遊び方の選択。pic: カードの絵（match フォルダー。ゲームの画面を写したもの）  pick: 選んだときに行うこと。無いものは、まだ遊べない */
 const MATCH = [
   { name: 'Practice', text: 'Try the controls one at a time', pic: 'practice', pick: () => go('drill') },
-  { name: 'One on One Fight', text: 'You against a single enemy', pic: 'duel', pick: () => { armyN = 0; go('chara'); } },
+  { name: 'One on One Fight', text: 'Beat one enemy, or ten in a row', pic: 'duel', pick: () => { armyN = 0; go('chara'); } },
   { name: 'Battle', text: 'Lead your ashigaru and defeat the enemy general', pic: 'battle', pick: () => { armyN = armySize; go('chara'); } },
   { name: 'Boss', text: 'Coming Soon' },
   { name: 'Firefight', text: 'Two armies shoot it out from castle walls', pic: 'firefight', pick: () => go('siege') },
@@ -1680,14 +1697,15 @@ $('mRow').addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.
 const FLOW = ['title', 'match', 'chara', 'item', 'stage', 'ready'], PAGE = { title: 'pTitle', match: 'pMatch', chara: 'pChara', item: 'pItem', stage: 'pStage', ready: 'pReady', zoom: 'pZoom', explain: 'pExplain', setting: 'pSetting', keys: 'pKeys', siege: 'pSiege', drill: 'pDrill' };
 let page = 'title', origin = 'title', dressed = 0, ended = false;      // ended: 決着のあとに設定や説明を開いた
 function readyPage() {      // 選んだステージの用意ができるまで、始めるボタンは押せない
-  const key = STAGES[choice.stage].key, ok = can(scene) && land.ok(key), b = $('fire'); if (b.disabled === ok) { b.disabled = !ok; b.textContent = ok ? 'Start' : 'Loading...'; }
+  const key = STAGES[choice.stage].key, all = ten && !armyN, ok = can(scene) && land.ok(key) && (!all || STAGES.every(s => land.ok(s.key)) && CAST.every(c => ready.has(c.kind))), b = $('fire');      // 勝ち抜き戦は、途中で止まらないよう、全部の戦場と敵の用意を待つ
+  if (b.disabled === ok) { b.disabled = !ok; b.textContent = ok ? 'Start' : 'Loading...'; }
   if (ok && ++dressed === 4) { land.show(key); become(fighterKind()); me.root.visible = true; me.shadowOnly(false); renderer.compile(scene, camera); me.shadowOnly(true); }      // 自分の体は倒れたときに初めて映るので、先に準備しておく
 }
 function go(name) {
   asking = null; if (name === 'keys') showKeys(); if (name === 'explain') openGuide(guideAt);
   for (const k in PAGE) $(PAGE[k]).hidden = k !== name; $('menu').hidden = name !== 'pause'; $('tune').hidden = true; document.body.classList.toggle('menu', name !== 'pause');
   if (name === 'pause') { mode = ended ? 'over' : 'pause'; ended = false; page = null; fullView(); return; }
-  if (FLOW.includes(name) || name in prep) { drill = siege = null; ended = false; } if ((name === 'explain' || name === 'setting') && page !== 'keys') { origin = page || 'pause'; ended = mode === 'over'; } const was = mode; page = name; mode = name === 'title' ? 'menu' : 'page';
+  if (FLOW.includes(name) || name in prep) { drill = siege = streak = null; ended = false; } if ((name === 'explain' || name === 'setting') && page !== 'keys') { origin = page || 'pause'; ended = mode === 'over'; } const was = mode; page = name; mode = name === 'title' ? 'menu' : 'page';
   if (origin !== 'pause' || !['explain', 'setting', 'keys'].includes(name)) { if (was !== 'menu' && was !== 'page') { reset(); origin = 'title'; } }
   if (name === 'title') openTitle(); else fadeOut(0); if (name in prep) { prepKey = ''; showPrep(); prepPage(0, true); }
   if (name === 'chara') { mark(); buildCast(); } if (name === 'item') showArms(); if (name === 'stage') { stageQ = STAGES.map((_, i) => i).filter(i => stageCards[i].drawn !== innerWidth * 1e4 + innerHeight); if (!stageQ.length) setScene(STAGES[choice.stage].key, STAGES[choice.stage].thumb); stageMark(); } if (name === 'ready') { showReady(); dressed = 0; readyPage(); }
@@ -1817,7 +1835,7 @@ function titleFrame(real) {
 }
 // 倒れた体・矢・炎・雨・煙を進める。合戦とタイトルの映像で同じものを使う
 function effects(dt) { for (const d of dolls) d.update(dt); stepBits(dt); drawShots(dt); drawWorld(dt); drawLoot(dt); stepPit(dt); drawRites(dt); stepRings(dt); stepRain(dt); wading(dt); stepPuffs(dt); drawClouds(dt); MAGIC.step(dt); }
-function newBattle() { go('pause'); $('menu').hidden = true; mode = 'over'; become(fighterKind()); start(); }
+function newBattle() { go('pause'); $('menu').hidden = true; mode = 'over'; streak = ten && !armyN ? newStreak() : null; become(fighterKind()); start(); }
 
 /* 起動の画面を切り開く。始められて、最初の映像も描けてから。映像だけが遅いときは、1.5秒で待つのをやめる */
 let lifted = false, drawn = false, readyAt = 0;
@@ -1877,7 +1895,7 @@ function frame(real) {
 
   // 表示
   whereT -= real; $('where').style.opacity = mode === 'play' ? S.clamp(whereT, 0, 1) : 0; msgT -= real; $('msg').style.opacity = S.clamp(msgT * 4, 0, 1); const hu = $('hurt').style; if (+hu.opacity > 0) hu.opacity = Math.max(0, hu.opacity - real * 2.2);
-  if (mode === 'end') { endT += real; if (endT > 3.1) { mode = 'over'; document.exitPointerLock?.(); const won = fight.winner === 'player'; screen(won ? 'Victory' : 'Defeat', `${siege ? `Enemies you defeated: ${a.downs}. Allies left: ${B.left(fight, 0)}. ` : armed() ? `Ashigaru defeated: ${a.downs}. ` : ''}Hits landed: ${a.hits}. Hits taken: ${a.taken}. Press {again} for a quick rematch.`, 'Fight Again'); } }
+  if (mode === 'end') { endT += real; if (endT > 3.1) { mode = 'over'; document.exitPointerLock?.(); const won = fight.winner === 'player'; if (streak) boutEnd(won); else screen(won ? 'Victory' : 'Defeat', `${siege ? `Enemies you defeated: ${a.downs}. Allies left: ${B.left(fight, 0)}. ` : armed() ? `Ashigaru defeated: ${a.downs}. ` : ''}Hits landed: ${a.hits}. Hits taken: ${a.taken}. Press {again} for a quick rematch.`, 'Fight Again'); } }
   else if (mode === 'over') endT += real;
   if (master) master.gain.value = mode === 'pause' ? 0 : FEEL.volume;
   if (odd = !odd) { land.aimSun(a.x, a.z); renderer.shadowMap.needsUpdate = true; }      // 影は2コマに1回。見た目は変わらず、かなり軽くなる
@@ -1955,7 +1973,7 @@ function showFoe() {
   pickRow('foeArms', 'Enemy weapon', list.length === 1 ? [['any', ARM[list[0]].name]] : [any, ...list.map(w => [w, ARM[w].name])], foeArm, v => { foeArm = v; }, foeKind === 'any' ? 'Choose a class to pick a weapon' : '');
 }
 showFoe(); showAid();
-$('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; ai && (ai.lv = S.LEVELS[l]); for (const b of $('levels').children) b.classList.toggle('on', b === e.target); };
+$('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; ai && !streak && (ai.lv = S.LEVELS[l]); for (const b of $('levels').children) b.classList.toggle('on', b === e.target); };
 $('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting'));
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = clacked(() => go(b.dataset.go));
 for (const b of document.querySelectorAll('.back')) b.onclick = clacked(back); for (const b of document.querySelectorAll('.next:not(.begin)')) b.onclick = clacked(() => go(FLOW[FLOW.indexOf(page) + 1]));
