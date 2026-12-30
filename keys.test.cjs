@@ -74,9 +74,12 @@ test('あとから操作が増えても、保存した割り当ては残り、�
   const b = K.create(); K.assign(b, 'dodge', 'KeyZ'); const o = JSON.parse(K.pack(b)); o.keys.dodge = 'KeyT'; delete o.keys.tune;      // 調整の画面が、あとから増えた操作だったとする
   const c = K.unpack(JSON.stringify(o)); assert.equal(c.keys.dodge, 'KeyT'); assert.notEqual(c.keys.tune, 'KeyT'); clean(c);
 });
-test('説明の文に書いてあるキーは、はじめの割り当てと同じ', () => {
-  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8'), l = [...html.matchAll(/<span data-key="([^"]+)">([^<]*)<\/span>/g)], b = K.create(); assert.ok(l.length > 20);
-  for (const [, ids, text] of l) assert.equal(text, K.text(b, ids.split(' ')), ids);
+test('操作説明の文に出すキーは、どれも実際にある操作で、名前が出る', () => {
+  // 文の中の {guard} などは、いまの割り当てから名前を作る。書き間違えると、ページを開いたときに止まってしまう
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8'), guide = html.slice(html.indexOf('const guide = '), html.indexOf('let guideAt = ')), b = K.create();
+  const l = [...guide.matchAll(/\{([a-z]+\d?(?: [a-z]+\d?)*)\}/g)].map(m => m[1].split(' ')); assert.ok(l.length > 14, String(l.length));
+  for (const ids of l) { for (const id of ids) assert.ok(id === 'arrows' || K.has(id), id); assert.ok(K.text(b, ids), ids.join(' ')); }
+  const used = new Set(l.flat()); for (const id of [...K.GROUPS[0][1], ...K.LIST.filter(a => ['waka', 'rite', 'tactic', 'feat', 'item'].includes(a.use)).map(a => a.id)]) assert.ok(used.has(id), `${id} の説明がない`);
 });
 test('前の初期設定から変えて保存していた人の割り当ては、そのまま残る', () => {
   const old = { forward: 'KeyW', left: 'KeyA', back: 'KeyS', right: 'KeyD', attack: 'KeyF', guard: 'KeyE', dodge: 'KeyX', jump: 'Space', swap: 'KeyC', target: 'Tab', hyoro: 'Digit1', ume: 'Digit2', hoshii: 'Digit3', oil: 'Digit4', flint: 'Digit5', powder: 'Digit6', waka0: 'Digit1', waka1: 'Digit2', waka2: 'Digit3', waka3: 'Digit4', rain: 'Digit7', torch: 'Digit8', dance: 'Digit9', oath: 'Digit0', again: 'KeyR', skip: 'Enter', tune: 'KeyT' };
