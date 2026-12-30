@@ -1667,6 +1667,7 @@ const MATCH = [
   { name: 'Battle', text: 'Lead your ashigaru and defeat the enemy general', pic: 'battle', pick: () => { armyN = armySize; go('chara'); } },
   { name: 'Boss', text: 'Coming Soon' },
   { name: 'Firefight', text: 'Two armies shoot it out from castle walls', pic: 'firefight', pick: () => go('siege') },
+  ...['Uprising', 'Iai Duel', 'Stealth', 'Sniper'].map(name => ({ name, text: 'Coming Soon' })),      // 一揆、居合、隠密（忍者）、狙撃
 ];
 const matchCards = MATCH.map(m => { const b = put('button', '', $('mRow')); put('b', '', b, m.name); put('span', '', b, m.text); if (m.pic) b.style.backgroundImage = `url(match/${m.pic}.jpg)`; if (m.pick) b.onclick = clacked(m.pick); else b.setAttribute('aria-disabled', true); return b; });
 function matchKey(code) {      // 左右の矢印キーで、となりのカードへ移る。画面の外のカードは、選ぶと見える所まで流れてくる
