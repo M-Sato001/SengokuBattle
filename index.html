@@ -7,11 +7,12 @@
 <style>
   :root { --ink:#1b1512; --paper:#fff; --red:#b3261e; --red2:#cf3026; --green:#7fab14; --green2:#8fbe1e; --on:#ffffff45; --sans:"Segoe UI","Helvetica Neue",Arial,sans-serif; }
   * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; overflow:hidden; background:var(--ink); color:var(--paper);
+  html,body { margin:0; height:100%; overflow:hidden; overscroll-behavior:none;      /* タッチパッドを2本指で横に払っても、前のページへ戻らない */
+    background:var(--ink); color:var(--paper);
     font-family:var(--sans); user-select:none; }
   canvas { position:fixed; inset:0; display:block; }
   .hud { position:fixed; pointer-events:none; z-index:2; }
-  body.menu .hud { visibility:hidden; } body:has(#menu:not([hidden])) :is(#drill,#low) { visibility:hidden; }      /* 一時停止の文字の後ろに、戦いの文字を透かさない */
+  body.menu .hud { visibility:hidden; } body:has(#menu:not([hidden])) :is(#drill,#low,#msg,#where,#hint,#tag,#aim,#lootTag,#got) { visibility:hidden; }      /* 一時停止の文字の後ろに、戦いの文字を透かさない */
   .bar { width:min(34vw,420px); }
   .bar b { display:block; font-size:16px; margin-bottom:4px; text-shadow:0 1px 4px #000; }
   .bar div { height:12px; background:#0009; border:1px solid #ffffff55; }
@@ -63,8 +64,10 @@
   #hurt { inset:0; opacity:0; box-shadow:inset 0 0 160px 40px #a0140c; }
   .screen { position:fixed; inset:0; z-index:5; display:flex; align-items:flex-start; background:linear-gradient(90deg,#140d0af2 0 34%,#140d0a66 62%,#140d0a00); }
   .screen { overflow-y:auto; } .screen .box { margin-top:auto; margin-bottom:auto; padding:20px 0; }
+  /* 大きな画面では、戦いの文字と一時停止の画面も大きくする（1536×730 くらいまでは、そのまま） */
+  @media (min-width:1600px) and (min-height:860px) { :is(#low, #hint, #foe, #drill, #where, #msg, .box) { zoom:1.25; } } @media (min-width:2300px) and (min-height:1200px) { :is(#low, #hint, #foe, #drill, #where, #msg, .box) { zoom:1.7; } }
   .screen[hidden] { display:none; } #sub { white-space:pre-line; line-height:1.5; }
-  .box { width:min(480px,90vw); margin-left:6vw; }
+  .box { width:min(560px,90vw); margin-left:6vw; } .box > .row { flex-wrap:wrap; } .box > .row button { white-space:nowrap; } .box > .row:last-child button { padding-left:18px; padding-right:18px; } #sub { max-width:480px; }
   h1 { font-size:54px; line-height:1.1; margin:0 0 6px; } h1 small { display:block; font-size:16px; font-weight:400; margin-top:10px; }
   table { border-collapse:collapse; margin:22px 0; font-size:15px; } td { padding:5px 18px 5px 0; vertical-align:top; } td:first-child { font-weight:700; white-space:nowrap; }
   button { font:inherit; font-size:17px; padding:10px 22px; color:var(--paper); background:#0006; border:1px solid #ffffff77; cursor:pointer; }
@@ -85,7 +88,7 @@
   .col { display:flex; flex-direction:column; min-width:0; min-height:0; } .col > h3 { margin:0; height:9vh; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; column-gap:12px; font-size:clamp(17px,3vh,28px); line-height:1.15; text-align:center; } h3 small { font-size:.62em; font-weight:400; }
   .card { flex:1; min-height:0; display:flex; flex-direction:column; gap:1.4vh; padding:0; border:2px solid #ffffff3a; border-radius:8px; }
   .page h2 small { margin-left:1.4vw; font-size:clamp(14px,2vh,20px); font-weight:400; }
-  .card.pick { cursor:pointer; } .card.pick:hover { border-color:#ffffff90; } .card.on { border-color:#fff; box-shadow:0 0 0 2px #fff; }
+  .card.pick { cursor:pointer; } .card.pick:focus-visible { outline:2px dashed #fff; outline-offset:4px; } .card.pick:hover { border-color:#ffffff90; } .card.on { border-color:#fff; box-shadow:0 0 0 2px #fff; }
   .shot { flex:1; min-height:0; margin:1.6vh 1.2vw 0; position:relative; } .shot.wait::after { content:'Loading...'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; } .shot.none { background:#2a211c; display:flex; align-items:center; justify-content:center; }
   .card p { margin:0 1.2vw; font-size:clamp(13px,1.9vh,17px); line-height:1.55; min-height:4.7em; }
   /* キャラクター選択。左に舞台、中央に能力、右に説明文、下に名前 */
@@ -121,7 +124,11 @@
   /* 練習場と銃撃戦の準備画面。右に戦場が映り、左で選ぶ */
   .prep::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#140d0af2 0 34%,#140d0a66 58%,#140d0a00 76%); } .prep .rows { position:absolute; left:6vw; top:14vh; bottom:13vh; width:min(800px,38vw); display:flex; flex-direction:column; overflow-y:auto; scrollbar-color:#ffffff80 transparent; font-size:clamp(15px,2.6vh,28px); } .prep .rows::before, .prep .rows::after { content:''; margin:auto; }
   .prep p { margin:0 0 3.4vh; line-height:1.6; } .prep .row { flex-wrap:wrap; gap:1.2vh 10px; margin:0 0 3.4vh; } .prep .row b { width:100%; } .prep .row button { font-size:inherit; padding:.45em 1.05em; }
-  #rForm { position:absolute; left:0; right:0; top:13vh; margin:0; align-items:center; justify-content:center; font-size:clamp(15px,2.3vh,20px); } #rForm b { margin-right:.6em; } #rForm button { font-size:inherit; padding:.5em 1.3em; } #rForm[hidden] { display:none; }
+  #rRows { position:absolute; left:0; right:0; top:13vh; display:flex; justify-content:center; gap:4vw; font-size:clamp(14px,2.3vh,20px); } #rRows .row { margin:0; align-items:center; } #rRows .row[hidden] { display:none; } #rRows b { margin-right:.6em; } #rRows button { font-size:inherit; padding:.5em 1.1em; }
+  #rKeys { position:absolute; left:8vw; right:8vw; top:76vh; display:flex; flex-wrap:wrap; justify-content:center; gap:.5em 1.6em; font-size:clamp(13px,2.1vh,19px); line-height:1.5; } #rKeys span { white-space:nowrap; } #rKeys kbd { margin-right:.35em; padding:0 .45em; font:inherit; font-size:.9em; font-weight:700; border:1px solid #fff8; border-radius:4px; }
+  .rule .quick { float:right; display:flex; gap:6px; } .rule .quick button { padding:.15em .7em; font-size:inherit; } .rule .quick button:disabled { opacity:.4; cursor:default; }
+  #pcOnly { position:absolute; left:0; right:0; bottom:0; margin:0; padding:10px 16px; text-align:center; background:#140d0a; font-size:16px; line-height:1.5; } #pcOnly[hidden], #mLevel[hidden] { display:none; } #mLevel { font-size:17px; }
+  #broke { position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:0 8vw; text-align:center; font-size:20px; line-height:1.6; background:#1b1512f2; } #broke[hidden] { display:none; }
   #pReady .ask { position:absolute; left:0; right:0; top:27vh; text-align:center; font-size:clamp(26px,5.4vh,52px); font-weight:700; } #fire { position:absolute; left:20vw; width:60vw; top:43vh; height:15vh; font-size:clamp(36px,8vh,74px); font-weight:700; text-shadow:0 2px 6px #0009; background:var(--green); border-color:var(--green); } #fire:not(:disabled):hover, #fire:focus-visible { background:var(--green2); border-color:#fff; } #sum { position:absolute; left:12vw; right:12vw; top:61vh; text-align:center; font-size:clamp(15px,2.3vh,20px); line-height:1.8; } 
   .plain { position:absolute; left:6vw; right:6vw; top:16vh; bottom:14vh; overflow-y:auto; scrollbar-color:#ffffff80 transparent; font-size:clamp(16px,2.4vh,21px); line-height:1.7; } .plain .row { align-items:center; margin:0 0 4vh; } .plain .row > b { width:11em; } .plain input { width:min(320px,40vw); accent-color:#fff; }
   /* 操作説明。左の一覧で項目を選ぶと、右にその項目だけが出る。本文は、キーの表（.keyset）、見出しつきの囲み（.tips）、技の囲み（.arts）、和歌の表（.songbook）を組み合わせる */
@@ -172,7 +179,7 @@ a{color:#fff}
 <div class="hud" id="ring"><i></i></div><div class="hud" id="drill" hidden></div><div class="hud" id="msg"></div><div class="hud" id="where"></div><div class="hud" id="hurt"></div>
 
 <canvas id="fade"></canvas>
-<div class="page" id="pTitle"><canvas id="shade"></canvas><h1>Sengoku<br>Battle</h1><nav><button id="toMatch" disabled>Loading...</button><button data-go="explain">Explain</button><button data-go="setting">Setting</button><button disabled>Exhibition<small>Coming Soon</small></button></nav></div>
+<div class="page" id="pTitle"><canvas id="shade"></canvas><h1>Sengoku<br>Battle</h1><nav><button id="toMatch" disabled>Loading...</button><button data-go="explain">Explain</button><button data-go="setting">Setting</button><button disabled>Exhibition<small>Coming Soon</small></button></nav><p id="pcOnly" hidden>You need a keyboard to play. Please open this page on a PC.</p></div>
 <div class="page" id="pMatch" hidden><h2>Match</h2><div id="mRow"></div><button class="back">Back</button></div>
 <div class="page" id="pChara" hidden><h2>Character Select</h2><div class="shot wait" id="cStage"></div><div id="cPower"><div id="cRadar"></div><div class="stats" id="cStats"></div></div><div id="cText"></div><div id="cNames"></div><button class="back">Back</button><button class="next">Next</button></div>
 <div class="page" id="pItem" hidden><h2>Item Select</h2><div class="cols three">
@@ -182,7 +189,7 @@ a{color:#fff}
   <div id="iArts"></div>
 </div><button class="back">Back</button><button class="next">Next</button></div>
 <div class="page" id="pStage" hidden><h2>Stage Select<small>The time of day is drawn at random for every battle</small></h2><div class="cols five" id="sCards"></div><button class="back">Back</button><button class="next">Next</button></div>
-<div class="page" id="pReady" hidden><div class="row" id="rForm"></div><div class="ask">Are you ready to start?</div><button id="fire">Start</button><div id="sum"></div><button class="back">Back</button></div>
+<div class="page" id="pReady" hidden><div id="rRows"><div class="row" id="rForm"></div><div class="row" id="rLevel"></div></div><div class="ask">Are you ready to start?</div><button id="fire">Start</button><div id="sum"></div><div id="rKeys"></div><button class="back">Back</button></div>
 <div class="page prep" id="pSiege" hidden><h2>Firefight</h2><div class="rows"><p>Two armies of eight shoot at each other from behind castle walls, with bows and matchlocks. Wipe out the enemy army to win. If you fall, you take over an ally.</p><div class="row" id="sKinds"></div><div class="row" id="sLevels"></div><div class="row" id="sGaps"></div></div><button class="back">Back</button><button class="next begin" id="fireSiege">Start</button></div>
 <div class="page prep" id="pDrill" hidden><h2>Practice</h2><div class="rows"><p>Try the controls one at a time, at your own pace. Your adversary never falls.</p><div class="row" id="tKinds"></div><div class="row" id="tFoes"></div><div class="row" id="tMoves"></div></div><button class="back">Back</button><button class="next begin" id="fireDrill">Start</button></div>
 <div class="page" id="pZoom" hidden><h2 id="zName"></h2><div class="shot" id="zShot"></div><div id="zInfo"></div><p id="zText"></p><button class="back">Back</button></div>
@@ -199,18 +206,20 @@ a{color:#fff}
 </div><button class="back">Back</button></div>
 <div class="page" id="pKeys" hidden><h2>Key Bindings<small>Click a key, then press the new one</small></h2><div class="keys" id="keyCols"></div><button class="back">Back</button><div id="keyMsg" role="status"></div><button id="keyReset">Reset to Defaults</button></div>
 <div class="screen" id="menu" hidden><div class="box"><h1 id="title">Paused<small id="sub"></small></h1>
-  <div class="row"><button class="go" id="go">Resume</button></div>
+  <div class="row"><button class="go" id="go">Resume</button><button id="mLevel" hidden></button></div>
   <div id="mDrill" hidden><div class="row" id="dMoves"></div><div class="row" id="dKinds"></div><div class="row" id="dFoes"></div></div>
   <div id="mSiege" hidden><div class="row" id="gKinds"></div><div class="row" id="gLevels"></div><div class="row" id="gGaps"></div></div>
-  <div class="row"><button id="mPick">Change Setup</button><button id="mAgain" hidden>Restart</button><button id="mSet">Setting</button><button id="mTitle">Title Screen</button></div>
+  <div class="row"><button id="mPick">Change Setup</button><button id="mAgain" hidden>Restart</button><button id="mSet">Setting</button><button id="mExplain">Explain</button><button id="mTitle">Title Screen</button></div>
 </div></div>
 <div id="tune" hidden></div>
+<div id="broke" role="alert" hidden><span>The graphics stopped working. Reload the page to play again.</span><button class="go" onclick="location.reload()">Reload</button></div>
 
 <script src="sim.js"></script>
 <script src="keys.js"></script>
 <script src="drill.js"></script>
 <script src="volley.js"></script>
 <script src="streak.js"></script>
+<script src="tips.js"></script>
 <script src="shapes.js"></script>
 <script src="shapes.data.js" defer></script>
 <script src="sounds.data.js" defer></script>
@@ -224,10 +233,11 @@ a{color:#fff}
 <script src="spells.js"></script>
 <script>
   // 部品を読み込めなかったときに、黙って止まらないようにする
-  const bootSay = s => { const e = document.getElementById('bootMsg'); if (e && !window.__ready) e.textContent = s; };
+  let bootErr = false; const bootSay = (s, err) => { const e = document.getElementById('bootMsg'); if (!e || window.__ready || bootErr) return; bootErr = !!err; e.textContent = s; };
+  addEventListener('error', e => { if (e.message) bootSay(/webgl/i.test(e.message) ? 'This browser can’t show 3D graphics. Turn on graphics (hardware) acceleration in its settings, or try another browser.' : 'Something went wrong while loading. Please reload the page.', true); });
   setTimeout(bootSay, 20000, 'This is taking a while. Please check your internet connection.');
 </script>
-<script type="module" onerror="bootSay('Can’t load the game. Check your internet connection and reload the page.')">
+<script type="module" onerror="bootSay('Can’t load the game. Check your internet connection and reload the page.', true)">
 import * as THREE from 'three';
 const S = window.Sim, C = S.CFG, $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z);
 const RAD = Math.PI / 180;
@@ -258,6 +268,7 @@ function watchSpeed(ms) {
 renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; let odd = false; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', () => { pause(); document.exitPointerLock?.(); $('broke').hidden = false; });      // スリープのあとなどに、絵を描く仕組みが止まることがある
 const canvas = renderer.domElement, scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 400); camera.rotation.order = 'YXZ'; scene.add(camera);
 function fit() { applyQuality(); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / Math.max(1, innerHeight); camera.updateProjectionMatrix(); }
@@ -962,8 +973,9 @@ const key = {}, kickv = { p: 0, r: 0, vp: 0, vr: 0 };
 let zoom = 0, camEnd = null, msgT = 0, want = { attack: false, dodge: false };
 const hold = id => { for (const c in key) if (key[c] && key[c].includes(id)) return 1; return 0; };      // key には、押しているキーごとに、それで行う操作の一覧が入る
 
-function say(t, time = 0.8) { $('msg').textContent = t; msgT = time; }
+function say(t, time = 0.8) { rich($('msg'), t); msgT = time; }
 const battleArms = () => { const l = choice.weapons.filter(w => ARMS[kindOf()].includes(w)); return l.length ? l : [ARMS[kindOf()][0]]; };      // 持つ順番は、選んだ順
+const H = window.Tips; let blows = H.create(), lastTip = '', row = 0;      // blows: この戦いで受けた傷などの記録  row: 続けて勝った数（負けなら負の数）
 const D = window.Drill, B = window.Volley, K = window.Streak; let ten = false, streak = null, bestRun = 0;      // ten: 一騎打ちを勝ち抜き戦にする  streak: 勝ち抜き戦の途中経過（over が付いたら終わり）  bestRun: ページを開いてからの最高記録（保存はしない）
 const newStreak = () => Object.assign(K.create(Math.random, ARMS, STAGES.map(s => s.key), STAGES[choice.stage].key), { old: bestRun }), bout = () => `Fight ${streak.won + 1} of ${K.RULE.n}`;
 let drill = null, siege = null;      // 練習場にいるあいだだけ、課題の進み具合が入る
@@ -975,7 +987,7 @@ function foeName() { $('foe').firstChild.textContent = siege ? 'Enemy Army' : `$
 const ITEM_KEYS = { rec: ['hyoro', 'ume', 'hoshii'], gim: ['oil', 'flint', 'powder'] }, ALL = [...ITEM_KEYS.rec, ...ITEM_KEYS.gim], battleItems = () => fighterKind() === 'kuge' ? {} : Object.fromEntries(['rec', 'gim'].flatMap(k => ITEM_KEYS[k].map((n, i) => [n, choice[k][i]])).filter(e => e[1]));
 const bagCount = k => kindOf() === 'kuge' ? 0 : choice[k].reduce((a, b) => a + b, 0), foeItems = kind => { const k = S.holdOf(kind, true) / S.holdOf(kindOf(), true), n = q => Math.round(bagCount(q) * k); return kind === 'kuge' ? {} : kind === 'noumin' ? S.pack(Math.max(4, n('rec')), Math.max(2, n('gim')), Math.random) : S.pack(n('rec'), n('gim'), Math.random); };      // 敵も、こちらと同じ数だけ持つ。農民だけは2倍で、手ぶらでは来ない
 const owned = () => (siege ? [...ITEM_KEYS.rec, 'smoke'] : ALL).filter(k => fight.a.items[k] > 0);      // 銃撃戦の煙玉は、油のキーで投げる
-const hint = () => { rich($('hint'), siege ? ['Hold {attack} Stand up and aim', owned().length && '{hyoro ume hoshii oil} Items', '{swap} Switch weapon', aid && `{target} ${S.nextAim(sight, false) === 'off' ? 'Turn off lock-on' : 'Turn on lock-on'}`, 'Esc Pause'].filter(Boolean).join('\u2003') : [fight.a.kind === 'kuge' && '{waka0 waka1 waka2 waka3} Waka', fight.a.kind === 'kuge' && 'Hold {waka0 waka1 waka2 waka3} Repeat', fight.a.kind !== 'kuge' && owned().length && `{${ALL.join(' ')}} Items`, fight.a.kind === 'noumin' && '{rain torch dance oath} Rituals', fight.a.kind === 'ashigaru' && '{stone brace dash cheer} Tactics', fight.a.kind === 'samurai' && '{iai thrust roar firm} Martial Arts', aid && `{target} ${{ chief: 'Target general', off: 'Turn off lock-on', near: armed() ? 'Target nearest enemy' : 'Turn on lock-on' }[S.nextAim(sight, armed())]}`, 'Esc Pause', '{tune} Tuning'].filter(Boolean).join('\u2003')); };
+const hint = () => { rich($('hint'), siege ? ['Hold {attack} Stand up and aim', owned().length && '{hyoro ume hoshii oil} Items', '{swap} Switch weapon', aid && `{target} ${S.nextAim(sight, false) === 'off' ? 'Turn off lock-on' : 'Turn on lock-on'}`, 'Esc Pause'].filter(Boolean).join('\u2003') : ['{attack} Attack', '{guard} Guard', '{dodge} Dodge', fight.a.kind === 'kuge' && '{waka0 waka1 waka2 waka3} Waka', fight.a.kind === 'kuge' && 'Hold {waka0 waka1 waka2 waka3} Repeat', fight.a.kind !== 'kuge' && owned().length && `{${ALL.join(' ')}} Items`, fight.a.kind === 'noumin' && '{rain torch dance oath} Rituals', fight.a.kind === 'ashigaru' && '{stone brace dash cheer} Tactics', fight.a.kind === 'samurai' && '{iai thrust roar firm} Martial Arts', aid && `{target} ${{ chief: 'Target general', off: 'Turn off lock-on', near: armed() ? 'Target nearest enemy' : 'Turn on lock-on' }[S.nextAim(sight, armed())]}`, 'Esc Pause'].filter(Boolean).join('\u2003')); };
 let itemsKey = '';
 function hudItems() {
   const f = fight.a, l = owned(), on = f.state === 'use' ? f.using : f.itemQ, e = $('items'), id = l.map(k => k + f.items[k]).join();
@@ -983,7 +995,12 @@ function hudItems() {
   for (const s of e.querySelectorAll('[data-k]')) { const g = S.ITEMS[s.dataset.k], w = g.food ? f.foodT / 5 : s.dataset.k === 'flint' ? f.flintT / g.rest : 0; s.lastChild.style.width = S.clamp(w, 0, 1) * 100 + '%'; s.classList.toggle('on', s.dataset.k === on); s.classList.toggle('wait', w > 0); }
   if (f.hp + fight.b.hp !== hudHp) { hudHp = f.hp + fight.b.hp; hud(); }
 }
-let hudHp = 0;
+let hudHp = 0, lowSaid = false;
+// 体力が残り少なくなったら、回復のしかたを一度だけ知らせる。6割まで戻ったら、また知らせる
+function warnLow() {
+  const a = fight.a, k = a.hp / a.stats.hp; if (k > 0.6) lowSaid = false; if (lowSaid || drill || k > 0.35 || mode !== 'play' || !S.alive(a) || msgT > 0) return;
+  const food = a.foodT > 0 ? null : ITEM_KEYS.rec.find(n => a.items[n] > 0), how = food || (a.kind === 'noumin' && !a.rites.dance ? 'dance' : null); if (!how) return; lowSaid = true; say(food ? `Low HP! Press {${food}} to eat` : 'Low HP! Press {dance} to heal', 1.6);
+}
 function hudArms() { const e = $('arms'); e.textContent = ''; if (arms.length > 1) { for (const w of arms) put('span', w === (fight.a.swapTo || fight.a.weapon) ? 'on' : '', e, ARM[w].name); rich(put('small', '', e), '{swap} to switch'); } }
 function swap(n) { if (mode === 'play' && arms.length > 1) want.weapon = arms[(arms.indexOf(want.weapon || fight.a.swapTo || fight.a.weapon) + n + arms.length) % arms.length]; }      // 続けて押すと、その回数だけ先の武器へ
 let lastTime = 'sunset', whereT = 0;      // 時間帯は、合戦のたびにくじで引く（夜はない）
@@ -995,7 +1012,7 @@ function reset(fresh) {
   voiceK = PITCH[kind]; arms = siege ? ['gun', 'bow'] : drill ? ARMS[drill.kind] : battleArms(); fight = siege ? B.create(undefined, { kind, level, gap: siege.gap }) : drill ? D.field(drill, undefined, arms[0]) : S.createFight(undefined, { kind: fighterKind(), heavy: choice.weapons.length === 3, weapon: arms[0], items: streak?.items || battleItems() }, { kind, weapon: w, items: foeItems(kind) }, armyN, T.place(land.key)); if (streak) K.enter(streak, fight.a); foeName(); hudArmy(); itemsKey = '-'; $('aura').classList.remove('go'); thrownT = useK = 0; sight = {}; hint(); ai = S.brain(next ? next.level : level, drill ? undefined : S.kitOf(kind, w), true); lastB = 'idle'; look = { yaw: 0, pitch: -0.02 }; stop = slow = shake = endT = zoom = 0; camEnd = null; msgT = 0; whiffed = fled = false; clearPit(); land.pitch(true); if (siege) { land.siege(siege.gap, fight.solids); look.pitch = 0; } document.body.classList.toggle('siege', !!siege); watch = null; dropClouds(); crowd.reset(fight, T.place(land.key));
   for (const d of [me, foe]) { d.face.reset(); d.joy = 0; d.nod.set(0, 0, 0); d.nodV.set(0, 0, 0); }
   me.root.visible = foe.root.visible = true; me.shadowOnly(true); view.visible = true; for (const d of [me, foe]) { d.lean.set(0, 0, 0); d.leanV.set(0, 0, 0); }
-  want = { attack: false, dodge: false }; hud(); hudArms();
+  want = { attack: false, dodge: false }; hud(); hudArms(); blows = H.create(); lowSaid = false;
 }
 // 両軍の足軽の残り。陣笠の印で見せる
 function hudArmy() { for (const [id, team] of [['mine', 0], ['theirs', 1]]) { const e = $(id), n = fight.all.filter(f => !f.lead && f.team === team && S.alive(f)).length, l = siege ? Array(B.RULE.n).fill(0) : fight.all.filter(f => !f.lead && f.team === team); e.textContent = ''; e.classList.toggle('many', l.length > S.SIZE.row); l.forEach((_, i) => put('i', i < n ? '' : 'out', e)); if (l.length > S.SIZE.row) put('span', '', e, `${n}/${l.length}`); } }
@@ -1005,16 +1022,25 @@ const tagAt = V(0, 0, 0); function tag() {      // 敵の大将の頭の上に�
   const e = $('tag'), on = armed() && mode === 'play' && S.alive(fight.b), d = S.dist(fight.a, fight.b); if (!on || d < 2.6) { e.style.opacity = 0; return; }
   tagAt.set(fight.b.x, 2.25 + fight.b.y, fight.b.z).project(camera); const show = tagAt.z < 1 && Math.abs(tagAt.x) < 1.05; e.style.opacity = show ? S.clamp((d - 2.6) * 2, 0, 0.95) : 0; if (show) e.style.transform = `translate(${(tagAt.x + 1) / 2 * innerWidth}px,${(1 - tagAt.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
 function hud() { for (const [id, f] of [['me', fight.a], ['foe', fight.b]]) $(id).querySelector(':scope > div > i').style.width = (siege && id === 'foe' ? B.left(fight, 1) / B.RULE.n : Math.max(0, f.hp / f.stats.hp)) * 100 + '%'; $('me').querySelector('em').textContent = `HP ${Math.ceil(Math.max(0, fight.a.hp))} / ${fight.a.stats.hp}`; }
-function lock() { try { const p = canvas.requestPointerLock(); p?.catch?.(() => {}); } catch {} }
+// マウスを画面に閉じ込める。Esc で抜けた直後は、ブラウザが1秒あまり断るので、少し待って頼み直す
+function lock(left = 4) { try { const p = canvas.requestPointerLock(); p?.catch?.(() => { if (left) setTimeout(() => { if (mode === 'play' && !document.pointerLockElement && document.hasFocus()) lock(left - 1); }, 450); }); } catch {} }
 function start() { audio(); if (mode === 'over') { if (streak?.over) streak = newStreak(); reset(true); drum(); drum(0.35); drum(0.6, 1); say(siege ? 'Take aim!' : armyN ? 'Charge!' : streak ? `${bout()}!` : 'Let the duel begin!', 1.4); foe.face.act('yell', 0.7); if (armyN || siege) { SND.horn(); roar('cheer', RED); roar('cheer', BLUE); } } mode = 'play'; $('menu').hidden = true; $('tune').hidden = true; lock(); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; for (const k in key) key[k] = false; want = { attack: false, dodge: false }; screen(drill ? 'Practice' : 'Paused', streak ? `${bout()}. If you leave, your run ends.` : '', 'Resume'); }
+// 負けたときの助言。同じことを続けて言わない
+function tip() {
+  const a = fight.a, t = H.advice(blows, { food: ITEM_KEYS.rec.find(n => a.items[n] > 0), arts: a.kind === 'kuge' ? 'waka0 waka1 waka2 waka3' : S.artsOf(a.kind).join(' '), none: a.kind !== 'kuge' && !streak && !(bagCount('rec') + bagCount('gim')), army: armed(), war: !!siege }, lastTip); lastTip = t || lastTip; return t ? `Tip: ${t}\n` : '';
+}
+// 負けが続いたら1つ下、勝ちが続いたら1つ上の強さを勧める。銃撃戦は、この画面にいつも強さの選択がある
+function offer(won) {
+  row = H.streak(row, won); const to = siege || streak ? null : H.suggest(row, level), b = $('mLevel'); b.hidden = !to; if (to) { b.textContent = `Try ${LEVEL_ROW.find(l => l[0] === to)[1]}`; b.onclick = clacked(() => { setLevel(to); row = 0; start(); }); }
+}
 // 勝ち抜き戦の、1戦ごとの区切り
 function boutEnd(won) {
-  const n = K.RULE.n, again = 'Press {again} to start again from the first enemy'; if (!won) { streak.over = true; const { old } = streak; return screen('Defeat', `You beat ${streak.won} of ${n}\n${old ? `Your best before this run: ${old}\n` : ''}${again}`, 'Fight Again'); }
+  const n = K.RULE.n, again = 'Press {again} to start again from the first enemy'; if (!won) { streak.over = true; const { old } = streak; return screen('Defeat', `You beat ${streak.won} of ${n}\n${old ? `Your best before this run: ${old}\n` : ''}${tip()}${again}`, 'Fight Again'); }
   const was = K.now(streak).level, got = K.win(streak, fight.a); bestRun = Math.max(bestRun, streak.won); if (K.done(streak)) { streak.over = true; return screen('Ten in a Row!', `You beat all ${n} enemies\n${again}`, 'Fight Again'); }
   const e = K.now(streak); screen('Victory', `${streak.won} of ${n} beaten\nHP: ${streak.hp} / ${fight.a.stats.hp}${got > 0 ? ` (recovered ${got})` : ''}\nNext: ${nameOf(e.kind)} (${ARM[e.weapon].name}), ${STAGES.find(s => s.key === e.stage).name}\n${e.level !== was ? 'Enemies get stronger from here!\n' : ''}Press {again} to go on`, 'Next Fight');
 }
-function screen(t, sub, go) { $('mDrill').hidden = !drill; $('mSiege').hidden = !siege; $('mAgain').hidden = !drill && !siege; $('mPick').hidden = !!drill || !!siege; if (drill) showMoves(); if (siege) showSiege(); $('title').firstChild.textContent = t; rich($('sub'), sub); $('go').textContent = go; $('menu').hidden = false; }
+function screen(t, sub, go) { $('mLevel').hidden = true; $('mDrill').hidden = !drill; $('mSiege').hidden = !siege; $('mAgain').hidden = !drill && !siege; $('mPick').hidden = !!drill || !!siege; if (drill) showMoves(); if (siege) showSiege(); $('title').firstChild.textContent = t; rich($('sub'), sub); $('go').textContent = go; $('menu').hidden = false; }
 
 /* 足軽がからむ出来事。自分に関わるものは大将どうしと同じ手ごたえに、ほかは遠いほど控えめに見せる */
 const quiet = (d, k = 1) => k * Math.max(0, 1 - d / 13), bossId = id => id === 'player' || id === 'enemy';
@@ -1322,7 +1348,7 @@ function simulate(dt) {
     const ia = mode === 'play' ? { mx: hold('right') - hold('left'), mz: hold('forward') - hold('back'), yaw: look.yaw, jump: !!hold('jump'), pitch: look.pitch, pressed: want.attack || (held && fight.a.weapon === 'fan' && fight.a.state === 'idle'), released: S.WEAPONS[fight.a.weapon].shot ? !held : want.attack || fight.a.weapon === 'fan', guard: !!hold('guard'), dodge: want.dodge, weapon: want.weapon, item: want.item, spell: want.spell, held: [0, 1, 2, 3].find(k => hold('waka' + k)), rite: want.rite, combo: true } : {};
     want = { attack: false, dodge: false };
     if (siege) { B.step(fight, ia, DT); keepWatch(ia, DT); } else S.step(fight, ia, drill ? D.adversary(drill, fight, DT, ai) : S.think(ai, fight.b, fight.a, Math.random, DT, fight), DT);
-    const ev = fight.events.splice(0); for (const e of ev) { onEvent(e); if (drill) D.see(drill, fight, e); }
+    const ev = fight.events.splice(0); for (const e of ev) { H.see(blows, e, fight.all.find(f => f.id === (e.from || e.by))); onEvent(e); if (drill) D.see(drill, fight, e); }
     if (drill) for (const n of D.tick(drill, fight, ia, DT)) onDrill(n);
   }
   if (stop > 0) acc = 0;
@@ -1543,7 +1569,7 @@ function showArms() {
   const box = $('iArms'), list = SHELF[kindOf()]; box.textContent = ''; box.classList.toggle('one', list.length === 1);
   armCells = list.map(n => { const card = put('div', 'card pick', box), shot = put('div', 'shot', card), nm = put('div', 'info', card), ord = put('div', 'ord', card); put('b', '', nm, ARM[n].name); specs(nm, n); put('small', '', nm, TRAIT[n][0]); const z = put('button', '', nm, 'Look Closer'); z.onclick = e => { e.stopPropagation(); clack(); zoomArm = n; zoomTurn.x = zoomTurn.y = 0; $('zName').textContent = ARM[n].name; $('zText').textContent = ARM[n].text + ' Drag to rotate.'; $('zInfo').textContent = ''; specs($('zInfo'), n); put('p', '', $('zInfo'), TRAIT[n][1]); go('zoom'); };
     card.onclick = () => { const w = choice.weapons, i = w.indexOf(n); if (kindOf() === 'kuge') return; if (i >= 0) w.splice(i, 1); else if (w.length < 3) w.push(n); armMark(); }; return { n, card, shot, ord }; });
-  armMark();
+  for (const c of armCells) byKey(c.card, ARM[c.n].name); armMark();
 }
 function armMark() {
   const w = choice.weapons; for (const c of armCells) { c.card.classList.toggle('on', w.includes(c.n)); c.ord.textContent = kindOf() === 'kuge' ? '' : w.indexOf(c.n) + 1; } $('pItem').querySelector('.next').disabled = !w.length;
@@ -1557,7 +1583,8 @@ function showBag(key, box, sum) {
   const B = BAGS[key], max = () => S.holdOf(kindOf(), key === 'rec'), total = () => choice[key].reduce((a, b) => a + b, 0), rows = B.items.map((name, i) => { const d = put('div', '', $(box)); const l = put('div', '', d), b = put('b', '', l); keyTag('kbd', b, ITEM_KEYS[key][i]); b.append(name); put('small', '', l, B.text[i]); const s = put('span', '', d), m = put('button', '', s, '−'), o = put('output', '', s), p = put('button', '', s, '+'); m.setAttribute('aria-label', 'Remove one ' + name); p.setAttribute('aria-label', 'Add one ' + name); m.onclick = () => { choice[key][i]--; draw(); }; p.onclick = () => { choice[key][i]++; draw(); }; return { m, o, p, i }; });
   const songs = put('div', 'songs', $(box)), head = $(box).parentNode.firstElementChild, title = head.textContent, nums = key === 'rec' ? [0, 1] : [2, 3];      // 公家には、道具の代わりに和歌の一覧を出す
   for (const k of nums) { const t = put('h4', '', songs); keyTag('kbd', t, 'waka' + k); t.append(KEYS[k]); for (const s of S.SPELLS[k]) { const p = put('p', '', songs); p.style.setProperty('--c', WAKA_CSS[S.WAKA.indexOf(s)]); put('b', 'dot', p, s.name); put('span', '', p, s.note); } }
-  function draw() { const n = choice[key], off = kindOf() === 'kuge'; $(box).classList.toggle('off', off); rich(head, off ? `Waka {waka${nums[0]}} & {waka${nums[1]}}` : title); for (const r of rows) { r.o.textContent = off ? 0 : n[r.i]; r.m.disabled = off || !n[r.i]; r.p.disabled = off || total() >= max() || (B.one === r.i && n[r.i] > 0); } const e = $(sum); e.textContent = ''; if (off) return void e.append(key === 'rec' ? 'Kuge recite waka instead of using items.' : 'Each time you recite, the next poem comes up.'); put('b', '', e, `Total: ${total()}. `); e.append(`Up to ${max()}.${kindOf() === 'noumin' ? ' Noumin can carry twice as many as the others.' : ''}`); } bagDraws.push(draw); draw();
+  function draw() { const n = choice[key], off = kindOf() === 'kuge'; $(box).classList.toggle('off', off); rich(head, off ? `Waka {waka${nums[0]}} & {waka${nums[1]}}` : title); for (const r of rows) { r.o.textContent = off ? 0 : n[r.i]; r.m.disabled = off || !n[r.i]; r.p.disabled = off || total() >= max() || (B.one === r.i && n[r.i] > 0); } const e = $(sum); e.textContent = ''; if (off) return void e.append(key === 'rec' ? 'Kuge recite waka instead of using items.' : 'Each time you recite, the next poem comes up.'); { const q = put('span', 'quick', e), set = l => { choice[key] = l; draw(); }, std = kindOf() === 'noumin' ? HOE_BAG[key] : key === 'rec' ? [2, 1, 1] : [1, 1, 1]; for (const [name, l] of [['Recommended', std], ['Clear', [0, 0, 0]]]) { const b = put('button', '', q, name); b.disabled = choice[key].join() === l.join(); b.onclick = () => set([...l]); } }
+    put('b', '', e, `Total: ${total()}. `); e.append(`Up to ${max()}.${kindOf() === 'noumin' ? ' Noumin can carry twice as many as the others.' : ''}`); } bagDraws.push(draw); draw();
 }
 const CUSTOM = {      // 武芸・戦法・儀式の効き目と、もとになった戦い方や風習
   iai: ['Cuts everyone in front of you in one flash. It is wide, reaches twice as far as a normal cut, and works whatever weapon you are holding. It can be guarded or parried, and a miss leaves you wide open. Thrust has to wait ' + S.SHEATH + ' seconds after it', 'Warriors trained to draw and cut in a single motion (iai)'],
@@ -1587,7 +1614,7 @@ const guide = (() => {
         ['Fight', [['[Left click] [{attack}]', 'Attack', 'Keep going and your moves change'], ['Hold [{attack}]', 'Aim a bow or matchlock', 'Your view zooms in 2x. Release to shoot'], ['Hold [{guard}]', 'Guard', 'Press it just before a hit lands to parry, and you can strike back at once'], ['[{dodge}]', 'Dodge', 'You go the way you are moving, or backward if you are standing still'], ['[{swap}] [Mouse wheel]', 'Switch weapons', 'They come in the order you set in Item Select']]],
         ['Move and Look', [['[{forward left back right}]{arrows}', 'Move'], ['[{jump}]', 'Jump'], ['[Mouse]', 'Look around', 'When you stop moving it, your view turns to the nearest enemy in sight. You can turn this off in Setting'], ['[{target}]', 'Switch the lock-on', 'Nearest enemy, enemy general, or off. While it is off, your view moves only when you move it']]],
         ['Techniques', [['[{waka0 waka1 waka2 waka3}]', 'Kuge', 'Recite a waka. Keep holding to repeat it'], ['[{iai thrust roar firm}]', 'Samurai', 'Use a martial art'], ['[{stone brace dash cheer}]', 'Ashigaru', 'Use a tactic'], ['[{rain torch dance oath}]', 'Noumin', 'Perform a ritual']]],
-        ['Items and Menus', [['[{hyoro ume hoshii oil flint powder}]', 'Use an item right away', 'Thrown items land where you aim'], ['[Esc]', 'Pause', 'In the menus, go back one step']]],
+        ['Items and Menus', [['[{hyoro ume hoshii oil flint powder}]', 'Use an item right away', 'Thrown items land where you aim'], ['[Esc]', 'Pause', 'In the menus, go back one step'], ['[Enter]', 'Next, Start or Resume', 'Only in the menus']]],
       ]);
       tips(e, [['New here?', 'Choose Match, then Practice. Your adversary never falls, and you can try the controls one at a time.'], ['Change the keys', 'Open Setting and choose Change Keys. Your choice is saved in this browser.'], ['Keys that never change', 'Left click, the mouse wheel and Esc always stay the same.']]);
     }],
@@ -1596,7 +1623,7 @@ const guide = (() => {
       ['The two armies', 'Both have the same number of ashigaru with the same strength. They carry spears and move on their own.'],
       ['The enemy general', 'The general stays back at first, and shoots with a bow or matchlock if you keep running away. After using a technique or an item, the general waits a few seconds before the next one, and longer on Easy.'],
       ['Mind your allies', 'Your blades and arrows don’t hurt them, but fire and explosions do.'],
-      ['Choose your battle', 'In Match, One on One Fight is just you against one enemy (or ten in a row), and Battle adds ashigaru. In Setting you can change the number of ashigaru and pick the enemy’s class and weapon.'],
+      ['Choose your battle', 'In Match, One on One Fight is just you against one enemy (or ten in a row), and Battle adds ashigaru. You choose the enemy’s strength just before you start. In Setting you can change the number of ashigaru and pick the enemy’s class and weapon.'],
     ])],
     ['Attack and Guard', '', e => tips(e, [
       ['Your guard can break', 'It breaks if you block 3 times in a row, or just twice against a hoe. Dodge or parry instead.'], ['What you can’t guard', 'Fire, Thunder and matchlock shots go straight through a guard. Dodge them.'],
@@ -1656,6 +1683,7 @@ showBag('rec', 'iRec', 'iRecSum'); showBag('gim', 'iGim', 'iGimSum');
 
 /* 戦場 */
 const stageCards = STAGES.map((s, i) => { const col = put('div', 'col', $('sCards')), h = put('h3', '', col, s.id); put('small', '', h, s.name); const card = put('div', 'card pick', col), shot = put('div', 'shot', card), pic = put('canvas', '', shot); put('p', '', card, s.text); card.onclick = () => { choice.stage = i; stageMark(); if (!stageQ.length) setScene(s.key, s.thumb); }; return { card, shot, pic, drawn: 0 }; });
+stageCards.forEach((c, i) => byKey(c.card, STAGES[i].name));
 const STAGE_CAM = { plains: [4.6, 2.3, 9.4, -0.6, 1.2, -4], forest: [4.6, 2, 9.6, -0.8, 2.2, -4], castle: [3, 1.9, 7.2, -0.6, 5.2, -16], river: [0.6, 2.4, 7.4, 4.8, 0.7, -4], village: [4.2, 2.3, 7.4, -3.4, 1.5, -5] };
 let stageQ = [];      // これから絵を写し取るステージ。選んでいるものだけを動かして見せ、ほかは止まった絵にする
 const stageMark = () => stageCards.forEach((c, i) => { c.card.classList.toggle('on', i === choice.stage); c.pic.style.visibility = i === choice.stage && !stageQ.length ? 'hidden' : 'visible'; });
@@ -1669,17 +1697,23 @@ function stagePage(real) {
 }
 
 /* 最後の確認 */
+// 始める直前に、いまの身分で使うキーを並べる
+function showKeyHelp() {
+  const e = $('rKeys'), k = kindOf(), arts = S.artsOf(k), bag = k !== 'kuge' && bagCount('rec') + bagCount('gim') > 0; e.textContent = '';
+  for (const [name, ids, fix] of [['Move', ['forward', 'left', 'back', 'right']], ['Look', null, 'Mouse'], ['Attack', ['attack'], 'Left click'], ['Guard', ['guard']], ['Dodge', ['dodge']], k === 'kuge' ? ['Waka', ['waka0', 'waka1', 'waka2', 'waka3']] : [{ samurai: 'Martial Arts', ashigaru: 'Tactics', noumin: 'Rituals' }[k], arts], bag && ['Items', ALL], choice.weapons.length > 1 && k !== 'kuge' && ['Switch weapon', ['swap']], ['Pause', null, 'Esc']].filter(Boolean)) { const s = put('span', '', e); if (fix) put('kbd', '', s, fix); if (ids) keyTag('kbd', s, ...ids); s.append(name); }
+}
 function showReady() {
   $('rForm').hidden = !!armyN; pickRow('rForm', 'Format', [[false, 'Single Fight'], [true, 'Ten in a Row']], ten, v => { ten = v; showReady(); readyPage(); $('rForm').querySelector('.on').focus(); }); const all = ten && !armyN;
+  $('rLevel').hidden = all; pickRow('rLevel', 'Enemy strength', LEVEL_ROW, level, v => { setLevel(v); showReady(); $('rLevel').querySelector('.on').focus(); }); showKeyHelp();
   const w = choice.weapons, e = $('sum'), bag = k => BAGS[k].items.map((n, i) => choice[k][i] ? `${n} ×${choice[k][i]}`.replaceAll(' ', '\u00a0') : '').filter(Boolean), items = kindOf() === 'kuge' ? [] : [...bag('rec'), ...bag('gim')]; e.textContent = '';
-  put('div', '', e, [CAST[choice.sel].name, w.map(n => ARM[n].name).join(' → '), items.join(', '), all ? `${STAGES[choice.stage].name} first` : `${STAGES[choice.stage].name} (random time of day)`].filter(Boolean).join('\u2003/\u2003'));
+  put('div', '', e, [CAST[choice.sel].name, w.map(n => ARM[n].name).join(' → '), items.join(', '), all ? `${STAGES[choice.stage].name} first` : `${STAGES[choice.stage].name} (random time of day)`].filter(Boolean).map((s, i) => i === 2 ? s : s.replaceAll(' ', '\u00a0')).join('\u2003/\u2003'));
   if (all) { put('div', 'vs', e, 'Ten random enemies, stronger as you go. The stage changes every fight.'); put('div', 'vs', e, `After each win you recover ${K.RULE.heal * 100}% of your full HP. Items are not refilled.`); return; }
   const same = bagCount('rec') + bagCount('gim') > 0 && foeKind !== 'kuge'; put('div', 'vs', e, [armyN ? `Your ${armyN} ashigaru vs ${armyN} enemy ashigaru` : 'One on One Fight', `${armyN ? 'Enemy general' : 'Enemy'}: ${foeKind === 'any' ? 'Random' : nameOf(foeKind)}${foeArm === 'any' ? '' : ` (${ARM[foeArm].name})`}`, same && (foeKind === 'any' ? 'Enemy items match yours (Noumin carry twice as many)' : `Enemy carries ${{ 0.5: 'half as many', 1: 'as many', 2: 'twice as many' }[S.holdOf(foeKind, true) / S.holdOf(kindOf(), true)]} items as you`)].filter(Boolean).join('\u2003/\u2003'));
 }
 
 /* 遊び方の選択。pic: カードの絵（match フォルダー。ゲームの画面を写したもの）  pick: 選んだときに行うこと。無いものは、まだ遊べない */
 const MATCH = [
-  { name: 'Practice', text: 'Try the controls one at a time', pic: 'practice', pick: () => go('drill') },
+  { name: 'Practice', text: 'New here? Learn the controls one at a time', pic: 'practice', pick: () => go('drill') },
   { name: 'One on One Fight', text: 'Beat one enemy, or ten in a row', pic: 'duel', pick: () => { armyN = 0; go('chara'); } },
   { name: 'Battle', text: 'Lead your ashigaru and defeat the enemy general', pic: 'battle', pick: () => { armyN = armySize; go('chara'); } },
   { name: 'Boss', text: 'Coming Soon' },
@@ -1704,7 +1738,8 @@ function readyPage() {      // 選んだステージの用意ができるまで�
 function go(name) {
   asking = null; if (name === 'keys') showKeys(); if (name === 'explain') openGuide(guideAt);
   for (const k in PAGE) $(PAGE[k]).hidden = k !== name; $('menu').hidden = name !== 'pause'; $('tune').hidden = true; document.body.classList.toggle('menu', name !== 'pause');
-  if (name === 'pause') { mode = ended ? 'over' : 'pause'; ended = false; page = null; fullView(); return; }
+  if (name === 'setting') { $('vol').value = FEEL.volume; $('volV').textContent = FEEL.volume.toFixed(2); }      // 調整パネルで変えた音量を、こちらにも映す
+  if (name === 'pause') { if (siege) showSiege(); if (drill) showMoves(); mode = ended ? 'over' : 'pause'; ended = false; page = null; fullView(); return; }
   if (FLOW.includes(name) || name in prep) { drill = siege = streak = null; ended = false; } if ((name === 'explain' || name === 'setting') && page !== 'keys') { origin = page || 'pause'; ended = mode === 'over'; } const was = mode; page = name; mode = name === 'title' ? 'menu' : 'page';
   if (origin !== 'pause' || !['explain', 'setting', 'keys'].includes(name)) { if (was !== 'menu' && was !== 'page') { reset(); origin = 'title'; } }
   if (name === 'title') openTitle(); else fadeOut(0); if (name in prep) { prepKey = ''; showPrep(); prepPage(0, true); }
@@ -1854,7 +1889,7 @@ function frame(real) {
   const a = fight.a, b = fight.b;
   if (a.state !== 'dead' || !dolls.length) me.update(a, dt, clock); if (b.state !== 'dead' || !dolls.length) foe.update(b, dt, clock);
   if (dolls.length && fight.winner === 'enemy' && a.state === 'dead') foe.joy = Math.min(1, foe.joy + dt * 2.5);
-  effects(dt); gauge(); hudItems(); hudSpells(); aural(dt); drawDrill(); if (warm && ++warmN > 4) { scene.remove(warm); warm = null; }
+  effects(dt); gauge(); hudItems(); warnLow(); hudSpells(); aural(dt); drawDrill(); if (warm && ++warmN > 4) { scene.remove(warm); warm = null; }
   if (a.state !== lastA) { if (a.state === 'ready' && a.dir === 'shoot') a.weapon === 'bow' ? SND.draw() : a.weapon === 'gun' && SND.fuse(); lastA = a.state; }
   if (mode === 'play' && !siege && b.state === 'ready' && b.dir === 'shoot') {      // 敵に狙われたとき。放つ前に、文字・音・火花で知らせる
     if (lastB !== 'ready' && (!armed() || ai.mark === 'player')) { if (b.weapon !== 'fan') { say('You’re being targeted!', 0.8); b.weapon === 'bow' ? SND.draw() : SND.fuse(); } }
@@ -1895,7 +1930,7 @@ function frame(real) {
 
   // 表示
   whereT -= real; $('where').style.opacity = mode === 'play' ? S.clamp(whereT, 0, 1) : 0; msgT -= real; $('msg').style.opacity = S.clamp(msgT * 4, 0, 1); const hu = $('hurt').style; if (+hu.opacity > 0) hu.opacity = Math.max(0, hu.opacity - real * 2.2);
-  if (mode === 'end') { endT += real; if (endT > 3.1) { mode = 'over'; document.exitPointerLock?.(); const won = fight.winner === 'player'; if (streak) boutEnd(won); else screen(won ? 'Victory' : 'Defeat', `${siege ? `Enemies you defeated: ${a.downs}. Allies left: ${B.left(fight, 0)}. ` : armed() ? `Ashigaru defeated: ${a.downs}. ` : ''}Hits landed: ${a.hits}. Hits taken: ${a.taken}. Press {again} for a quick rematch.`, 'Fight Again'); } }
+  if (mode === 'end') { endT += real; if (endT > 3.1) { mode = 'over'; document.exitPointerLock?.(); const won = fight.winner === 'player'; if (streak) boutEnd(won); else { screen(won ? 'Victory' : 'Defeat', `${siege ? `Enemies you defeated: ${a.downs}. Allies left: ${B.left(fight, 0)}. ` : armed() ? `Ashigaru defeated: ${a.downs}. ` : ''}Hits landed: ${a.hits}. Hits taken: ${a.taken}.\n${won ? '' : tip()}Press {again} for a quick rematch`, 'Fight Again'); offer(won); } } }
   else if (mode === 'over') endT += real;
   if (master) master.gain.value = mode === 'pause' ? 0 : FEEL.volume;
   if (odd = !odd) { land.aimSun(a.x, a.z); renderer.shadowMap.needsUpdate = true; }      // 影は2コマに1回。見た目は変わらず、かなり軽くなる
@@ -1906,7 +1941,7 @@ function frame(real) {
 // 1つの操作を始める。行ったら true を返す
 function act(id) {
   if (id === 'again') { if (mode !== 'over') return false; clack(); start(); return true; }
-  if (id === 'tune') { if (!['play', 'pause', 'over'].includes(mode) || page !== null) return false; const open = $('tune').hidden; if (open) { document.exitPointerLock?.(); pause(); } $('tune').hidden = !open; return true; }
+  if (id === 'tune') { if (!['play', 'pause', 'over'].includes(mode) || page !== null) return false; const open = $('tune').hidden; if (open) { document.exitPointerLock?.(); pause(); } if (open) tune(); $('tune').hidden = !open; return true; }
   if (mode !== 'play') return false;
   if (id === 'attack') want.attack = true;      // マウスのほかにキーがあるのは、タッチパッドでは、キーを押している間のタップを Windows が無視するため
   else if (id === 'dodge') want.dodge = true; else if (id === 'swap') swap(1);
@@ -1916,6 +1951,15 @@ function act(id) {
   else if (id === 'skip' && drill) { D.skip(drill); noise('bandpass', 1800, 1400, 0.03, 0.12, 3); }
   return true;
 }
+// 何も選んでいないときに Enter を押すと、その画面のいちばん大事なボタンを押す
+const mainButton = () => mode === 'menu' ? $('toMatch') : mode === 'page' ? document.querySelector('.page:not([hidden]) :is(.next, #fire)') : !$('menu').hidden ? $('go') : null;
+// 左右の矢印で、身分とステージを選ぶ
+function turnKey(code) {
+  const way = { ArrowLeft: -1, ArrowRight: 1 }[code]; if (!way || !['chara', 'stage'].includes(page)) return false; const l = page === 'chara' ? names : stageCards.map(c => c.card), i = S.clamp((page === 'chara' ? choice.sel : choice.stage) + way, 0, l.length - 1);
+  l[i].click(); document.activeElement?.blur(); return true;
+}
+// クリックで選ぶカードを、キーボードでも選べるようにする
+function byKey(card, name) { card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-label', name); card.addEventListener('keydown', e => { if (e.target !== card || e.repeat || !['Enter', 'Space'].includes(e.code)) return; e.preventDefault(); e.stopPropagation(); card.click(); }); }
 // 押したキー（マウスの中・右ボタンも同じ）を、割り当てた操作に替える
 function press(code, e) { const l = key[code] = Kb.ids(binds, code, fight ? fight.a.kind : 'samurai'); if (l.map(act).some(Boolean)) e.preventDefault(); }
 addEventListener('keydown', e => {
@@ -1924,10 +1968,12 @@ addEventListener('keydown', e => {
   if (e.repeat) { if (mode === 'play' && !e.ctrlKey && !e.metaKey) e.preventDefault(); return; }
   if (page === 'match' && mode === 'page' && matchKey(e.code)) return e.preventDefault();
   if (page === 'explain' && mode === 'page' && guideKey(e.code)) return e.preventDefault();
-  if (e.code === 'Escape' && mode === 'page') clacked(back)();
+  if (e.code === 'Escape' && mode === 'page') clacked(back)(); else if (e.code === 'Escape') pause();      // マウスを閉じ込められなかったときも、Esc で止められるように
+  if (mode === 'page' && turnKey(e.code)) return e.preventDefault();
+  if (e.code === 'Enter' && document.activeElement === document.body) { const b = mainButton(); if (b && !b.disabled) { b.click(); return e.preventDefault(); } }
   if (!(e.altKey && e.code === 'Tab')) press(e.code, e); });
 addEventListener('keyup', e => { key[e.code] = false; if (refocus) { e.preventDefault(); $('keyCols').querySelector(`[data-id="${refocus}"]`)?.focus(); refocus = null; } });
-addEventListener('blur', pause);
+addEventListener('blur', () => { for (const k in key) key[k] = false; pause(); });      // 窓を離れている間に離したキーは、知らせが来ない。押したままにしない
 let wheelAt = 0; addEventListener('wheel', e => { if (mode !== 'play' || Math.abs(e.deltaY) < 4 || clock - wheelAt < 0.3) return; wheelAt = clock; swap(e.deltaY > 0 ? 1 : -1); });
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
@@ -1973,8 +2019,8 @@ function showFoe() {
   pickRow('foeArms', 'Enemy weapon', list.length === 1 ? [['any', ARM[list[0]].name]] : [any, ...list.map(w => [w, ARM[w].name])], foeArm, v => { foeArm = v; }, foeKind === 'any' ? 'Choose a class to pick a weapon' : '');
 }
 showFoe(); showAid();
-$('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; ai && !streak && (ai.lv = S.LEVELS[l]); for (const b of $('levels').children) b.classList.toggle('on', b === e.target); };
-$('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting'));
+$('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; row = 0; $('mLevel').hidden = true; ai && !streak && (ai.lv = S.LEVELS[l]); if (siege) fight.level = B.LEVELS[l]; for (const b of $('levels').children) b.classList.toggle('on', b === e.target); };
+$('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting')); $('mExplain').onclick = clacked(() => go('explain')); $('pcOnly').hidden = !matchMedia('(any-pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = clacked(() => go(b.dataset.go));
 for (const b of document.querySelectorAll('.back')) b.onclick = clacked(back); for (const b of document.querySelectorAll('.next:not(.begin)')) b.onclick = clacked(() => go(FLOW[FLOW.indexOf(page) + 1]));
 $('zShot').onmousedown = e => { spin = { x: e.clientX, y: e.clientY, moved: 0 }; };
@@ -1982,6 +2028,7 @@ addEventListener('mousemove', e => { if (!spin) return; const dx = e.clientX - s
 addEventListener('mouseup', () => setTimeout(() => { spin = null; }));
 $('vol').oninput = e => { FEEL.volume = +e.target.value; $('volV').textContent = FEEL.volume.toFixed(2); };
 const BASE_SENS = 0.0022;      // つまみの 1.00 にあたる速さ
+$('vol').onchange = () => clack();      // 決めた大きさで鳴らして、確かめられるように
 $('sens').oninput = e => { FEEL.sens = BASE_SENS * e.target.value; $('sensV').textContent = (+e.target.value).toFixed(2); };
 
 const SL = [[C, 'dodgeSpeed', 'Dodge speed (m/s)', 5, 20, 0.5], [C, 'dodgeSafe', 'Safe time while dodging (s)', 0, 0.28, 0.01], [C, 'dodgeRest', 'Time between dodges (s)', 0.3, 2, 0.05], [C, 'windup', 'Shortest wind-up (s)', 0.04, 0.4, 0.01], [C, 'strike', 'Swing time (s)', 0.08, 0.4, 0.01], [C, 'recover', 'Recovery after a swing (s)', 0.1, 0.8, 0.02], [C, 'reach', 'Katana reach (m)', 1.2, 3, 0.05], [C, 'power', 'Katana power', 4, 40, 1], [FEEL, 'hitstop', 'Pause on hit (s)', 0, 0.2, 0.01], [FEEL, 'shake', 'Screen shake', 0, 3, 0.1], [FEEL, 'volume', 'Volume', 0, 1, 0.05]];
