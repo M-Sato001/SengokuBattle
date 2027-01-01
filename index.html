@@ -24,7 +24,7 @@
   .bar .men { margin:7px 0 0; display:flex; gap:5px; justify-content:center; } #me .men { display:inline-flex; margin:0 0 0 2px; } .bar .men i { width:20px; height:9px; background:#c8463a; clip-path:polygon(50% 0,100% 100%,0 100%); transition:none; } #me .men i { background:#6fa3dc; } #foe .men i.out, #me .men i.out { background:#fff3; } .bar .men.many { gap:3px; align-items:center; } .bar .men.many i { width:8px; } .bar .men.many span { margin-left:6px; font-size:14px; line-height:9px; font-variant-numeric:tabular-nums; }
   var { font-style:normal; white-space:nowrap; } var[data-key="arrowsToo"] { white-space:normal; }      /* 文の中に出すキーの名前 */
   .dot::before { content:''; display:inline-block; width:.62em; height:.62em; margin-right:.55em; border-radius:2px; background:var(--c); }
-  #pSetting .plain .row > small { font-size:.85em; } #armies .step { width:2.4em; padding-left:0; padding-right:0; text-align:center; } #armies input { width:min(260px,22vw); } #armies output { min-width:1.6em; } #pSetting .plain .row { margin-top:0; margin-bottom:0; padding-top:8px; padding-bottom:8px; }
+  #pSetting .plain .row > small { font-size:.85em; } #pSetting output { min-width:2.4em; } #pSetting .plain button.reset { padding:0 .8em; font-size:.85em; line-height:1.6; } #pSetting .plain button.reset:disabled { visibility:hidden; } #armies .step { width:2.4em; padding-left:0; padding-right:0; text-align:center; } #armies input { width:min(260px,22vw); } #armies output { min-width:1.6em; } #pSetting .plain .row { margin-top:0; margin-bottom:0; padding-top:8px; padding-bottom:8px; }
   #aim { z-index:2; left:0; top:0; width:20px; height:13px; background:#fff; clip-path:polygon(0 0,50% 38%,100% 0,50% 100%); opacity:0; } #tag.on { background:#e8402c; box-shadow:0 0 0 2px #fff; }
   #tag { z-index:3; left:0; top:0; padding:1px 9px 2px; font-size:15px; font-weight:700; background:var(--red); border:1px solid #fff; border-radius:3px; opacity:0; } #tag::after { content:''; position:absolute; left:50%; top:100%; transform:translateX(-50%); border:5px solid transparent; border-top-color:#fff; }
   #arms { display:flex; gap:7px; font-size:12px; text-shadow:0 1px 3px #000; } #arms span { padding:3px 9px; border:1px solid #fff4; border-radius:4px; background:#000a; } #arms .on { border-color:#fff; background:#6e6a68; box-shadow:0 0 0 1px #fff; font-weight:700; } #arms small { align-self:center; font-size:11px; } #arms:empty { display:none; }
@@ -194,14 +194,14 @@ a{color:#fff}
 <div class="page prep" id="pDrill" hidden><h2>Practice</h2><div class="rows"><p>Try the controls one at a time, at your own pace. Your adversary never falls.</p><div class="row" id="tKinds"></div><div class="row" id="tFoes"></div><div class="row" id="tMoves"></div></div><button class="back">Back</button><button class="next begin" id="fireDrill">Start</button></div>
 <div class="page" id="pZoom" hidden><h2 id="zName"></h2><div class="shot" id="zShot"></div><div id="zInfo"></div><p id="zText"></p><button class="back">Back</button></div>
 <div class="page" id="pExplain" hidden><h2>Explain</h2><nav id="gList"></nav><div id="gBody"></div><button class="back">Back</button></div>
-<div class="page" id="pSetting" hidden><h2>Setting</h2><div class="plain">
+<div class="page" id="pSetting" hidden><h2>Setting<small id="setNote"></small></h2><div class="plain">
   <div class="row" id="levels"><b>Enemy strength</b><button data-l="easy">Easy</button><button data-l="normal" class="on">Normal</button><button data-l="hard">Hard</button></div>
   <div class="row" id="armies"></div>
   <div class="row" id="foeKinds"></div>
   <div class="row" id="foeArms"></div>
   <div class="row" id="aids"></div>
-  <label class="row"><b>Mouse sensitivity</b><input type="range" id="sens" min="0.2" max="3" step="0.05" value="1.8"><output id="sensV">1.80</output></label>
-  <label class="row"><b>Volume</b><input type="range" id="vol" min="0" max="1" step="0.05" value="0.6"><output id="volV">0.60</output></label>
+  <label class="row"><b>Mouse sensitivity</b><input type="range" id="sens" min="0.2" max="3" step="0.05" value="1.8"><output id="sensV">1.80</output><button type="button" class="reset" id="sensR">Reset</button></label>
+  <label class="row"><b>Volume</b><input type="range" id="vol" min="0" max="1" step="0.05" value="0.6"><output id="volV">0.60</output><button type="button" class="reset" id="volR">Reset</button></label>
   <div class="row"><b>Key bindings</b><button data-go="keys">Change Keys</button><small>Choose the key for each action</small></div>
 </div><button class="back">Back</button></div>
 <div class="page" id="pKeys" hidden><h2>Key Bindings<small>Click a key, then press the new one</small></h2><div class="keys" id="keyCols"></div><button class="back">Back</button><div id="keyMsg" role="status"></div><button id="keyReset">Reset to Defaults</button></div>
@@ -216,6 +216,7 @@ a{color:#fff}
 
 <script src="sim.js"></script>
 <script src="keys.js"></script>
+<script src="prefs.js"></script>
 <script src="drill.js"></script>
 <script src="volley.js"></script>
 <script src="streak.js"></script>
@@ -243,7 +244,7 @@ const S = window.Sim, C = S.CFG, $ = id => document.getElementById(id), V = (x, 
 const RAD = Math.PI / 180;
 const FEEL = { sens: 0.0022 * 1.8, hitstop: 0.05, shake: 1, volume: 0.6 };
 /* キーの割り当て（計算は keys.js）。画面に出すキーの名前には data-key が付いていて、割り当てを変えると relabel() がまとめて書き直す。
-   割り当てだけは、遊ぶ人のブラウザの中（localStorage）に保存する。ほかの設定や戦績は保存しない */
+   割り当てと、感度・音量・敵の強さ（prefs.js）だけは、遊ぶ人のブラウザの中（localStorage）に保存する。ほかの設定や戦績は保存しない */
 const Kb = window.Keys, SAVED = 'sengoku-battle.keys', binds = Kb.unpack((() => { try { return localStorage.getItem(SAVED); } catch { return null; } })());
 function saveKeys() { try { const s = Kb.pack(binds); if (s) localStorage.setItem(SAVED, s); else localStorage.removeItem(SAVED); return true; } catch { return false; } }      // 保存を禁じているブラウザでは、開いている間だけ有効
 let asking = null;      // asking: いま新しいキーを待っている操作
@@ -1616,7 +1617,7 @@ const guide = (() => {
         ['Techniques', [['[{waka0 waka1 waka2 waka3}]', 'Kuge', 'Recite a waka. Keep holding to repeat it'], ['[{iai thrust roar firm}]', 'Samurai', 'Use a martial art'], ['[{stone brace dash cheer}]', 'Ashigaru', 'Use a tactic'], ['[{rain torch dance oath}]', 'Noumin', 'Perform a ritual']]],
         ['Items and Menus', [['[{hyoro ume hoshii oil flint powder}]', 'Use an item right away', 'Thrown items land where you aim'], ['[Esc]', 'Pause', 'In the menus, go back one step'], ['[Enter]', 'Next, Start or Resume', 'Only in the menus']]],
       ]);
-      tips(e, [['New here?', 'Choose Match, then Practice. Your adversary never falls, and you can try the controls one at a time.'], ['Change the keys', 'Open Setting and choose Change Keys. Your choice is saved in this browser.'], ['Keys that never change', 'Left click, the mouse wheel and Esc always stay the same.']]);
+      tips(e, [['New here?', 'Choose Match, then Practice. Your adversary never falls, and you can try the controls one at a time.'], ['Change the keys', 'Open Setting and choose Change Keys. Your keys, sensitivity, volume and enemy strength are saved in this browser.'], ['Keys that never change', 'Left click, the mouse wheel and Esc always stay the same.']]);
     }],
     ['How to Win', '', e => tips(e, [
       ['Victory', 'Defeat the enemy general and you win on the spot, however many ashigaru are left.'], ['Defeat', 'If you fall, you lose.'],
@@ -1738,7 +1739,7 @@ function readyPage() {      // 選んだステージの用意ができるまで�
 function go(name) {
   asking = null; if (name === 'keys') showKeys(); if (name === 'explain') openGuide(guideAt);
   for (const k in PAGE) $(PAGE[k]).hidden = k !== name; $('menu').hidden = name !== 'pause'; $('tune').hidden = true; document.body.classList.toggle('menu', name !== 'pause');
-  if (name === 'setting') { $('vol').value = FEEL.volume; $('volV').textContent = FEEL.volume.toFixed(2); }      // 調整パネルで変えた音量を、こちらにも映す
+  if (name === 'setting') { setVol(FEEL.volume); }      // 調整パネルで変えた音量を、こちらにも映す
   if (name === 'pause') { if (siege) showSiege(); if (drill) showMoves(); mode = ended ? 'over' : 'pause'; ended = false; page = null; fullView(); return; }
   if (FLOW.includes(name) || name in prep) { drill = siege = streak = null; ended = false; } if ((name === 'explain' || name === 'setting') && page !== 'keys') { origin = page || 'pause'; ended = mode === 'over'; } const was = mode; page = name; mode = name === 'title' ? 'menu' : 'page';
   if (origin !== 'pause' || !['explain', 'setting', 'keys'].includes(name)) { if (was !== 'menu' && was !== 'page') { reset(); origin = 'title'; } }
@@ -2019,23 +2020,31 @@ function showFoe() {
   pickRow('foeArms', 'Enemy weapon', list.length === 1 ? [['any', ARM[list[0]].name]] : [any, ...list.map(w => [w, ARM[w].name])], foeArm, v => { foeArm = v; }, foeKind === 'any' ? 'Choose a class to pick a weapon' : '');
 }
 showFoe(); showAid();
-$('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; row = 0; $('mLevel').hidden = true; ai && !streak && (ai.lv = S.LEVELS[l]); if (siege) fight.level = B.LEVELS[l]; for (const b of $('levels').children) b.classList.toggle('on', b === e.target); };
+$('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; row = 0; $('mLevel').hidden = true; ai && !streak && (ai.lv = S.LEVELS[l]); if (siege) fight.level = B.LEVELS[l]; for (const b of $('levels').children) b.classList.toggle('on', b === e.target); keep(); };
 $('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting')); $('mExplain').onclick = clacked(() => go('explain')); $('pcOnly').hidden = !matchMedia('(any-pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = clacked(() => go(b.dataset.go));
 for (const b of document.querySelectorAll('.back')) b.onclick = clacked(back); for (const b of document.querySelectorAll('.next:not(.begin)')) b.onclick = clacked(() => go(FLOW[FLOW.indexOf(page) + 1]));
 $('zShot').onmousedown = e => { spin = { x: e.clientX, y: e.clientY, moved: 0 }; };
 addEventListener('mousemove', e => { if (!spin) return; const dx = e.clientX - spin.x, dy = e.clientY - spin.y; spin.x = e.clientX; spin.y = e.clientY; spin.moved += Math.abs(dx); if (page === 'zoom') { zoomTurn.y += dx * 0.01; zoomTurn.x = S.clamp(zoomTurn.x + dy * 0.01, -1.4, 1.4); } else if (spin.to) spin.to.yaw += dx * 0.01; });
 addEventListener('mouseup', () => setTimeout(() => { spin = null; }));
-$('vol').oninput = e => { FEEL.volume = +e.target.value; $('volV').textContent = FEEL.volume.toFixed(2); };
 const BASE_SENS = 0.0022;      // つまみの 1.00 にあたる速さ
-$('vol').onchange = () => clack();      // 決めた大きさで鳴らして、確かめられるように
-$('sens').oninput = e => { FEEL.sens = BASE_SENS * e.target.value; $('sensV').textContent = (+e.target.value).toFixed(2); };
+function setSens(v) { FEEL.sens = BASE_SENS * v; $('sens').value = v; $('sensV').textContent = v.toFixed(2); $('sensR').disabled = v === P0.sens; }
+function setVol(v) { FEEL.volume = v; $('vol').value = v; $('volV').textContent = v.toFixed(2); $('volR').disabled = v === P0.volume; }
+/* 感度・音量・敵の強さは、次に開いたときも残す。つまみは、動かし終わったときに保存する */
+const KEPT = 'sengoku-battle.settings', P0 = window.Prefs.create();
+function keep() {
+  let ok = true; try { const s = window.Prefs.pack({ sens: +$('sens').value, volume: FEEL.volume, level }); if (s) localStorage.setItem(KEPT, s); else localStorage.removeItem(KEPT); } catch { ok = false; }      // 保存を禁じているブラウザでは、開いている間だけ有効
+  $('setNote').textContent = ok ? 'Mouse sensitivity, volume and enemy strength are saved in this browser' : 'This browser doesn’t allow saving, so changes last until you close the page';
+}
+$('vol').oninput = e => setVol(+e.target.value); $('vol').onchange = () => { clack(); keep(); };      // 決めた大きさで鳴らして、確かめられるように
+$('sens').oninput = e => setSens(+e.target.value); $('sens').onchange = keep; $('sensR').onclick = () => { setSens(P0.sens); keep(); }; $('volR').onclick = () => { setVol(P0.volume); clack(); keep(); };
 
 const SL = [[C, 'dodgeSpeed', 'Dodge speed (m/s)', 5, 20, 0.5], [C, 'dodgeSafe', 'Safe time while dodging (s)', 0, 0.28, 0.01], [C, 'dodgeRest', 'Time between dodges (s)', 0.3, 2, 0.05], [C, 'windup', 'Shortest wind-up (s)', 0.04, 0.4, 0.01], [C, 'strike', 'Swing time (s)', 0.08, 0.4, 0.01], [C, 'recover', 'Recovery after a swing (s)', 0.1, 0.8, 0.02], [C, 'reach', 'Katana reach (m)', 1.2, 3, 0.05], [C, 'power', 'Katana power', 4, 40, 1], [FEEL, 'hitstop', 'Pause on hit (s)', 0, 0.2, 0.01], [FEEL, 'shake', 'Screen shake', 0, 3, 0.1], [FEEL, 'volume', 'Volume', 0, 1, 0.05]];
 const init = SL.map(([o, k]) => o[k]);
-function tune() { $('tune').innerHTML = '<b>Tuning</b>'; for (const [o, k, name, lo, hi, st] of SL) { const l = document.createElement('label'), v = document.createElement('span'), i = document.createElement('input'); Object.assign(i, { type: 'range', min: lo, max: hi, step: st, value: o[k] }); v.textContent = +o[k].toFixed(4); i.oninput = () => { o[k] = +i.value; v.textContent = i.value; if (k === 'windup' && fight?.a.weapon === 'katana') fight.a.windup = o[k]; }; l.append(name, v, i); $('tune').append(l); }
-  const b = document.createElement('button'); b.textContent = 'Reset'; b.onclick = () => { SL.forEach(([o, k], i) => o[k] = init[i]); fight.a.windup = C.windup; tune(); }; $('tune').append(b); }
+function tune() { $('tune').innerHTML = '<b>Tuning</b>'; for (const [o, k, name, lo, hi, st] of SL) { const l = document.createElement('label'), v = document.createElement('span'), i = document.createElement('input'); Object.assign(i, { type: 'range', min: lo, max: hi, step: st, value: o[k] }); v.textContent = +o[k].toFixed(4); i.oninput = () => { o[k] = +i.value; v.textContent = i.value; if (k === 'volume') keep(); if (k === 'windup' && fight?.a.weapon === 'katana') fight.a.windup = o[k]; }; l.append(name, v, i); $('tune').append(l); }
+  const b = document.createElement('button'); b.textContent = 'Reset'; b.onclick = () => { SL.forEach(([o, k], i) => o[k] = init[i]); fight.a.windup = C.windup; keep(); tune(); }; $('tune').append(b); }
 
+{ const p = window.Prefs.unpack((() => { try { return localStorage.getItem(KEPT); } catch { return null; } })()); setSens(p.sens); setVol(p.volume); setLevel(p.level); }      // 前に開いたときの設定を戻す
 tune(); relabel(); go('title');
 let last = performance.now();
 renderer.setAnimationLoop(t => { watchSpeed(t - last); preparing = false; const d = S.clamp((t - last) / 1000, 0, 0.05); last = t; frame(d); });
