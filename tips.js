@@ -26,7 +26,7 @@
     torch: 'Torch Rite burns everyone nearby. Back away, or hit them before they finish.', stone: 'Pebbles can be guarded with {guard}.', feat: 'Martial arts can be guarded or dodged. Watch for the warning on the screen.',
     crew: 'Ashigaru hurt you the most. Fight next to your allies so you aren’t surrounded.',
   }, MELEE = ['katana', 'spear', 'hoe', 'sickle', 'crew', 'feat', 'bow'];
-  const WAR = ['Let go of {attack} to crouch behind your wall. Stand up only to shoot.', 'If your wall breaks, move behind another one.', 'Throw a Smoke Ball with {oil}. Enemies can’t aim at you through the smoke.'];
+  const WAR = ['Press {guard} to get down without shooting when they aim at you.', 'Stay down during an enemy volley, then shoot back while they reload.', 'If your cover breaks, move behind another one.', 'Throw a Smoke Ball with {oil}. Enemies can’t aim at you through the smoke.'];
   /* いちばん役に立ちそうな助言を1つ選ぶ。基本（守る・食べる・技を使う）をしていなければそれを先に、できていれば、傷のもとに合わせる
      o: { food: まだ持っている食べ物の操作名, arts: 技のキー, none: 道具を1つも持たずに来た, army: 足軽がいる, war: 銃撃戦 }  old: 続けて同じことを言わないよう、直前に出した助言 */
   function advice(r, o = {}, old) {

@@ -49,7 +49,7 @@
   .fx { display:flex; gap:6px; font-size:14px; line-height:1.4; text-shadow:0 1px 2px #000; } .fx span { position:relative; overflow:hidden; padding:1px 9px 4px; border-radius:3px; background:#1f5a34e0; white-space:nowrap; } .fx .bad { background:#7a2320e0; } .fx i { position:absolute; left:0; bottom:0; height:3px; background:#fffc; } #fxMe { position:absolute; left:calc(100% + 12px); bottom:0; margin:0; font-size:12px; } #low:has(#arms:empty) #fxMe { bottom:30px; } #foe .fx { justify-content:center; margin:8px 0 0; } :is(#foe,#me) .fx i { width:0; height:3px; background:#fffc; transition:none; }
   #aura { inset:0; opacity:0; box-shadow:inset 0 0 150px 30px var(--c); } #aura.go { animation:aura 1.1s forwards; } @keyframes aura { 0% { opacity:0; } 18% { opacity:.75; } 100% { opacity:0; } } #haze { inset:0; opacity:0; box-shadow:inset 0 0 190px 70px #dfe5f0; transition:opacity .5s; }
   #hint { right:28px; bottom:24px; font-size:13px; text-shadow:0 1px 3px #000; }
-  .siege #gauge { top:calc(50% + 92px); } #mark { left:50%; top:50%; width:46px; height:46px; margin:-23px; opacity:0; filter:drop-shadow(0 0 2px #000); } #mark path { stroke:#fff; stroke-width:4; stroke-linecap:round; } #mark.down path { stroke:#ff3b2e; stroke-width:5; } #mark.go { animation:mark .7s ease-out; } @keyframes mark { 0% { opacity:0; transform:scale(1.7); } 18% { opacity:1; transform:scale(1); } 65% { opacity:1; } 100% { opacity:0; } }      /* 銃撃戦で、撃った弾が当たった印。倒したときは赤 */
+  .siege #gauge { top:calc(50% + 92px); } #danger { left:50%; top:calc(50% + 138px); transform:translateX(-50%); padding:.28em .9em; font-size:19px; font-weight:700; white-space:nowrap; background:#b3261ee0; border-radius:4px; opacity:0; } #danger.on { opacity:1; } #mark { left:50%; top:50%; width:46px; height:46px; margin:-23px; opacity:0; filter:drop-shadow(0 0 2px #000); } #mark path { stroke:#fff; stroke-width:4; stroke-linecap:round; } #mark.down path { stroke:#ff3b2e; stroke-width:5; } #mark.go { animation:mark .7s ease-out; } @keyframes mark { 0% { opacity:0; transform:scale(1.7); } 18% { opacity:1; transform:scale(1); } 65% { opacity:1; } 100% { opacity:0; } }      /* 銃撃戦で、撃った弾が当たった印。倒したときは赤 */
   #dot { left:50%; top:50%; width:6px; height:6px; margin:-3px; border-radius:50%; background:#fff; box-shadow:0 0 3px #000; }
   #where { left:28px; top:24px; font-size:22px; font-weight:700; opacity:0; text-shadow:0 1px 6px #000,0 0 2px #000; }
   #msg { left:0; right:0; top:27%; text-align:center; font-size:44px; font-weight:700; opacity:0; text-shadow:0 2px 12px #000; }
@@ -122,8 +122,9 @@
   #mRow button::before { content:''; position:absolute; inset:0; background:linear-gradient(#140d0a00 45%,#140d0ae6 82%); } #mRow b, #mRow span { position:relative; } #mRow b { font-size:clamp(18px,min(3.6vh,1.9vw),36px); line-height:1.2; } #mRow span { min-height:2.9em; margin-top:.5em; font-size:clamp(13px,min(2.1vh,1.15vw),21px); line-height:1.45; }
   #mRow button:not([aria-disabled]):is(:hover, :focus-visible) { border-color:#fff; box-shadow:0 0 0 2px #fff inset; } #mRow [aria-disabled] { cursor:default; } #mRow [aria-disabled] > * { opacity:.6; } #mRow [aria-disabled]:hover { border-color:#ffffff3a; } #mRow [aria-disabled]:focus-visible { border-color:#fff; }
   /* 練習場と銃撃戦の準備画面。右に戦場が映り、左で選ぶ */
+  #pSiege .two, #mSiege .two { display:flex; flex-wrap:wrap; gap:0 2em; } #pSiege .two .row, #mSiege .two .row { position:relative; padding-top:2em; } #pSiege .two .row b, #mSiege .two .row b { position:absolute; top:0; left:0; width:auto; white-space:nowrap; } #mSiege .again { display:block; margin:0 0 12px; }      /* two: 2つの選択を横に並べる */
   .prep::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#140d0af2 0 34%,#140d0a66 58%,#140d0a00 76%); } .prep .rows { position:absolute; left:6vw; top:14vh; bottom:13vh; width:min(800px,38vw); display:flex; flex-direction:column; overflow-y:auto; scrollbar-color:#ffffff80 transparent; font-size:clamp(15px,2.6vh,28px); } .prep .rows::before, .prep .rows::after { content:''; margin:auto; }
-  .prep p { margin:0 0 3.4vh; line-height:1.6; } .prep .row { flex-wrap:wrap; gap:1.2vh 10px; margin:0 0 3.4vh; } .prep .row b { width:100%; } .prep .row button { font-size:inherit; padding:.45em 1.05em; }
+   #pSiege .rows { width:min(880px,44vw); } .prep p { margin:0 0 3.4vh; line-height:1.6; } .prep .row { flex-wrap:wrap; gap:1.2vh 10px; margin:0 0 3.4vh; } .prep .row b { width:100%; } .prep .row button { font-size:inherit; padding:.45em 1.05em; }
   #rRows { position:absolute; left:0; right:0; top:13vh; display:flex; justify-content:center; gap:4vw; font-size:clamp(14px,2.3vh,20px); } #rRows .row { margin:0; align-items:center; } #rRows .row[hidden] { display:none; } #rRows b { margin-right:.6em; } #rRows button { font-size:inherit; padding:.5em 1.1em; }
   #rKeys { position:absolute; left:8vw; right:8vw; top:76vh; display:flex; flex-wrap:wrap; justify-content:center; gap:.5em 1.6em; font-size:clamp(13px,2.1vh,19px); line-height:1.5; } #rKeys span { white-space:nowrap; } #rKeys kbd { margin-right:.35em; padding:0 .45em; font:inherit; font-size:.9em; font-weight:700; border:1px solid #fff8; border-radius:4px; }
   .rule .quick { float:right; display:flex; gap:6px; } .rule .quick button { padding:.15em .7em; font-size:inherit; } .rule .quick button:disabled { opacity:.4; cursor:default; }
@@ -173,7 +174,7 @@ a{color:#fff}
 <div class="hud bar" id="foe"><b>Enemy</b><div><i></i></div><p class="men" id="theirs"></p><p class="fx" id="fxFoe"></p></div>
 <div class="hud" id="low"><div id="packs"><div id="spells"></div><div id="items"></div></div><div class="bar" id="me"><b><span class="men" id="mine"></span></b><div><i></i><em></em></div><p class="fx" id="fxMe"></p></div><div id="arms"></div></div><div class="hud" id="aura"></div><div class="hud" id="haze"></div>
 <div class="hud" id="tag">General</div><div class="hud" id="aim"></div>
-<div class="hud" id="got"></div><div class="hud" id="lootTag"></div><div class="hud" id="fire2"></div><div class="hud" id="gauge"><div><i></i></div><span></span></div><div class="hud" id="sway"></div><div class="hud" id="waka" lang="ja"></div>
+<div class="hud" id="got"></div><div class="hud" id="lootTag"></div><div class="hud" id="fire2"></div><div class="hud" id="danger"></div><div class="hud" id="gauge"><div><i></i></div><span></span></div><div class="hud" id="sway"></div><div class="hud" id="waka" lang="ja"></div>
 <div class="hud" id="hint"></div>
 <div class="hud" id="dot"></div><div class="hud" id="mark"><svg viewBox="0 0 46 46"><path d="M6 6l10 10M40 6l-10 10M6 40l10-10M40 40l-10-10"/></svg></div>
 <div class="hud" id="ring"><i></i></div><div class="hud" id="drill" hidden></div><div class="hud" id="msg"></div><div class="hud" id="where"></div><div class="hud" id="hurt"></div>
@@ -190,7 +191,7 @@ a{color:#fff}
 </div><button class="back">Back</button><button class="next">Next</button></div>
 <div class="page" id="pStage" hidden><h2>Stage Select<small>The time of day is drawn at random for every battle</small></h2><div class="cols five" id="sCards"></div><button class="back">Back</button><button class="next">Next</button></div>
 <div class="page" id="pReady" hidden><div id="rRows"><div class="row" id="rForm"></div><div class="row" id="rLevel"></div></div><div class="ask">Are you ready to start?</div><button id="fire">Start</button><div id="sum"></div><div id="rKeys"></div><button class="back">Back</button></div>
-<div class="page prep" id="pSiege" hidden><h2>Firefight</h2><div class="rows"><p>Two armies of eight shoot at each other from behind castle walls, with bows and matchlocks. Wipe out the enemy army to win. If you fall, you take over an ally.</p><div class="row" id="sKinds"></div><div class="row" id="sLevels"></div><div class="row" id="sGaps"></div></div><button class="back">Back</button><button class="next begin" id="fireSiege">Start</button></div>
+<div class="page prep" id="pSiege" hidden><h2>Firefight</h2><div class="rows"><p>Two armies shoot at each other from behind cover, with bows and matchlocks. Wipe out the enemy army to win. If you fall, you take over an ally.</p><div class="two"><div class="row" id="sPlaces"></div><div class="row" id="sKinds"></div></div><div class="row" id="sLevels"></div><div class="two"><div class="row" id="sSizes"></div><div class="row" id="sGaps"></div></div></div><button class="back">Back</button><button class="next begin" id="fireSiege">Start</button></div>
 <div class="page prep" id="pDrill" hidden><h2>Practice</h2><div class="rows"><p>A few short lessons teach the basics. After that, try your techniques and items as long as you like. Your adversary never falls.</p><div class="row" id="tKinds"></div><div class="row" id="tFoes"></div><div class="row" id="tMoves"></div></div><button class="back">Back</button><button class="next begin" id="fireDrill">Start</button></div>
 <div class="page" id="pZoom" hidden><h2 id="zName"></h2><div class="shot" id="zShot"></div><div id="zInfo"></div><p id="zText"></p><button class="back">Back</button></div>
 <div class="page" id="pExplain" hidden><h2>Explain</h2><nav id="gList"></nav><div id="gBody"></div><button class="back">Back</button></div>
@@ -208,7 +209,7 @@ a{color:#fff}
 <div class="screen" id="menu" hidden><div class="box"><h1 id="title">Paused<small id="sub"></small></h1>
   <div class="row"><button class="go" id="go">Resume</button><button id="mLevel" hidden></button></div>
   <div id="mDrill" hidden><div class="row" id="dMoves"></div><div class="row" id="dKinds"></div><div class="row" id="dFoes"></div></div>
-  <div id="mSiege" hidden><div class="row" id="gKinds"></div><div class="row" id="gLevels"></div><div class="row" id="gGaps"></div></div>
+  <div id="mSiege" hidden><b class="again">These choices start the battle over</b><div class="two"><div class="row" id="gPlaces"></div><div class="row" id="gKinds"></div></div><div class="row" id="gLevels"></div><div class="two"><div class="row" id="gSizes"></div><div class="row" id="gGaps"></div></div></div>
   <div class="row"><button id="mPick">Change Setup</button><button id="mAgain" hidden>Restart</button><button id="mSet">Setting</button><button id="mExplain">Explain</button><button id="mTitle">Title Screen</button></div>
 </div></div>
 <div id="tune" hidden></div>
@@ -218,6 +219,7 @@ a{color:#fff}
 <script src="keys.js"></script>
 <script src="prefs.js"></script>
 <script src="drill.js"></script>
+<script src="stages.js"></script>
 <script src="volley.js"></script>
 <script src="streak.js"></script>
 <script src="tips.js"></script>
@@ -228,7 +230,6 @@ a{color:#fff}
 <script src="weapons.js"></script>
 <script src="items.js"></script>
 <script src="crowd.js"></script>
-<script src="stages.js"></script>
 <script src="scenery.js"></script>
 <script src="noh.js"></script>
 <script src="spells.js"></script>
@@ -630,7 +631,7 @@ class Doll {
 /* ---------- 倒れたときの物理 ---------- */
 let R = null;
 function bounds(w, groups) {      // 地面と障害物
-  if (land.place.land) { const n = 96, W = 72, h = new Float32Array((n + 1) * (n + 1)); for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) h[i + j * (n + 1)] = highAt((j / n - 0.5) * W, (i / n - 0.5) * W); w.createCollider(R.ColliderDesc.heightfield(n, n, h, { x: W, y: 1, z: W }).setFriction(0.9).setCollisionGroups(groups)); }      // 坂。体は低い方へ転がる
+  if (land.place.land && !land.place.flat) { const n = 96, W = 72, h = new Float32Array((n + 1) * (n + 1)); for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) h[i + j * (n + 1)] = highAt((j / n - 0.5) * W, (i / n - 0.5) * W); w.createCollider(R.ColliderDesc.heightfield(n, n, h, { x: W, y: 1, z: W }).setFriction(0.9).setCollisionGroups(groups)); }      // 坂。体は低い方へ転がる
   else w.createCollider(R.ColliderDesc.cuboid(80, 0.5, 80).setTranslation(0, -0.5, 0).setFriction(0.9).setCollisionGroups(groups));
   for (const s of fight?.solids || []) w.createCollider((s.r ? R.ColliderDesc.cylinder(s.h / 2, s.r) : R.ColliderDesc.cuboid(s.hx, s.h / 2, s.hz)).setTranslation(s.x, s.h / 2 + highAt(s.x, s.z), s.z).setFriction(0.8).setCollisionGroups(groups));
 }
@@ -988,7 +989,7 @@ function foeName() { $('foe').firstChild.textContent = siege ? 'Enemy Army' : `$
 const ITEM_KEYS = { rec: ['hyoro', 'ume', 'hoshii'], gim: ['oil', 'flint', 'powder'] }, ALL = [...ITEM_KEYS.rec, ...ITEM_KEYS.gim], battleItems = () => fighterKind() === 'kuge' ? {} : Object.fromEntries(['rec', 'gim'].flatMap(k => ITEM_KEYS[k].map((n, i) => [n, choice[k][i]])).filter(e => e[1]));
 const bagCount = k => kindOf() === 'kuge' ? 0 : choice[k].reduce((a, b) => a + b, 0), foeItems = kind => { const k = S.holdOf(kind, true) / S.holdOf(kindOf(), true), n = q => Math.round(bagCount(q) * k); return kind === 'kuge' ? {} : kind === 'noumin' ? S.pack(Math.max(4, n('rec')), Math.max(2, n('gim')), Math.random) : S.pack(n('rec'), n('gim'), Math.random); };      // 敵も、こちらと同じ数だけ持つ。農民だけは2倍で、手ぶらでは来ない
 const owned = () => (siege ? [...ITEM_KEYS.rec, 'smoke'] : ALL).filter(k => fight.a.items[k] > 0);      // 銃撃戦の煙玉は、油のキーで投げる
-const hint = () => { rich($('hint'), siege ? ['Hold {attack} Stand up and aim', owned().length && '{hyoro ume hoshii oil} Items', '{swap} Switch weapon', aid && `{target} ${S.nextAim(sight, false) === 'off' ? 'Turn off lock-on' : 'Turn on lock-on'}`, 'Esc Pause'].filter(Boolean).join('\u2003') : ['{attack} Attack', '{guard} Guard', '{dodge} Dodge', fight.a.kind === 'kuge' && '{waka0 waka1 waka2 waka3} Waka', fight.a.kind === 'kuge' && 'Hold {waka0 waka1 waka2 waka3} Repeat', fight.a.kind !== 'kuge' && owned().length && `{${ALL.join(' ')}} Items`, fight.a.kind === 'noumin' && '{rain torch dance oath} Rituals', fight.a.kind === 'ashigaru' && '{stone brace dash cheer} Tactics', fight.a.kind === 'samurai' && '{iai thrust roar firm} Martial Arts', aid && `{target} ${{ chief: 'Target general', off: 'Turn off lock-on', near: armed() ? 'Target nearest enemy' : 'Turn on lock-on' }[S.nextAim(sight, armed())]}`, 'Esc Pause'].filter(Boolean).join('\u2003')); };
+const hint = () => { rich($('hint'), siege ? ['Hold {attack} Stand up and aim', '{guard} Get down', owned().length && '{hyoro ume hoshii oil} Items', '{swap} Switch weapon', aid && `{target} ${S.nextAim(sight, false) === 'off' ? 'Turn off lock-on' : 'Turn on lock-on'}`, 'Esc Pause'].filter(Boolean).join('\u2003') : ['{attack} Attack', '{guard} Guard', '{dodge} Dodge', fight.a.kind === 'kuge' && '{waka0 waka1 waka2 waka3} Waka', fight.a.kind === 'kuge' && 'Hold {waka0 waka1 waka2 waka3} Repeat', fight.a.kind !== 'kuge' && owned().length && `{${ALL.join(' ')}} Items`, fight.a.kind === 'noumin' && '{rain torch dance oath} Rituals', fight.a.kind === 'ashigaru' && '{stone brace dash cheer} Tactics', fight.a.kind === 'samurai' && '{iai thrust roar firm} Martial Arts', aid && `{target} ${{ chief: 'Target general', off: 'Turn off lock-on', near: armed() ? 'Target nearest enemy' : 'Turn on lock-on' }[S.nextAim(sight, armed())]}`, 'Esc Pause'].filter(Boolean).join('\u2003')); };
 let itemsKey = '';
 function hudItems() {
   const f = fight.a, l = owned(), on = f.state === 'use' ? f.using : f.itemQ, e = $('items'), id = l.map(k => k + f.items[k]).join();
@@ -1007,22 +1008,22 @@ function swap(n) { if (mode === 'play' && arms.length > 1) want.weapon = arms[(a
 let lastTime = 'sunset', whereT = 0;      // 時間帯は、合戦のたびにくじで引く（夜はない）
 function reset(fresh) {
   const next = streak && K.now(streak), field = next ? next.stage : STAGES[choice.stage].key;
-  if (fresh) { land.show(siege ? 'siege' : drill ? 'plains' : field); land.setTime(lastTime = T.drawTime(Math.random, lastTime)); $('where').textContent = `${siege ? 'Firefight' : drill ? 'Practice' : STAGES.find(s => s.key === field).name} ${T.timeOf(lastTime).when}`; whereT = drill ? 0 : 5; }
+  if (fresh) { land.show(siege ? B.PLACES[siege.place].key : drill ? 'plains' : field); land.setTime(lastTime = T.drawTime(Math.random, lastTime)); $('where').textContent = `${siege ? B.PLACES[siege.place].name : drill ? 'Practice' : STAGES.find(s => s.key === field).name} ${T.timeOf(lastTime).when}`; whereT = drill ? 0 : 5; }
   for (const d of dolls) d.dispose(); dolls = []; calm(); $('waka').classList.remove('go');
   const kind = next ? next.kind : siege ? siege.kind : drill ? drill.foe : foeKind === 'any' ? oneOf(CAST).kind : foeKind, w = next ? next.weapon : siege ? 'gun' : drill ? D.ARM[kind] : foeArm === 'any' ? oneOf(ARMS[kind]) : foeArm; setFoe(kind);
-  voiceK = PITCH[kind]; arms = siege ? ['gun', 'bow'] : drill ? ARMS[drill.kind] : battleArms(); fight = siege ? B.create(undefined, { kind, level, gap: siege.gap }) : drill ? D.field(drill, undefined, arms[0]) : S.createFight(undefined, { kind: fighterKind(), heavy: choice.weapons.length === 3, weapon: arms[0], items: streak?.items || battleItems() }, { kind, weapon: w, items: foeItems(kind) }, armyN, T.place(land.key)); if (streak) K.enter(streak, fight.a); foeName(); hudArmy(); itemsKey = '-'; $('aura').classList.remove('go'); thrownT = useK = 0; sight = {}; hint(); ai = S.brain(next ? next.level : level, drill ? undefined : S.kitOf(kind, w), true); lastB = 'idle'; look = { yaw: 0, pitch: -0.02 }; stop = slow = shake = endT = zoom = 0; camEnd = null; msgT = 0; whiffed = fled = false; clearPit(); land.pitch(true); if (siege) { land.siege(siege.gap, fight.solids); look.pitch = 0; } document.body.classList.toggle('siege', !!siege); watch = null; dropClouds(); crowd.reset(fight, T.place(land.key));
+  voiceK = PITCH[kind]; arms = siege ? ['gun', 'bow'] : drill ? ARMS[drill.kind] : battleArms(); fight = siege ? B.create(undefined, { ...siege, level }) : drill ? D.field(drill, undefined, arms[0]) : S.createFight(undefined, { kind: fighterKind(), heavy: choice.weapons.length === 3, weapon: arms[0], items: streak?.items || battleItems() }, { kind, weapon: w, items: foeItems(kind) }, armyN, T.place(land.key)); if (streak) K.enter(streak, fight.a); foeName(); hudArmy(); itemsKey = '-'; $('aura').classList.remove('go'); thrownT = useK = 0; sight = {}; hint(); ai = S.brain(next ? next.level : level, drill ? undefined : S.kitOf(kind, w), true); lastB = 'idle'; look = { yaw: 0, pitch: -0.02 }; stop = slow = shake = endT = zoom = 0; camEnd = null; msgT = 0; whiffed = fled = false; clearPit(); land.pitch(true); if (siege) { land.siege(land.key, siege.gap, fight.solids); look.pitch = 0; fired = broke = 0; warned = ''; } document.body.classList.toggle('siege', !!siege); watch = null; dropClouds(); crowd.reset(fight, T.place(land.key));
   for (const d of [me, foe]) { d.face.reset(); d.joy = 0; d.nod.set(0, 0, 0); d.nodV.set(0, 0, 0); }
   me.root.visible = foe.root.visible = true; me.shadowOnly(true); view.visible = true; for (const d of [me, foe]) { d.lean.set(0, 0, 0); d.leanV.set(0, 0, 0); }
   want = { attack: false, dodge: false }; hud(); hudArms(); blows = H.create(); lowSaid = false;
 }
 // 両軍の足軽の残り。陣笠の印で見せる
-function hudArmy() { for (const [id, team] of [['mine', 0], ['theirs', 1]]) { const e = $(id), n = fight.all.filter(f => !f.lead && f.team === team && S.alive(f)).length, l = siege ? Array(B.RULE.n).fill(0) : fight.all.filter(f => !f.lead && f.team === team); e.textContent = ''; e.classList.toggle('many', l.length > S.SIZE.row); l.forEach((_, i) => put('i', i < n ? '' : 'out', e)); if (l.length > S.SIZE.row) put('span', '', e, `${n}/${l.length}`); } }
+function hudArmy() { for (const [id, team] of [['mine', 0], ['theirs', 1]]) { const e = $(id), n = fight.all.filter(f => !f.lead && f.team === team && S.alive(f)).length, l = siege ? Array(fight.n).fill(0) : fight.all.filter(f => !f.lead && f.team === team); e.textContent = ''; e.classList.toggle('many', l.length > S.SIZE.row); l.forEach((_, i) => put('i', i < n ? '' : 'out', e)); if (l.length > S.SIZE.row) put('span', '', e, `${n}/${l.length}`); } }
 const tagAt = V(0, 0, 0); function tag() {      // 敵の大将の頭の上に、印を出す
   const m = (armed() || siege) && mode === 'play' && aid && fight.all.find(f => f.id === sight.mark), n = $('aim'); let up = false; if (m) { tagAt.set(m.x, (m === fight.b ? 2.12 : 2.02) + m.y - 0.6 * m.low, m.z).project(camera); up = tagAt.z < 1 && Math.abs(tagAt.x) < 1 && tagAt.y > -1; if (up) n.style.transform = `translate(${(tagAt.x + 1) / 2 * innerWidth}px,${Math.max(118, (1 - tagAt.y) / 2 * innerHeight)}px) translate(-50%,-100%)`; }
   n.style.opacity = up && !(m === fight.b && S.dist(fight.a, m) > 2.6) ? 0.95 : 0; $('tag').classList.toggle('on', !!m && m === fight.b);
   const e = $('tag'), on = armed() && mode === 'play' && S.alive(fight.b), d = S.dist(fight.a, fight.b); if (!on || d < 2.6) { e.style.opacity = 0; return; }
   tagAt.set(fight.b.x, 2.25 + fight.b.y, fight.b.z).project(camera); const show = tagAt.z < 1 && Math.abs(tagAt.x) < 1.05; e.style.opacity = show ? S.clamp((d - 2.6) * 2, 0, 0.95) : 0; if (show) e.style.transform = `translate(${(tagAt.x + 1) / 2 * innerWidth}px,${(1 - tagAt.y) / 2 * innerHeight}px) translate(-50%,-100%)`; }
-function hud() { for (const [id, f] of [['me', fight.a], ['foe', fight.b]]) $(id).querySelector(':scope > div > i').style.width = (siege && id === 'foe' ? B.left(fight, 1) / B.RULE.n : Math.max(0, f.hp / f.stats.hp)) * 100 + '%'; $('me').querySelector('em').textContent = `HP ${Math.ceil(Math.max(0, fight.a.hp))} / ${fight.a.stats.hp}`; }
+function hud() { for (const [id, f] of [['me', fight.a], ['foe', fight.b]]) $(id).querySelector(':scope > div > i').style.width = (siege && id === 'foe' ? B.left(fight, 1) / fight.n : Math.max(0, f.hp / f.stats.hp)) * 100 + '%'; $('me').querySelector('em').textContent = `HP ${Math.ceil(Math.max(0, fight.a.hp))} / ${fight.a.stats.hp}`; }
 // マウスを画面に閉じ込める。Esc で抜けた直後は、ブラウザが1秒あまり断るので、少し待って頼み直す
 function lock(left = 4) { try { const p = canvas.requestPointerLock(); p?.catch?.(() => { if (left) setTimeout(() => { if (mode === 'play' && !document.pointerLockElement && document.hasFocus()) lock(left - 1); }, 450); }); } catch {} }
 function start() { audio(); if (mode === 'over') { if (streak?.over) streak = newStreak(); reset(true); drum(); drum(0.35); drum(0.6, 1); say(siege ? 'Take aim!' : armyN ? 'Charge!' : streak ? `${bout()}!` : 'Let the duel begin!', 1.4); foe.face.act('yell', 0.7); if (armyN || siege) { SND.horn(); roar('cheer', RED); roar('cheer', BLUE); } } mode = 'play'; $('menu').hidden = true; $('tune').hidden = true; lock(); }
@@ -1355,12 +1356,19 @@ function simulate(dt) {
   if (stop > 0) acc = 0;
 }
 /* ---------- 銃撃戦 ---------- */
-function firefight(kind, gap = 100) { go('pause'); $('menu').hidden = true; siege = { kind, gap }; become(kind); mode = 'over'; start(); }
+function firefight(kind, gap = 100, n = B.RULE.n, place = 'castle') { go('pause'); $('menu').hidden = true; siege = { kind, gap, n, place }; become(kind); mode = 'over'; start(); }
+let fired = 0, broke = 0, warned = '';      // fired: 自分が撃った数  broke: 自分が崩した塀の数  warned: いま出している警告
+const PLACE_ROW = Object.entries(B.PLACES).map(([k, p]) => [k, p.name]), SIZE_ROW = B.RULE.sizes.map(n => [n, String(n)]);
+// 狙われている・矢が降ってくる、を知らせる。敵の火縄の火も見せるので、拡大していれば、誰が撃つのかも分かる
+function danger(dt) {
+  const e = $('danger'), on = siege && mode === 'play' ? B.incoming(fight) ? 'arrow' : B.threats(fight).length ? 'gun' : '' : ''; if (on !== warned) { if (on && !(warned && on === 'gun')) tone('square', on === 'arrow' ? 1240 : 880, on === 'arrow' ? 900 : 880, 0.07, 0.1); warned = on; if (on) rich(e, on === 'arrow' ? 'Arrow! Press {dodge} to dodge' : 'They’re aiming at you! Press {guard} to get down'); e.classList.toggle('on', !!on); }
+  if (!siege || !dt) return; for (const f of fight.all) if (f.team && f.state === 'ready' && f.weapon === 'gun' && S.alive(f)) { const at = f.mind?.mark === fight.a.id; if (Math.random() < dt * (at ? 45 : 18)) puff(V(f.x - Math.sin(f.yaw) * 0.5, 1.47 + f.y, f.z - Math.cos(f.yaw) * 0.5), V(rnd(-0.1, 0.1), rnd(0.2, 0.5), 0), 0xffa040, at ? 0.2 : 0.1, 0.25, 1.2, 0.95, true); }
+}
 const LEVEL_ROW = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], GAP_ROW = [[50, '50 m'], [100, '100 m']], setLevel = v => $('levels').querySelector(`[data-l=${v}]`).click();
 function showSiege() {
-  pickRow('gKinds', 'Both armies (starts over)', B.KINDS.map(k => [k, nameOf(k)]), siege.kind, v => firefight(v, siege.gap));
-  pickRow('gLevels', 'Enemy strength (starts over)', LEVEL_ROW, level, v => { setLevel(v); firefight(siege.kind, siege.gap); });
-  pickRow('gGaps', 'Distance (starts over)', GAP_ROW, siege.gap, v => firefight(siege.kind, v));
+  const row = (id, name, list, k) => pickRow(id, name, list, siege[k], v => { const o = { ...siege, [k]: v }; firefight(o.kind, o.gap, o.n, o.place); });
+  row('gPlaces', 'Battlefield', PLACE_ROW, 'place'); row('gKinds', 'Both armies', B.KINDS.map(k => [k, nameOf(k)]), 'kind'); row('gSizes', 'Soldiers per army', SIZE_ROW, 'n'); row('gGaps', 'Distance', GAP_ROW, 'gap');
+  pickRow('gLevels', 'Enemy strength', LEVEL_ROW, level, v => { setLevel(v); firefight(siege.kind, siege.gap, siege.n, siege.place); });
 }
 /* 撃ったあと、弾や矢が着いて結果が見えるまで、狙った相手を映したまま拡大を保つ。体は先に塀の陰へ伏せる
    to: 映しておく相手（自分の手で狙ったときと、相手が倒れたあとは、向きを動かさない）  left: 着いてから拡大を戻すまでの秒数  max: 着くまで待つ長さの限り */
@@ -1378,13 +1386,20 @@ function blast(f, kind, far) {      // 自分以外の発砲。光が先に見�
 const boomAt = (v, at) => { noise('lowpass', 1500 + 2500 * v, 90, 0.6, 0.15 + 0.75 * v, 0.7, at); tone('sine', 120, 34, 0.45, 0.1 + 0.6 * v, at); if (v > 0.5) noise('highpass', 2400, 900, 0.08, 0.5 * v, 1, at); };
 function onSiege(e) {      // 銃撃戦だけの出来事。true なら、ふつうの合戦の見せ方はしない
   const f = fight.all.find(q => q.id === e.by), to = fight.all.find(q => q.id === e.to), me_ = e.to === 'player', far = f ? S.dist(f, fight.a) : 0;
+  if (e.type === 'order') { const ours = !e.team; drum(0, 1); drum(0.22, 1); drum(0.44, 1); roar('cheer', ours ? BLUE : RED); say(ours ? 'Our volley! Take aim...' : 'Enemy volley! Get down!', e.time); return true; }      // 一斉射撃の号令
+  if (e.type === 'volley') { say(e.team ? 'They’re reloading. Shoot back!' : 'Our volley is over. Stay low!', 1.7); return true; }
+  if (e.type === 'duck') { noise('lowpass', 700, 260, 0.12, 0.25, 1); return true; }
+  if (e.type === 'shoot' && e.by === 'player') fired++; if (e.type === 'crumble' && e.by === 'player') broke++;
   if (e.type === 'shoot' && e.by === 'player') watch = { to: sight.mark, arm: fight.a.weapon, left: 0.9, max: 4 };
   if ((e.type === 'hit' || e.type === 'fall') && e.by === 'player' && to?.team) { hitMark(e.type === 'fall'); burst(V(e.x, e.y, e.z), e.type === 'fall' ? 26 : 14, 0xb3261e, 4, 0.05); }
   if (e.type === 'shoot' && e.by !== 'player') { blast(f, e.kind, far); return true; }
   if (e.type === 'crack' || e.type === 'crumble') {
-    const b = fight.solids.find(q => q.id === e.solid), n = Math.hypot(b.x - fight.a.x, b.z - fight.a.z), v = Math.max(0.1, 1 - n / 50), all = e.type === 'crumble'; land.siege(siege.gap, fight.solids); noise('lowpass', all ? 900 : 1500, 120, all ? 0.6 : 0.2, 0.9 * v, 0.8, n / 340); if (all) tone('sine', 90, 36, 0.4, 0.7 * v, n / 340);
-    for (let i = 0; i < (all ? 14 : 5); i++) puff(V(b.x + rnd(-1, 1), rnd(0.1, 1), b.z + rnd(-0.3, 0.3)), V(rnd(-1, 1), rnd(0.2, 1.4), rnd(-1.4, 1.4)), 0xd8ccb4, rnd(0.4, 0.9), rnd(0.7, 1.5), 1.6, 0.6); burst(V(b.x, 0.7, b.z), all ? 22 : 8, b.kind === 'bamboo' ? 0x8a9450 : 0xe4ddce, 4, 0.08);
+    const b = fight.solids.find(q => q.id === e.solid), n = Math.hypot(b.x - fight.a.x, b.z - fight.a.z), v = Math.max(0.1, 1 - n / 50), all = e.type === 'crumble'; land.siege(land.key, siege.gap, fight.solids); noise('lowpass', all ? 900 : 1500, 120, all ? 0.6 : 0.2, 0.9 * v, 0.8, n / 340); if (all) tone('sine', 90, 36, 0.4, 0.7 * v, n / 340);
+    for (let i = 0; i < (all ? 14 : 5); i++) puff(V(b.x + rnd(-1, 1), rnd(0.1, 1), b.z + rnd(-0.3, 0.3)), V(rnd(-1, 1), rnd(0.2, 1.4), rnd(-1.4, 1.4)), 0xd8ccb4, rnd(0.4, 0.9), rnd(0.7, 1.5), 1.6, 0.6); burst(V(b.x, 0.7, b.z), all ? 22 : 8, { bamboo: 0x8a9450, bags: 0x8d7552, brush: 0x7a5f40 }[b.kind] || 0xe4ddce, 4, 0.08);
     if (all && n < 2.4) { say('Your cover is gone!', 1.1); shake = Math.max(shake, 0.8); } return true;
+  }
+  if (e.type === 'land' && !e.wall && e.y < T.BANK.water + 0.05) {      // 川に落ちた弾と矢。水しぶきだけが上がる
+    for (let i = 0; i < 9; i++) puff(V(e.x + rnd(-0.1, 0.1), e.y + 0.05, e.z + rnd(-0.1, 0.1)), V(rnd(-0.5, 0.5), rnd(1.4, 4.4), rnd(-0.5, 0.5)), 0xe6f0f2, rnd(0.1, 0.24), rnd(0.35, 0.7), 1.3, 0.75); noise('highpass', 2600, 900, 0.16, 0.12 * Math.max(0.05, 1 - Math.hypot(e.x - fight.a.x, e.z - fight.a.z) / 90)); return true;
   }
   if (e.type === 'smoke') { noise('highpass', 5200, 1800, 0.9, 0.5 * Math.max(0.05, 1 - Math.hypot(e.x - fight.a.x, e.z - fight.a.z) / 30)); return true; }
   if (e.type === 'fall' && me_) { SND.hit(); VOICE.die?.(); shake = 1; $('hurt').style.opacity = 0.9; hud(); hudArmy(); sinkK = 0; if (B.left(fight, 0)) say('You have fallen...', 1.4); return true; }
@@ -1498,8 +1513,8 @@ function peek(d, o) {
 }
 // 銃撃戦の兵の体・弓・銃・矢。戦場は land.prepare が作る。準備画面を開いたときにまだなら、ほかのステージより先に仕上げる
 const gear = (function* () { const l = [newArrow(true)]; for (const m of crowd.supply()) { if (m) l.push(m); yield; } while (!l.every(m => can(m))) yield; for (const m of l) { const c = m.count; if (m.isInstancedMesh) { m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeScale(0.0005, 0.0005, 0.0005)); m.instanceMatrix.needsUpdate = true; m.visible = true; yield; yield; m.visible = false; m.count = c; } } })();
-let geared = false; const siegeReady = () => geared && land.ok('siege') && ready.has('samurai'), outfit = () => !geared && !(geared = gear.next().done);
-function chore() { return ask() || !chores.next().done || (page === 'siege' && (outfit() || (land.ok('siege') && !ready.has(prep.siege.kind) && !extras.next().done))) || (page === 'drill' && land.ok('plains') && !ready.has(prep.drill.foe) && !extras.next().done) || land.prepare(paint, can, page === 'siege' ? 'siege' : page === 'drill' ? 'plains' : STAGES[choice.stage].key) || outfit() || !extras.next().done; }      // 何かしたら true
+let geared = false; const fieldKey = () => B.PLACES[prep.siege.place].key, siegeReady = () => geared && land.ok(fieldKey()) && ready.has('samurai'), outfit = () => !geared && !(geared = gear.next().done);
+function chore() { return ask() || !chores.next().done || (page === 'siege' && (outfit() || (land.ok(fieldKey()) && !ready.has(prep.siege.kind) && !extras.next().done))) || (page === 'drill' && land.ok('plains') && !ready.has(prep.drill.foe) && !extras.next().done) || land.prepare(paint, can, page === 'siege' ? fieldKey() : page === 'drill' ? 'plains' : STAGES[choice.stage].key) || outfit() || !extras.next().done; }      // 何かしたら true
 // 画面の中の枠 el にぴったり重ねて、場面 s を描く
 // 描く前にコマの番号を進める。影を描かないコマで、まとめて描く足軽の体の位置が送り直されず、頭とずれるのを防ぐ
 function paint(s, cam) { renderer.info.render.frame++; renderer.render(s, cam); }
@@ -1662,8 +1677,8 @@ const guide = (() => {
       ['Stronger as you go', `Fights 1 to ${K.RULE.steps[0]} are Easy, ${K.RULE.steps[0] + 1} to ${K.RULE.steps[1]} Normal, and the rest Hard. The enemy settings in Setting are not used here.`],
     ]); }],
     ['Firefight', '', e => { lead(e, 'Firefight, in Match, is a separate mode with its own rules.'); tips(e, [
-      ['Two armies of eight', 'All samurai or all ashigaru. They shoot at each other from behind castle walls, 50 or 100 meters apart.'], ['Victory and defeat', 'There is no general. Wipe out the whole enemy army to win. You lose when no allies are left.'], ['If you fall', 'You take over an ally, with the HP and items that ally has left.'],
-      ['Stand up and aim', 'You crouch behind your wall until you hold {attack} to stand up and aim, with up to 12x zoom. After you shoot, the view stays zoomed in for a moment so you can see whether you hit.'], ['Matchlock', 'Shots fly fast and straight, and break walls down bit by bit. If your wall breaks, move behind another one.'], ['Longbow', 'Arrows are slower, but they drop in behind the walls and reach enemies in hiding.'],
+      ['The two armies', `All samurai or all ashigaru, ${B.RULE.sizes.slice(0, -1).join(', ')} or ${B.RULE.sizes.at(-1)} on each side. They shoot at each other from behind cover, 50 or 100 meters apart.`], ['The two battlefields', 'At the Castle, every wall is equally strong. On the Riverbank, sturdy earth bags stand next to flimsy brushwood, so move to the bags when your cover breaks.'], ['Victory and defeat', 'There is no general. Wipe out the whole enemy army to win. You lose when no allies are left.'], ['If you fall', 'You take over an ally, with the HP and items that ally has left.'],
+      ['Stand up and aim', 'You crouch behind your cover until you hold {attack} to stand up and aim, with up to 12x zoom. After you shoot, the view stays zoomed in for a moment so you can see whether you hit.'], ['Get down', 'Press {guard} while aiming to crouch without shooting. A warning tells you when a matchlock is aimed at you, or when an arrow is about to land on you. Cover doesn’t stop falling arrows, so dodge or step aside.'], ['Volleys', `The two armies take turns firing all their matchlocks at once. Get down when the enemy volley is called. Afterwards they stand up to reload for about ${B.ORDER.gape} seconds, so that is your chance to shoot back.`], ['Matchlock', 'Shots fly fast and straight, and break cover down bit by bit. If yours breaks, move behind another one.'], ['Longbow', 'Arrows are slower, but they drop in behind cover and reach enemies in hiding.'],
       ['Smoke Ball', `Throw it with {oil}. For ${S.ITEMS.smoke.life} seconds, enemies can’t aim at you through the smoke, but you can’t lock on to them through it either.`], ['What you can’t do', 'You carry only food and Smoke Balls. You can dodge, but you can’t guard, jump or use techniques.'],
     ]); }],
     ['Credits', '', e => { const p = lead(e, 'The wooden clapper sound between pages is by NaruIDEA, from '), a = put('a', '', p, 'OpenTracks'); a.href = 'https://opentracks.com/se/detail/1252'; a.target = '_blank'; a.rel = 'noopener'; p.append('. It is licensed for use in this game only, so please don’t extract it or use it elsewhere.'); }],
@@ -1717,7 +1732,7 @@ const MATCH = [
   { name: 'Practice', text: 'New here? Learn the basics first', pic: 'practice', pick: () => go('drill') },
   { name: 'One on One Fight', text: 'Beat one enemy, or ten in a row', pic: 'duel', pick: () => { armyN = 0; go('chara'); } },
   { name: 'Battle', text: 'Lead your ashigaru and defeat the enemy general', pic: 'battle', pick: () => { armyN = armySize; go('chara'); } },
-  { name: 'Firefight', text: 'Two armies shoot it out from castle walls', pic: 'firefight', pick: () => go('siege') },
+  { name: 'Firefight', text: 'Two armies shoot it out from behind cover', pic: 'firefight', pick: () => go('siege') },
   ...['Boss', 'Uprising', 'Iai Duel', 'Stealth', 'Sniper'].map(name => ({ name, text: 'Coming Soon' })),      // まだ遊べないものは後ろに並べる。ボス、一揆、居合、隠密（忍者）、狙撃
 ];
 const matchCards = MATCH.map(m => { const b = put('button', '', $('mRow')); put('b', '', b, m.name); put('span', '', b, m.text); if (m.pic) b.style.backgroundImage = `url(match/${m.pic}.jpg)`; if (m.pick) b.onclick = clacked(m.pick); else b.setAttribute('aria-disabled', true); return b; });
@@ -1758,20 +1773,20 @@ function pageFrame(real) {
 }
 
 /* 練習場と銃撃戦の準備画面。左で選ぶと、右の戦場にすぐ映る。銃撃戦では、両軍がその場で撃ち合ってみせる（誰も倒れず、塀も崩れない） */
-const prep = { siege: { kind: 'samurai', gap: 100 }, drill: { kind: 'samurai', foe: 'samurai', style: 'auto' } }; let prepKey = '', prepAcc = 0, prepT = 0;
+const prep = { siege: { kind: 'samurai', gap: 100, n: B.RULE.n, place: 'castle' }, drill: { kind: 'samurai', foe: 'samurai', style: 'auto' } }; let prepKey = '', prepAcc = 0, prepT = 0;
 function showPrep() {
   const p = prep[page], row = (id, name, list, now, set) => pickRow(id, name, list, now, v => { set(v); showPrep(); $(id).querySelector('.on').focus(); });      // 選び直しても、キーボードの位置を保つ
   if (page === 'drill') { row('tKinds', 'Your class', CAST.map(c => [c.kind, c.name]), p.kind, v => { p.kind = v; }); row('tFoes', 'Adversary', CAST.map(c => [c.kind, c.name]), p.foe, v => { p.foe = v; }); return row('tMoves', 'Adversary’s moves', MOVE_ROW, p.style, v => { p.style = v; }); }
-  row('sKinds', 'Both armies', B.KINDS.map(k => [k, nameOf(k)]), p.kind, v => { p.kind = v; }); row('sLevels', 'Enemy strength', LEVEL_ROW, level, setLevel); row('sGaps', 'Distance', GAP_ROW, p.gap, v => { p.gap = v; });
+  row('sPlaces', 'Battlefield', PLACE_ROW, p.place, v => { p.place = v; }); row('sSizes', 'Soldiers per army', SIZE_ROW, p.n, v => { p.n = v; }); row('sKinds', 'Both armies', B.KINDS.map(k => [k, nameOf(k)]), p.kind, v => { p.kind = v; }); row('sLevels', 'Enemy strength', LEVEL_ROW, level, setLevel); row('sGaps', 'Distance', GAP_ROW, p.gap, v => { p.gap = v; });
 }
 function setPrep(p) {      // 選んだとおりの戦場と人を並べる
-  const war = page === 'siege', key = war ? 'siege' : 'plains'; calm(); clearPit(); setFoe(war ? p.kind : p.foe); become(p.kind); land.show(key); land.setTime(war ? 'noon' : 'morning');
-  fight = demo = war ? B.create(undefined, { kind: p.kind, level, gap: p.gap }) : S.createFight(undefined, { kind: p.kind, weapon: ARMS[p.kind][0] }, { kind: p.foe, weapon: D.ARM[p.foe] }); const { a, b } = demo;
-  if (war) land.siege(p.gap, demo.solids); else { stand(a, -1.25, 0, 1.25, 0); stand(b, 1.25, 0, -1.25, 0); } land.pitch(war); land.aimSun(0, war ? p.gap / 2 : 0); crowd.reset(demo, T.place(key));
+  const war = page === 'siege', key = war ? fieldKey() : 'plains'; calm(); clearPit(); setFoe(war ? p.kind : p.foe); become(p.kind); land.show(key); land.setTime(war ? 'noon' : 'morning');
+  fight = demo = war ? B.create(undefined, { ...p, level }) : S.createFight(undefined, { kind: p.kind, weapon: ARMS[p.kind][0] }, { kind: p.foe, weapon: D.ARM[p.foe] }); const { a, b } = demo;
+  if (war) land.siege(key, p.gap, demo.solids); else { stand(a, -1.25, 0, 1.25, 0); stand(b, 1.25, 0, -1.25, 0); } land.pitch(war); land.aimSun(0, war ? p.gap / 2 : 0); crowd.reset(demo, T.place(key));
   me.root.visible = foe.root.visible = true; me.shadowOnly(false); view.visible = false; for (const [d, f] of [[me, a], [foe, b]]) { d.face.reset(); d.joy = 0; for (const v of [d.nod, d.nodV, d.lean, d.leanV]) v.set(0, 0, 0); for (let i = 0; i < 12; i++) d.update(f, 0.08, clock); } prepAcc = prepT = 0;
 }
 function prepPage(real, look) {
-  const p = prep[page], war = page === 'siege', ok = can(scene) && (war ? siegeReady() && ready.has(p.kind) : land.ok('plains') && (p.foe === 'samurai' || ready.has(p.foe))), b = $(PAGE[page]).querySelector('.begin'), key = [page, p.kind, p.foe, p.gap].join(); if (b.disabled === ok) { b.disabled = !ok; b.textContent = ok ? 'Start' : 'Loading...'; }
+  const p = prep[page], war = page === 'siege', ok = can(scene) && (war ? siegeReady() && ready.has(p.kind) : land.ok('plains') && (p.foe === 'samurai' || ready.has(p.foe))), b = $(PAGE[page]).querySelector('.begin'), key = [page, p.kind, p.foe, p.gap, p.n, p.place].join(); if (b.disabled === ok) { b.disabled = !ok; b.textContent = ok ? 'Start' : 'Loading...'; }
   if (look) return; if (ok && prepKey !== key) { prepKey = key; setPrep(p); } if (!prepKey) return;      // まだ描けないうちは、暗いまま待つ
   const w = innerWidth, h = innerHeight, dt = Math.min(real, 0.05), z = war ? demo.sight : 0; prepT += dt; fullView(); view.visible = false; camera.fov = 46; camera.aspect = w / h; camera.setViewOffset(w, h, -w * (war ? 0.19 : 0.23), 0, w, h); hush = true;
   try {
@@ -1889,7 +1904,7 @@ function frame(real) {
   const a = fight.a, b = fight.b;
   if (a.state !== 'dead' || !dolls.length) me.update(a, dt, clock); if (b.state !== 'dead' || !dolls.length) foe.update(b, dt, clock);
   if (dolls.length && fight.winner === 'enemy' && a.state === 'dead') foe.joy = Math.min(1, foe.joy + dt * 2.5);
-  effects(dt); gauge(); hudItems(); warnLow(); hudSpells(); aural(dt); drawDrill(); if (warm && ++warmN > 4) { scene.remove(warm); warm = null; }
+  effects(dt); gauge(); danger(dt); hudItems(); warnLow(); hudSpells(); aural(dt); drawDrill(); if (warm && ++warmN > 4) { scene.remove(warm); warm = null; }
   if (a.state !== lastA) { if (a.state === 'ready' && a.dir === 'shoot') a.weapon === 'bow' ? SND.draw() : a.weapon === 'gun' && SND.fuse(); lastA = a.state; }
   if (mode === 'play' && !siege && b.state === 'ready' && b.dir === 'shoot') {      // 敵に狙われたとき。放つ前に、文字・音・火花で知らせる
     if (lastB !== 'ready' && (!armed() || ai.mark === 'player')) { if (b.weapon !== 'fan') { say('You’re being targeted!', 0.8); b.weapon === 'bow' ? SND.draw() : SND.fuse(); } }
@@ -1930,7 +1945,7 @@ function frame(real) {
 
   // 表示
   whereT -= real; $('where').style.opacity = mode === 'play' ? S.clamp(whereT, 0, 1) : 0; msgT -= real; $('msg').style.opacity = S.clamp(msgT * 4, 0, 1); const hu = $('hurt').style; if (+hu.opacity > 0) hu.opacity = Math.max(0, hu.opacity - real * 2.2);
-  if (mode === 'end') { endT += real; if (endT > 3.1) { mode = 'over'; document.exitPointerLock?.(); const won = fight.winner === 'player'; if (streak) boutEnd(won); else { screen(won ? 'Victory' : 'Defeat', `${siege ? `Enemies you defeated: ${a.downs}. Allies left: ${B.left(fight, 0)}. ` : armed() ? `Ashigaru defeated: ${a.downs}. ` : ''}Hits landed: ${a.hits}. Hits taken: ${a.taken}.\n${won ? '' : tip()}Press {again} for a quick rematch`, 'Fight Again'); offer(won); } } }
+  if (mode === 'end') { endT += real; if (endT > 3.1) { mode = 'over'; document.exitPointerLock?.(); const won = fight.winner === 'player'; if (streak) boutEnd(won); else { screen(won ? 'Victory' : 'Defeat', `${siege ? `${fired ? `You hit with ${a.hits} of ${fired} ${fired === 1 ? 'shot' : 'shots'} (${Math.round(Math.min(1, a.hits / fired) * 100)}%).` : 'You didn’t shoot this time.'}\nEnemies you defeated: ${a.downs}. Cover you broke: ${broke}. Allies left: ${B.left(fight, 0)} of ${fight.n}.` : `${armed() ? `Ashigaru defeated: ${a.downs}. ` : ''}Hits landed: ${a.hits}. Hits taken: ${a.taken}.`}\n${won ? '' : tip()}Press {again} for a quick rematch`, 'Fight Again'); offer(won); } } }
   else if (mode === 'over') endT += real;
   if (master) master.gain.value = mode === 'pause' ? 0 : FEEL.volume;
   if (odd = !odd) { land.aimSun(a.x, a.z); renderer.shadowMap.needsUpdate = true; }      // 影は2コマに1回。見た目は変わらず、かなり軽くなる
@@ -2020,7 +2035,7 @@ function showFoe() {
 }
 showFoe(); showAid();
 $('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; row = 0; $('mLevel').hidden = true; ai && !streak && (ai.lv = S.LEVELS[l]); if (siege) fight.level = B.LEVELS[l]; for (const b of $('levels').children) b.classList.toggle('on', b === e.target); keep(); };
-$('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting')); $('mExplain').onclick = clacked(() => go('explain')); $('pcOnly').hidden = !matchMedia('(any-pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
+$('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap, prep.siege.n, prep.siege.place)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting')); $('mExplain').onclick = clacked(() => go('explain')); $('pcOnly').hidden = !matchMedia('(any-pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = clacked(() => go(b.dataset.go));
 for (const b of document.querySelectorAll('.back')) b.onclick = clacked(back); for (const b of document.querySelectorAll('.next:not(.begin)')) b.onclick = clacked(() => go(FLOW[FLOW.indexOf(page) + 1]));
 $('zShot').onmousedown = e => { spin = { x: e.clientX, y: e.clientY, moved: 0 }; };

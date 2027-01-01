@@ -50,8 +50,14 @@
     return VALE.deep * (1 - Math.exp(-d * d / VALE.wide ** 2)) + KNOLL.h * (knoll(1) + knoll(-1)) + 0.1 * Math.sin(x * 0.55) * Math.sin(z * 0.6) + far;
   }
   const twice = l => l.flatMap(s => [s, { ...s, x: -s.x, z: -s.z, flip: true }]);      // 真ん中について点対称に、もう1つ置く。どちらの軍にも同じ条件にする
+  /* 川の土手の高さ。両軍は土手の上（高さ0）に並び、その前は川へ下る。水面より下は、水面の高さで返す。bed を渡すと、水の底まで返す
+     edge: 列から、土手の肩までの距離  foot: 列から、下りきる所までの距離 */
+  const BANK = { edge: 1.9, foot: 8.5, water: -1.75, deep: -2.9 };
+  function bankAt(gap, z, bed) { const d = gap / 2 - Math.abs(z), t = Math.min(1, Math.max(0, (d - BANK.edge) / (BANK.foot - BANK.edge))), y = BANK.deep * t * t * (3 - 2 * t); return bed ? y : Math.max(BANK.water, y); }
   const MAKE = {
-    siege: () => ({ solids: [] }),      // 銃撃戦の戦場。ステージの一覧には出さない。塀は、合戦のたびに volley.js が並べる
+    // 銃撃戦の戦場（城と、川の土手）。ステージの一覧には出さない。塀は、合戦のたびに volley.js が並べる
+    siege: () => ({ solids: [] }),
+    bank: () => { const p = { solids: [], gap: 100, flat: true, land: (x, z) => bankAt(p.gap, z) }; return p; },      // gap: 両軍の間。変わるたびに scenery.js が入れ直す  flat: 人のいる所は平ら
     plains: () => ({ solids: [] }),
     forest() {
       const rng = seeded(11), solids = [{ kind: 'log', x: -11.5, z: 1.2, hx: 2.5, hz: 0.3, h: 0.55 }, { kind: 'log', x: 11.8, z: -0.6, hx: 0.3, hz: 2.3, h: 0.55 }];
@@ -82,6 +88,6 @@
       { kind: 'kaki', x: -17.4, z: 1.2, r: 0.28, h: 5 }, { kind: 'kaki', x: 17.4, z: -1.2, r: 0.28, h: 5 }] }),
   };
   const made = {}, place = key => made[key] ??= { key, ...MAKE[key]() };
-  const Stages = { ARENA, LIST, TIMES, timeOf, drawTime, place, gap, inSpawn, inCamp, riverX, inRiver, seeded };
+  const Stages = { BANK, bankAt, ARENA, LIST, TIMES, timeOf, drawTime, place, gap, inSpawn, inCamp, riverX, inRiver, seeded };
   if (typeof module !== 'undefined' && module.exports) module.exports = Stages; else root.Stages = Stages;
 })(typeof window !== 'undefined' ? window : globalThis);
