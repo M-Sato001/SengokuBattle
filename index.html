@@ -12,7 +12,7 @@
     font-family:var(--sans); user-select:none; }
   canvas { position:fixed; inset:0; display:block; }
   .hud { position:fixed; pointer-events:none; z-index:2; }
-  body.menu .hud { visibility:hidden; } body:has(#menu:not([hidden])) :is(#drill,#low,#msg,#where,#hint,#tag,#aim,#lootTag,#got) { visibility:hidden; }      /* 一時停止の文字の後ろに、戦いの文字を透かさない */
+  body.menu .hud { visibility:hidden; } body:has(#menu:not([hidden])) :is(#drill,#low,#msg,#where,#hint,#tag,#aim,#lootTag,#got,#iaiSay,#iaiWho,#iaiHow) { visibility:hidden; }      /* 一時停止の文字の後ろに、戦いの文字を透かさない */
   .bar { width:min(34vw,420px); }
   .bar b { display:block; font-size:16px; margin-bottom:4px; text-shadow:0 1px 4px #000; }
   .bar div { height:12px; background:#0009; border:1px solid #ffffff55; }
@@ -59,7 +59,7 @@
   #drill .bar2 { height:5px; margin-top:9px; background:#0009; border-radius:3px; overflow:hidden; } #drill .bar2 i { display:block; height:100%; background:#fff; transition:width .12s; } #drill .ok { border-color:#8fc07a; background:#8fc07a2e; } #drill .ok .bar2 i { background:#8fc07a; }
   #drill ol { margin:8px 0 5px; padding:0; list-style:none; columns:2; column-gap:10px; font-size:13px; line-height:1.6; } #drill li { white-space:nowrap; } #drill li::before { content:'·'; display:inline-block; width:1.35em; text-align:center; } #drill li.on { font-weight:700; } #drill li.on::before { content:'›'; } #drill li.did::before { content:'✓'; font-weight:700; } #drill > small { font-size:13px; }
   #ring { left:50%; top:50%; width:84px; height:84px; margin:-42px; border:3px solid #fff9; border-radius:50%; opacity:0; } #ring i { position:absolute; inset:-3px; border:4px solid #fff; border-radius:50%; } #ring.hit { border-color:#fff; background:#ffffff40; box-shadow:0 0 22px 4px #fff, inset 0 0 16px #fff; }
-  :is(#mDrill, #mSiege) .row { flex-wrap:wrap; gap:8px; margin:0 0 16px; } :is(#mDrill, #mSiege) b { width:100%; } :is(#mDrill, #mSiege) button { font-size:15px; padding:7px 13px; }
+  :is(#mDrill, #mSiege, #mIai) .row { flex-wrap:wrap; gap:8px; margin:0 0 16px; } :is(#mDrill, #mSiege, #mIai) b { width:100%; } :is(#mDrill, #mSiege, #mIai) button { font-size:15px; padding:7px 13px; }
   .hud#aura, .hud#haze, .hud#fire2, .hud#hurt { z-index:1; }      /* 画面のふちの光は文字の下に敷き、文字の白さを変えない */
   #hurt { inset:0; opacity:0; box-shadow:inset 0 0 160px 40px #a0140c; }
   .screen { position:fixed; inset:0; z-index:5; display:flex; align-items:flex-start; background:linear-gradient(90deg,#140d0af2 0 34%,#140d0a66 62%,#140d0a00); }
@@ -122,7 +122,7 @@
   #mRow button::before { content:''; position:absolute; inset:0; background:linear-gradient(#140d0a00 45%,#140d0ae6 82%); } #mRow b, #mRow span { position:relative; } #mRow b { font-size:clamp(18px,min(3.6vh,1.9vw),36px); line-height:1.2; } #mRow span { min-height:2.9em; margin-top:.5em; font-size:clamp(13px,min(2.1vh,1.15vw),21px); line-height:1.45; }
   #mRow button:not([aria-disabled]):is(:hover, :focus-visible) { border-color:#fff; box-shadow:0 0 0 2px #fff inset; } #mRow [aria-disabled] { cursor:default; } #mRow [aria-disabled] > * { opacity:.6; } #mRow [aria-disabled]:hover { border-color:#ffffff3a; } #mRow [aria-disabled]:focus-visible { border-color:#fff; }
   /* 練習場と銃撃戦の準備画面。右に戦場が映り、左で選ぶ */
-  #pSiege .two, #mSiege .two { display:flex; flex-wrap:wrap; gap:0 2em; } #pSiege .two .row, #mSiege .two .row { position:relative; padding-top:2em; } #pSiege .two .row b, #mSiege .two .row b { position:absolute; top:0; left:0; width:auto; white-space:nowrap; } #mSiege .again { display:block; margin:0 0 12px; }      /* two: 2つの選択を横に並べる */
+  #pSiege .two, #mSiege .two { display:flex; flex-wrap:wrap; gap:0 2em; } #pSiege .two .row, #mSiege .two .row { position:relative; padding-top:2em; } #pSiege .two .row b, #mSiege .two .row b { position:absolute; top:0; left:0; width:auto; white-space:nowrap; } #mSiege .again, #mIai .again { display:block; margin:0 0 12px; }      /* two: 2つの選択を横に並べる */
   .prep::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#140d0af2 0 34%,#140d0a66 58%,#140d0a00 76%); } .prep .rows { position:absolute; left:6vw; top:14vh; bottom:13vh; width:min(800px,38vw); display:flex; flex-direction:column; overflow-y:auto; scrollbar-color:#ffffff80 transparent; font-size:clamp(15px,2.6vh,28px); } .prep .rows::before, .prep .rows::after { content:''; margin:auto; }
    #pSiege .rows { width:min(880px,44vw); } .prep p { margin:0 0 3.4vh; line-height:1.6; } .prep .row { flex-wrap:wrap; gap:1.2vh 10px; margin:0 0 3.4vh; } .prep .row b { width:100%; } .prep .row button { font-size:inherit; padding:.45em 1.05em; }
   #rRows { position:absolute; left:0; right:0; top:13vh; display:flex; justify-content:center; gap:4vw; font-size:clamp(14px,2.3vh,20px); } #rRows .row { margin:0; align-items:center; } #rRows .row[hidden] { display:none; } #rRows b { margin-right:.6em; } #rRows button { font-size:inherit; padding:.5em 1.1em; }
@@ -130,6 +130,10 @@
   .rule .quick { float:right; display:flex; gap:6px; } .rule .quick button { padding:.15em .7em; font-size:inherit; } .rule .quick button:disabled { opacity:.4; cursor:default; }
   #pcOnly { position:absolute; left:0; right:0; bottom:0; margin:0; padding:10px 16px; text-align:center; background:#140d0a; font-size:16px; line-height:1.5; } #pcOnly[hidden], #mLevel[hidden] { display:none; } #mLevel { font-size:17px; }
   #broke { position:fixed; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:0 8vw; text-align:center; font-size:20px; line-height:1.6; background:#1b1512f2; } #broke[hidden] { display:none; }
+  #iai { inset:0; display:none; } body.iai #iai { display:block; } body.iai .hud:not(#iai, #msg) { display:none; } body.iai:not(:has(#menu:not([hidden]))) canvas { cursor:none; } #iai::before, #iai::after { content:''; position:absolute; left:0; right:0; height:9vh; background:#000; } #iai::before { top:0; } #iai::after { bottom:0; }
+  #iai > * { position:absolute; z-index:1; } #iaiTop { top:0; left:0; right:0; height:9vh; display:flex; justify-content:center; align-items:center; gap:14px; font-size:clamp(14px,2.5vh,26px); } #iaiTop b { min-width:6.5em; text-align:center; } #iaiTop span { width:7em; } #iaiTop span:first-child { text-align:right; } #iaiTop i { width:.72em; height:.72em; border:2px solid #fff; border-radius:50%; } #iaiTop i.on { background:#fff; }
+  #iaiHow { bottom:0; left:0; right:0; line-height:9vh; text-align:center; font-size:clamp(13px,2.3vh,24px); } #iaiWho > span { position:absolute; left:0; top:0; font-size:clamp(14px,2.4vh,24px); font-weight:700; text-shadow:0 1px 5px #000,0 0 2px #000; opacity:0; transition:opacity .25s; }
+  #iaiSay { left:0; right:0; top:15vh; text-align:center; opacity:0; text-shadow:0 2px 10px #000,0 0 3px #000; } #iaiSay b { display:block; font-size:clamp(30px,6.4vh,64px); } #iaiSay span { font-size:clamp(16px,3vh,30px); } #iaiFlash { inset:0; background:#fff; opacity:0; }
   #pReady .ask { position:absolute; left:0; right:0; top:27vh; text-align:center; font-size:clamp(26px,5.4vh,52px); font-weight:700; } #fire { position:absolute; left:20vw; width:60vw; top:43vh; height:15vh; font-size:clamp(36px,8vh,74px); font-weight:700; text-shadow:0 2px 6px #0009; background:var(--green); border-color:var(--green); } #fire:not(:disabled):hover, #fire:focus-visible { background:var(--green2); border-color:#fff; } #sum { position:absolute; left:12vw; right:12vw; top:61vh; text-align:center; font-size:clamp(15px,2.3vh,20px); line-height:1.8; } 
   .plain { position:absolute; left:6vw; right:6vw; top:16vh; bottom:14vh; overflow-y:auto; scrollbar-color:#ffffff80 transparent; font-size:clamp(16px,2.4vh,21px); line-height:1.7; } .plain .row { align-items:center; margin:0 0 4vh; } .plain .row > b { width:11em; } .plain input { width:min(320px,40vw); accent-color:#fff; }
   /* 操作説明。左の一覧で項目を選ぶと、右にその項目だけが出る。本文は、キーの表（.keyset）、見出しつきの囲み（.tips）、技の囲み（.arts）、和歌の表（.songbook）を組み合わせる */
@@ -176,6 +180,7 @@ a{color:#fff}
 <div class="hud" id="tag">General</div><div class="hud" id="aim"></div>
 <div class="hud" id="got"></div><div class="hud" id="lootTag"></div><div class="hud" id="fire2"></div><div class="hud" id="danger"></div><div class="hud" id="gauge"><div><i></i></div><span></span></div><div class="hud" id="sway"></div><div class="hud" id="waka" lang="ja"></div>
 <div class="hud" id="hint"></div>
+<div class="hud" id="iai"><div id="iaiFlash"></div><div id="iaiTop"></div><div id="iaiWho"><span>You</span><span>Adversary</span></div><div id="iaiSay"><b></b><span></span></div><div id="iaiHow"></div></div>
 <div class="hud" id="dot"></div><div class="hud" id="mark"><svg viewBox="0 0 46 46"><path d="M6 6l10 10M40 6l-10 10M6 40l10-10M40 40l-10-10"/></svg></div>
 <div class="hud" id="ring"><i></i></div><div class="hud" id="drill" hidden></div><div class="hud" id="msg"></div><div class="hud" id="where"></div><div class="hud" id="hurt"></div>
 
@@ -192,6 +197,7 @@ a{color:#fff}
 <div class="page" id="pStage" hidden><h2>Stage Select<small>The time of day is drawn at random for every battle</small></h2><div class="cols five" id="sCards"></div><button class="back">Back</button><button class="next">Next</button></div>
 <div class="page" id="pReady" hidden><div id="rRows"><div class="row" id="rForm"></div><div class="row" id="rLevel"></div></div><div class="ask">Are you ready to start?</div><button id="fire">Start</button><div id="sum"></div><div id="rKeys"></div><button class="back">Back</button></div>
 <div class="page prep" id="pSiege" hidden><h2>Firefight</h2><div class="rows"><p>Two armies shoot at each other from behind cover, with bows and matchlocks. Wipe out the enemy army to win. If you fall, you take over an ally.</p><div class="two"><div class="row" id="sPlaces"></div><div class="row" id="sKinds"></div></div><div class="row" id="sLevels"></div><div class="two"><div class="row" id="sSizes"></div><div class="row" id="sGaps"></div></div></div><button class="back">Back</button><button class="next begin" id="fireSiege">Start</button></div>
+<div class="page prep" id="pIai" hidden><h2>Iai Duel</h2><div class="rows"><p id="iText"></p><div class="row" id="iNeeds"></div><div class="row" id="iLevels"></div></div><button class="back">Back</button><button class="next begin" id="fireIai">Start</button></div>
 <div class="page prep" id="pDrill" hidden><h2>Practice</h2><div class="rows"><p>A few short lessons teach the basics. After that, try your techniques and items as long as you like. Your adversary never falls.</p><div class="row" id="tKinds"></div><div class="row" id="tFoes"></div><div class="row" id="tMoves"></div></div><button class="back">Back</button><button class="next begin" id="fireDrill">Start</button></div>
 <div class="page" id="pZoom" hidden><h2 id="zName"></h2><div class="shot" id="zShot"></div><div id="zInfo"></div><p id="zText"></p><button class="back">Back</button></div>
 <div class="page" id="pExplain" hidden><h2>Explain</h2><nav id="gList"></nav><div id="gBody"></div><button class="back">Back</button></div>
@@ -210,6 +216,7 @@ a{color:#fff}
   <div class="row"><button class="go" id="go">Resume</button><button id="mLevel" hidden></button></div>
   <div id="mDrill" hidden><div class="row" id="dMoves"></div><div class="row" id="dKinds"></div><div class="row" id="dFoes"></div></div>
   <div id="mSiege" hidden><b class="again">These choices start the battle over</b><div class="two"><div class="row" id="gPlaces"></div><div class="row" id="gKinds"></div></div><div class="row" id="gLevels"></div><div class="two"><div class="row" id="gSizes"></div><div class="row" id="gGaps"></div></div></div>
+  <div id="mIai" hidden><b class="again">These choices start the duel over</b><div class="row" id="jNeeds"></div><div class="row" id="jLevels"></div></div>
   <div class="row"><button id="mPick">Change Setup</button><button id="mAgain" hidden>Restart</button><button id="mSet">Setting</button><button id="mExplain">Explain</button><button id="mTitle">Title Screen</button></div>
 </div></div>
 <div id="tune" hidden></div>
@@ -222,6 +229,7 @@ a{color:#fff}
 <script src="stages.js"></script>
 <script src="volley.js"></script>
 <script src="streak.js"></script>
+<script src="iai.js"></script>
 <script src="tips.js"></script>
 <script src="shapes.js"></script>
 <script src="shapes.data.js" defer></script>
@@ -331,13 +339,20 @@ class SwordPose {       // シミュレーションの状態から、なめら�
   // 手の位置と、握った物の向き。i は 0 が左手、1 が右手。h は持つ手の位置
   grip(i, h) {
     const w = this.weapon, d = this.d;
+    if (this.iai) { const g = this.iai.grip, r = this.rest; return i ? [h.clone().addScaledVector(d, -0.055).add((this.view ? V(0.15, -0.04, 0.05) : V(0.2, 0.01, -0.07)).multiplyScalar(1 - g)), d] : [h.clone().sub(this.hand).add(this.at).addScaledVector(r, 0.085), r.clone().negate()]; }      // 左手は鞘の口、右手は柄のそばで待つ
     if (w === 'bow') return [i ? this.off.clone() : h.clone(), d];
     if (w === 'gun') return [i ? h.clone().addScaledVector(d, 0.03) : this.off.clone(), d];
     if (w === 'sickle' || w === 'fan') return i ? [h.clone().addScaledVector(d, w === 'fan' ? 0 : -0.05), d] : [this.off.clone().add(this.view ? V(0, -0.02, -0.06) : V(0, this.chest || 0, 0)), this.offD];
     return [h.clone().addScaledVector(d, w === 'hoe' ? (i ? 0.02 : -0.24) : gripAt(this, i)), d];
   }
+  /* 居合の勝負の刀。q.slide: 鞘から滑り出た長さ 0〜1  q.cut: 左の腰から右へ斬り払う 0〜1（戻せば納刀になる）  q.grip: 右手が柄に掛かっているか 0〜1 */
+  quick(q) {
+    const m = this.view ? [-154, -11, -0.17, -0.25, -0.46] : this.mouth || [-176, -20, -0.2, -0.3, -0.15], d = this.rest = bladeDir(m[0], m[1], this.rest || V(0, 0, 0)), E = this.view ? [84, 16, 0.3, -0.1, -0.5] : [98, -4, 0.46, 0.02, -0.34], c = S.ease(q.cut), on = Math.sin(Math.PI * c), k = -0.5 * q.slide * (1 - c);
+    this.at = (this.at || V(0, 0, 0)).set(m[2], m[3], m[4]); this.sheath = q.slide < 0.02 && !c ? 1 : 0; this.show = c ? 1 : S.clamp(0.02 + 0.64 * q.slide, 0, 1);
+    this.p = [S.lerp(m[0], E[0], c), S.lerp(m[1], E[1], c) + 12 * on, S.lerp(m[2], E[2], c) + d.x * k, S.lerp(m[3], E[3], c) + d.y * k + 0.05 * on, S.lerp(m[4], E[4], c) + d.z * k - 0.22 * on]; return c ? [1, 0] : [0, 1];
+  }
   update(f, dt, t) {
-    this.raw = f.weapon === 'bow' || f.weapon === 'gun'; if (this.raw) return this.aim(f, dt, t);
+    this.iai = f.iai; this.show = 1; this.raw = f.weapon === 'bow' || f.weapon === 'gun'; if (this.raw) return this.aim(f, dt, t);
     let target = [8 + Math.sin(t * 1.6) * 1.5, 48 + Math.sin(t * 2.1) * 1.5, 0.1, -0.2 + Math.sin(t * 2.1) * 0.006, -0.38], rate = 14, tan = [0, -1];
     const s = S.SWING[f.dir], spear = f.weapon === 'spear', still = f.dir === 'shoot' && f.weapon === 'fan';      // still: 扇で札を放っている（弓や銃から持ち替えたあとは、dir に shoot が残っている）
     if (spear) target = [-10 + Math.sin(t * 1.6) * 0.6, 9 + Math.sin(t * 2.1) * 0.6, 0.29, -0.3 + Math.sin(t * 2.1) * 0.006, 0.02];
@@ -351,7 +366,8 @@ class SwordPose {       // シミュレーションの状態から、なめら�
     this.sheath = f.state === 'rite' && f.rite === 'iai' ? 1 : 0;      // 居合で、腰の鞘に納めている
     const stab = f.skill === 'thrust' ? 2 : f.state === 'rite' && f.rite === 'thrust' ? 1 : 0, T0 = this.view ? [-3, 3, 0.25, -0.2, -0.06] : [-7, 2, 0.24, -0.2, 0.12], T1 = this.view ? [0, 5, 0.05, -0.13, -0.74] : [0, 17, 0.05, 0.02, -0.6], link = f.skill === 'chain' ? f.step : -1;      // 突き。1: 腰だめに引いている  2: 突き出した
     if (this.weapon !== f.weapon) { if (this.weapon) this.p = [20, -55, 0.3, -0.75, -0.1]; this.weapon = f.weapon; this.from = null; }      // 持ち替えは、下から構え直す
-    if (f.state === 'strike' && !still) {
+    if (f.iai) { this.weapon = 'katana'; tan = this.quick(f.iai); target = this.from = null; }
+    else if (f.state === 'strike' && !still) {
       if (!this.from) this.from = this.p.slice();
       const e = S.ease(S.clamp(f.t / S.strikeTime(f), 0, 1)), blend = Math.min(1, e * 4);
       this.p = stab ? T1.map((v, i) => S.lerp(this.from[i], v, Math.min(1, e * 1.6))) : s.a.map((v, i) => S.lerp(S.lerp(this.from[i], v, blend), s.b[i], e)); target = null; tan = [s.b[0] - s.a[0], s.b[1] - s.a[1]];
@@ -530,7 +546,7 @@ function hang(list, dt) { for (const [o, bag] of list) { const v = V(0, -1, 0).a
 // 手に持って使っているもの。道具と儀式を、同じ形で扱う
 const HOLD = { iai: 1, thrust: 1, roar: 1, firm: 1 };      // 両手で武器を持ったまま行う技
 const inHand = f => { const m = f.skill === 'chain' || (f.state === 'rite' && S.alone(f)) ? 'spear' : f.skill || (f.state === 'rite' && S.FEATS[f.rite]?.strike) ? 'katana' : f.weapon; return m === f.weapon ? f : Object.assign(Object.create(f), { weapon: m }); };      // 居合と突きの間だけは腰の刀を、足軽の四連続技の間だけは槍を、どの武器を持っていても手にしている
-const bare = (o, pose) => { if (o.userData.steel) for (const m of o.userData.steel) m.visible = !(pose.sheath === 1 && pose.p[0] < -150); };      // 鞘に入った刃は見せない
+const bare = (o, pose) => { if (o.userData.steel) for (const m of o.userData.steel) { m.visible = !(pose.sheath === 1 && pose.p[0] < -150); m.scale.y = pose.show; m.position.y = 0.035 * (1 - pose.show); } };      // 鞘に入った刃は見せない。show: 鞘から出ている割合
 const doing = f => f.state === 'use' ? { k: f.using, g: S.ITEMS[f.using], q: f.t / S.useTime(f) } : f.state === 'rite' && !HOLD[f.rite] && !S.alone(f) ? { k: f.rite, g: null, q: f.t / S.castTime(f) } : null;
 class Doll {
   constructor(kind, color, weapon = ARMS[kind][0]) {
@@ -597,13 +613,14 @@ class Doll {
     const rk = this.riteK = (this.riteK || 0) + ((f.state === 'rite' ? 1 : 0) - (this.riteK || 0)) * (1 - Math.exp(-14 * dt)); if (f.state === 'rite') this.riteOf = f.rite; this.tilt.position.y = 0;
     if (rk > 0.01) { const k = this.riteOf, w = f.state === 'rite' ? f.t : 0; if (k === 'dance') { this.tilt.rotation.z += 0.2 * rk * Math.sin(w * 7); this.tilt.rotation.y = 0.55 * rk * Math.sin(w * 7); this.tilt.position.y = 0.1 * rk * Math.abs(Math.sin(w * 7)); } else if (k === 'torch') this.tilt.rotation.y = rk * 6.283 * S.ease(S.clamp(w / S.RITES.torch.cast, 0, 1)); else if (k === 'rain') this.tilt.rotation.x += rk * (0.12 + 0.24 * Math.sin(w * 5.5)); else if (k === 'stone') this.tilt.rotation.y = 0.5 * rk; else if (k === 'dash') this.tilt.rotation.x -= 0.2 * rk; else if (k === 'brace') this.tilt.rotation.x -= 0.1 * rk; else if (k === 'iai' || k === 'thrust') this.tilt.rotation.x -= 0.22 * rk; else if (k === 'roar') this.tilt.rotation.x += rk * 0.3 * S.clamp(w * 5, 0, 1); else if (k === 'firm') this.tilt.rotation.x -= 0.05 * rk; else if (k === 'cheer') this.tilt.rotation.x += rk * 0.14 * S.clamp(w * 4, 0, 1); else this.tilt.rotation.x += rk * 0.16 * S.clamp(w * 3 - 2, 0, 1); }
     this.nodV.addScaledVector(this.nod, -170 * dt).multiplyScalar(Math.exp(-7 * dt)); this.nod.addScaledVector(this.nodV, dt);
-    if (this.saya && f.state === 'rite' && f.rite === 'iai') {      // 腰の鞘の口に、刀を合わせる
+    if (this.saya && (f.iai || (f.state === 'rite' && f.rite === 'iai'))) {      // 腰の鞘の口に、刀を合わせる
+      if (f.iai) { const k = Math.max(f.iai.slide, f.iai.cut); this.saya.rotation.set(1.95 - 0.16 * k, -0.14 - 0.72 * k, 0.2); }      // 抜くときは鞘を寝かせ、柄を体の前へ回す。向かいの相手に、刃が横から見える
       this.torso.updateMatrix(); this.saya.updateMatrix(); const m = tmpM2.multiplyMatrices(this.torso.matrix, this.saya.matrix), a = V(0, -0.1, 0).applyMatrix4(m), d = V(0, 0.99, -0.12).transformDirection(m); a.y -= this.pose.chest || 1.32; this.pose.mouth = [Math.atan2(d.x, -d.z) / RAD, Math.asin(d.y) / RAD, a.x, a.y, a.z]; if (this.pose.mouth[0] > 0) this.pose.mouth[0] -= 360;
     }
     this.pose.update(f, dt, t); bare(this.sword, this.pose);
-    const run = Math.min(1, sp / 2.5), act = f.state === 'strike' || f.state === 'ready' || f.fx?.firm > 0 || this.pose.sheath === 1, menu = !!this.posing, bob = (Math.abs(Math.cos(this.walk)) * 0.035 - 0.03) * run + Math.sin(t * 2.1) * 0.006 + joy * 0.012 * Math.sin(t * 24) + scared * 0.004 * Math.sin(t * 47), slope = field && !hop ? slopeAt(f.x, f.z, f.yaw) : null, st = scared * 0.03 + (act ? 0.06 : 0) * (1 - run) + (menu ? 0 : 0.015) + 0.6 * (f.low || 0) + (slope ? sinkOn(slope, strideOf(sp)) : 0);
+    const run = Math.min(1, sp / 2.5), act = !f.iai && (f.state === 'strike' || f.state === 'ready' || f.fx?.firm > 0 || this.pose.sheath === 1), menu = !!this.posing, bob = (Math.abs(Math.cos(this.walk)) * 0.035 - 0.03) * run + Math.sin(t * 2.1) * 0.006 + joy * 0.012 * Math.sin(t * 24) + scared * 0.004 * Math.sin(t * 47), slope = field && !hop ? slopeAt(f.x, f.z, f.yaw) : null, st = scared * 0.03 + (act ? 0.06 : 0) * (1 - run) + (menu || f.iai ? 0 : 0.015) + 0.6 * (f.low || 0) + (slope ? sinkOn(slope, strideOf(sp)) : 0);
     const twist = STANCE[this.weapon] ? 0 : twistOf(this.pose) + 0.09 * run * Math.sin(this.walk) * (fwd < 0 ? -1 : 1);      // 歩くときは、肩が脚と逆に振れる
-    this.torso.position.set(0, 1.12 + bob - st, 0); this.torso.rotation.set(-0.06, twist, 0); this.head.position.set(0, 1.6 + bob - st, -0.03); this.head.rotation.set(S.clamp(this.nod.x, -0.5, 0.6) - reel * 0.3 + joy * 0.16 + scared * 0.02 * Math.sin(t * 39), twist * 0.1 + S.clamp(this.nod.y, -0.6, 0.6), S.clamp(this.nod.z, -0.5, 0.5));
+    this.torso.position.set(0, 1.12 + bob - st, 0); this.torso.rotation.set(-0.06, twist, 0); this.head.position.set(0, 1.6 + bob - st, -0.03); this.head.rotation.set(S.clamp(this.nod.x, -0.5, 0.6) - reel * 0.3 + joy * 0.16 + scared * 0.02 * Math.sin(t * 39) + (f.iai?.bow || 0), twist * 0.1 + S.clamp(this.nod.y, -0.6, 0.6) + (f.iai?.look || 0), S.clamp(this.nod.z, -0.5, 0.5));
     this.face.update(joy > 0.3 ? 'laugh' : f.state === 'strike' || (f.state === 'rite' && !['oath', 'dance', 'iai', 'thrust', 'firm'].includes(f.rite)) ? 'yell' : f.state === 'rite' ? (f.rite === 'dance' ? 'laugh' : 'aim') : f.state === 'ready' || f.fx?.firm > 0 ? 'aim' : reel ? 'shock' : f.guard ? 'guard' : scared ? 'weak' : 'calm', dt, t);
     const drop = bob - st, chest = V(0, 1.32 + drop, 0), h = chest.clone().add(this.pose.hand), d = this.pose.d;
     if (STANCE[this.weapon]) {
@@ -621,8 +638,8 @@ class Doll {
     // 肩の板は、腕を上げてもなるべく真下へ垂れる
     for (const o of this.sodes) { const v = V(0, -1, 0).applyQuaternion(o.parent.quaternion.clone().invert()); o.rotation.z = Math.atan2(-v.x, v.y) * 0.6 * Math.min(1, Math.hypot(v.x, v.y) * 1.4); o.rotation.x = -0.24 * Math.max(0, -v.z); }
     // 脚
-    const ease = 1 - Math.exp(-10 * dt), w = STANCE[this.weapon] ? null : this.pose.weapon; this.hipY += ((w ? twist * 0.6 * (1 - run) : 0) + hipAim(side, fwd, sp) * (this.robe ? 0.4 : 1) - this.hipY) * ease; this.step += ((act ? 0.17 : menu ? 0.05 : 0.12) - this.step) * ease;
-    const o = { walk: this.walk, side, fwd, k: Math.max(run, reel * 0.8), amp: Math.max(strideOf(sp) * (1 - 0.3 * this.robe), reel * 0.24), lift: 0.05 + 0.13 * run * (1 - 0.6 * this.robe), kick: 1 - 0.65 * this.robe, still: !!this.robe, lead: leadOf(w), gap: this.step, wide: menu ? 0.115 : f.fx?.firm > 0 ? 0.2 : 0.14, y: 0.86 + drop, hipY: this.hipY, heel: menu ? 0 : 0.22, slope };
+    const ease = 1 - Math.exp(-10 * dt), w = STANCE[this.weapon] ? null : this.pose.weapon; this.hipY += ((w ? twist * 0.6 * (1 - run) : 0) + hipAim(side, fwd, sp) * (this.robe ? 0.4 : 1) - this.hipY) * ease; this.step += ((f.iai ? 0.045 + 0.24 * f.iai.cut : act ? 0.17 : menu ? 0.05 : 0.12) - this.step) * (f.iai?.cut ? 1 - Math.exp(-30 * dt) : ease);
+    const o = { walk: this.walk, side, fwd, k: Math.max(run, reel * 0.8), amp: Math.max(strideOf(sp) * (1 - 0.3 * this.robe), reel * 0.24), lift: 0.05 + 0.13 * run * (1 - 0.6 * this.robe), kick: 1 - 0.65 * this.robe, still: !!this.robe, lead: leadOf(w), gap: this.step, wide: menu ? 0.115 : f.fx?.firm > 0 ? 0.2 : 0.14, y: 0.86 + drop + (f.iai ? 0.03 : 0), hipY: this.hipY, heel: menu ? 0 : 0.22, slope };
     this.leg.forEach(([u, l], i) => { const e = gait(i ? 1 : -1, o); if (hop > 0) e.B.y += 0.12; limb(u, l, e.A, e.B, this.L.TH, this.L.SH, e.pole, e.thigh, e.shin); l.getObjectByName('foot').quaternion.copy(l.quaternion).invert().multiply(e.q); });
     this.lift(twist);
   }
@@ -658,7 +675,7 @@ class Ragdoll {
     const L = doll.L; for (const [u, l] of doll.arm) { join(T, u, end(u, -1, L.UA)); join(u, l, end(u, 1, L.UA)); }
     for (const [u, l] of doll.leg) { join(T, u, end(u, -1, L.TH)); join(u, l, end(u, 1, L.TH)); }
     B.get(T).applyImpulse({ x: push.x * 130, y: push.y * 130, z: push.z * 130 }, true); B.get(doll.head).applyImpulse({ x: push.x * 22, y: push.y * 14, z: push.z * 22 }, true);
-    B.get(doll.sword).applyImpulse({ x: push.x * 2 + rnd(-2, 2), y: 5, z: push.z * 2 + rnd(-2, 2) }, true); B.get(doll.sword).applyTorqueImpulse({ x: rnd(-0.3, 0.3), y: 0, z: rnd(-0.3, 0.3) }, true);
+    B.get(doll.sword).applyImpulse({ x: push.x * 2 + rnd(-2, 2), y: f.iai ? 1 : 5, z: push.z * 2 + rnd(-2, 2) }, true); B.get(doll.sword).applyTorqueImpulse({ x: rnd(-0.3, 0.3), y: 0, z: rnd(-0.3, 0.3) }, true);
     // 兜が脱げて飛ぶ
     { const o = doll.face.helmet; doll.face.loose(true); scene.attach(o); const p = o.position, b = w.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z).setRotation(o.quaternion).setLinvel(push.x * 2.2, 4.6, push.z * 2.2).setAngvel({ x: rnd(-9, 9), y: rnd(-6, 6), z: rnd(-9, 9) }).setAngularDamping(0.5));
       w.createCollider(R.ColliderDesc.capsule(0.03, 0.1).setTranslation(0, 0.02, 0).setMass(2).setFriction(0.7).setRestitution(0.35).setCollisionGroups(PART), b); this.items.push([o, b]); }
@@ -922,7 +939,7 @@ function voice(v, f0, f1, dur, vol = 0.5, at = 0) {
   VOWEL[v].forEach((f, i) => { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 6; const bg = ac.createGain(); bg.gain.value = i ? 0.6 : 1; o.connect(b).connect(bg).connect(g); });
   g.connect(master); for (const x of [o, l]) { x.start(t); x.stop(t + dur + 0.02); }
 }
-const PITCH = { samurai: 1, ashigaru: 1.14, noumin: 0.88, kuge: 1.5 }; let voiceK = 1;      // 身分ごとの声の高さ
+const PITCH = { kenshi: 1.04, samurai: 1, ashigaru: 1.14, noumin: 0.88, kuge: 1.5 }; let voiceK = 1;      // 身分ごとの声の高さ
 const vo = (v, a, b, ...r) => voice(v, a * voiceK, b * voiceK, ...r);
 const VOICE = { yell: () => vo('e', 190, 260, 0.26, 0.5), hurt: () => vo('u', 230, 120, 0.22, 0.6), shock: () => { vo('o', 180, 330, 0.5, 0.65); }, die: () => vo('a', 330, 85, 1.3, 0.6), laugh: () => { for (let i = 0; i < 6; i++) vo('a', 210 - i * 8, 170 - i * 8, 0.15, 0.5, i * 0.19); }, smug: () => vo('u', 130, 175, 0.24, 0.35) };
 // 足軽の雄たけび。その軍で立っている者だけが声を出すので、一騎打ちでは鳴らない
@@ -978,7 +995,8 @@ const hold = id => { for (const c in key) if (key[c] && key[c].includes(id)) ret
 function say(t, time = 0.8) { rich($('msg'), t); msgT = time; }
 const battleArms = () => { const l = choice.weapons.filter(w => ARMS[kindOf()].includes(w)); return l.length ? l : [ARMS[kindOf()][0]]; };      // 持つ順番は、選んだ順
 const H = window.Tips; let blows = H.create(), lastTip = '', row = 0;      // blows: この戦いで受けた傷などの記録  row: 続けて勝った数（負けなら負の数）
-const D = window.Drill, B = window.Volley, K = window.Streak; let ten = false, streak = null, bestRun = 0;      // ten: 一騎打ちを勝ち抜き戦にする  streak: 勝ち抜き戦の途中経過（over が付いたら終わり）  bestRun: ページを開いてからの最高記録（保存はしない）
+const D = window.Drill, B = window.Volley, K = window.Streak, IAI = window.Iai; let iai = null, pressedAt = 0;      // iai: 居合の勝負の途中経過  pressedAt: 最後にキーかボタンを押した時刻
+let ten = false, streak = null, bestRun = 0;      // ten: 一騎打ちを勝ち抜き戦にする  streak: 勝ち抜き戦の途中経過（over が付いたら終わり）  bestRun: ページを開いてからの最高記録（保存はしない）
 const newStreak = () => Object.assign(K.create(Math.random, ARMS, STAGES.map(s => s.key), STAGES[choice.stage].key), { old: bestRun }), bout = () => `Fight ${streak.won + 1} of ${K.RULE.n}`;
 let drill = null, siege = null;      // 練習場にいるあいだだけ、課題の進み具合が入る
 let armyN = 4, armySize = 4, arms = ['katana'], foeKind = 'samurai', foeArm = 'any';      // 敵の身分と武器。any は合戦ごとにくじ引き
@@ -1026,7 +1044,7 @@ const tagAt = V(0, 0, 0); function tag() {      // 敵の大将の頭の上に�
 function hud() { for (const [id, f] of [['me', fight.a], ['foe', fight.b]]) $(id).querySelector(':scope > div > i').style.width = (siege && id === 'foe' ? B.left(fight, 1) / fight.n : Math.max(0, f.hp / f.stats.hp)) * 100 + '%'; $('me').querySelector('em').textContent = `HP ${Math.ceil(Math.max(0, fight.a.hp))} / ${fight.a.stats.hp}`; }
 // マウスを画面に閉じ込める。Esc で抜けた直後は、ブラウザが1秒あまり断るので、少し待って頼み直す
 function lock(left = 4) { try { const p = canvas.requestPointerLock(); p?.catch?.(() => { if (left) setTimeout(() => { if (mode === 'play' && !document.pointerLockElement && document.hasFocus()) lock(left - 1); }, 450); }); } catch {} }
-function start() { audio(); if (mode === 'over') { if (streak?.over) streak = newStreak(); reset(true); drum(); drum(0.35); drum(0.6, 1); say(siege ? 'Take aim!' : armyN ? 'Charge!' : streak ? `${bout()}!` : 'Let the duel begin!', 1.4); foe.face.act('yell', 0.7); if (armyN || siege) { SND.horn(); roar('cheer', RED); roar('cheer', BLUE); } } mode = 'play'; $('menu').hidden = true; $('tune').hidden = true; lock(); }
+function start() { audio(); if (iai) { if (mode === 'over') meet(); else if (iai.act === 'face') IAI.breathe(iai.m); mode = 'play'; $('menu').hidden = $('tune').hidden = true; return; } if (mode === 'over') { if (streak?.over) streak = newStreak(); reset(true); drum(); drum(0.35); drum(0.6, 1); say(siege ? 'Take aim!' : armyN ? 'Charge!' : streak ? `${bout()}!` : 'Let the duel begin!', 1.4); foe.face.act('yell', 0.7); if (armyN || siege) { SND.horn(); roar('cheer', RED); roar('cheer', BLUE); } } mode = 'play'; $('menu').hidden = true; $('tune').hidden = true; lock(); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; for (const k in key) key[k] = false; want = { attack: false, dodge: false }; screen(drill ? 'Practice' : 'Paused', streak ? `${bout()}. If you leave, your run ends.` : '', 'Resume'); }
 // 負けたときの助言。同じことを続けて言わない
 function tip() {
@@ -1042,7 +1060,7 @@ function boutEnd(won) {
   const was = K.now(streak).level, got = K.win(streak, fight.a); bestRun = Math.max(bestRun, streak.won); if (K.done(streak)) { streak.over = true; return screen('Ten in a Row!', `You beat all ${n} enemies\n${again}`, 'Fight Again'); }
   const e = K.now(streak); screen('Victory', `${streak.won} of ${n} beaten\nHP: ${streak.hp} / ${fight.a.stats.hp}${got > 0 ? ` (recovered ${got})` : ''}\nNext: ${nameOf(e.kind)} (${ARM[e.weapon].name}), ${STAGES.find(s => s.key === e.stage).name}\n${e.level !== was ? 'Enemies get stronger from here!\n' : ''}Press {again} to go on`, 'Next Fight');
 }
-function screen(t, sub, go) { $('mLevel').hidden = true; $('mDrill').hidden = !drill; $('mSiege').hidden = !siege; $('mAgain').hidden = !drill && !siege; $('mPick').hidden = !!drill || !!siege; if (drill) showMoves(); if (siege) showSiege(); $('title').firstChild.textContent = t; rich($('sub'), sub); $('go').textContent = go; $('menu').hidden = false; }
+function screen(t, sub, go) { $('mLevel').hidden = true; $('mDrill').hidden = !drill; $('mSiege').hidden = !siege; $('mIai').hidden = !iai; $('mAgain').hidden = !drill && !siege && !iai; $('mPick').hidden = !!drill || !!siege || !!iai; if (drill) showMoves(); if (siege) showSiege(); if (iai) showIai(); $('title').firstChild.textContent = t; rich($('sub'), sub); $('go').textContent = go; $('menu').hidden = false; }
 
 /* 足軽がからむ出来事。自分に関わるものは大将どうしと同じ手ごたえに、ほかは遠いほど控えめに見せる */
 const quiet = (d, k = 1) => k * Math.max(0, 1 - d / 13), bossId = id => id === 'player' || id === 'enemy';
@@ -1357,6 +1375,81 @@ function simulate(dt) {
 }
 /* ---------- 銃撃戦 ---------- */
 function firefight(kind, gap = 100, n = B.RULE.n, place = 'castle') { go('pause'); $('menu').hidden = true; siege = { kind, gap, n, place }; become(kind); mode = 'over'; start(); }
+
+/* ---------- 居合の勝負（Iai Duel） ----------
+   決まりは iai.js にある。ここでは、2人の動き・カメラ・音・文字を受け持つ
+   act: meet 横から映して礼をする → face 自分の目で向かい合う（勝負が進むのはここだけ）→ lock 刃が噛み合って離れる → cross すれ違った2人を横から映し、どちらかが倒れる */
+const NEED_ROW = IAI.RULE.needs.map(n => [n, n === 1 ? 'Single cut' : `First to ${n}`]), IAI_TEXT = 'Two swordsmen, swords sheathed. One cut decides each bout. Draw with {attack} or left click the moment you see their blade, or while they look away. Draw at a feint and you lose.\u2002On a touchpad, {attack} is faster than a tap.';
+const kenshi = team => ({ kind: 'kenshi', lead: true, team, x: 0, y: 0, z: (team ? -1 : 1) * IAI.RULE.gap[0] / 2, g: 0, yaw: team ? Math.PI : 0, vx: 0, vz: 0, state: 'ready', t: 0, stun: 0, hp: 1, stats: { hp: 1 }, dir: 'right', windup: 0, weapon: 'katana', fx: {}, low: 0, iai: { slide: 0, cut: 0, grip: 0, bow: 0, look: 0 } });
+const ramp = (t, a, b) => S.clamp((t - a) / (b - a), 0, 1), BLADE = {      // 刀まわりの音
+  click: () => { noise('highpass', 5200, 3600, 0.035, 0.5); tone('square', 2400, 1700, 0.025, 0.1); }, out: v => { noise('highpass', 2600, 7800, 0.24, 0.5 * v, 2); tone('triangle', 2100, 3300, 0.3, 0.13 * v); }, home: () => { noise('bandpass', 1900, 900, 0.07, 0.5, 2); tone('triangle', 1500, 1180, 0.14, 0.3, 0.01); noise('highpass', 5200, 3600, 0.04, 0.4, 1, 0.02); },
+  bird: () => { for (const at of [0, 0.11, 0.2]) tone('sine', 2900, 3900, 0.07, 0.1, at); }, heart: v => { tone('sine', 64, 40, 0.16, v); tone('sine', 56, 36, 0.18, v * 0.7, 0.2); }, stamp: () => { tone('sine', 110, 50, 0.14, 0.6); noise('lowpass', 900, 150, 0.1, 0.5); } };
+function garden(time) {      // 庭に2人を立たせる。返すのは、物理や効果が使う、空の戦い
+  setFoe('kenshi'); become('kenshi'); for (const d of dolls) d.dispose(); dolls = []; calm(); clearPit(); land.show('garden'); land.setTime(time); land.pitch(false); land.aimSun(0, 0); fight = S.createFight(undefined, undefined, undefined, 0, T.place('garden')); crowd.reset(); upright2(); return fight;
+}
+function upright2() { for (const d of dolls) d.dispose(); dolls = []; for (const d of [me, foe]) { d.root.visible = true; d.face.reset(); d.joy = 0; for (const v of [d.nod, d.nodV, d.lean, d.leanV]) v.set(0, 0, 0); } }
+function rehearse([a, b], t) { const k = t % 7, up = Math.min(ramp(k, 2.6, 2.75), 1 - ramp(k, 3.3, 3.7)), q = Math.min(ramp(k, 5.2, 5.35), 1 - ramp(k, 6, 6.4)); b.iai.grip = up; b.iai.slide = 0.16 * up; a.iai.grip = q; a.iai.slide = 0.16 * q; }      // 準備画面。代わる代わる、鯉口を切ってみせる
+function duel(need) { go('pause'); $('menu').hidden = true; iai = { need }; mode = 'over'; start(); }
+function showIai() { pickRow('jNeeds', 'Format', NEED_ROW, iai.need, v => duel(v)); pickRow('jLevels', 'Enemy strength', LEVEL_ROW, level, v => { setLevel(v); duel(iai.need); }); }
+function meet() {      // 新しい勝負
+  garden(lastTime = T.drawTime(Math.random, lastTime)); document.body.classList.add('iai'); Object.assign(iai, { m: IAI.create(Math.random, { level, need: iai.need }), a: kenshi(0), b: kenshi(1), beat: 1, flash: 0 }); rich($('iaiHow'), '{attack} or left click: draw when you see the blade, or while they look away'); iaiTop(); scene2('meet'); drum(); drum(0.5, 1);
+}
+function iaiTop() { const { m } = iai, e = $('iaiTop'), dots = i => { for (let k = 0; k < m.need; k++) put('i', (i ? k < m.score[1] : k >= m.need - m.score[0]) ? 'on' : '', e); }; e.textContent = ''; put('span', '', e, 'You'); dots(0); put('b', '', e, `Bout ${m.bout}`); dots(1); put('span', '', e, 'Adversary'); }
+function scene2(act) {
+  const q = iai; q.act = act; q.t = 0; q.did = new Set(); if (act === 'meet' || act === 'face') { upright2(); for (const [f, k] of [[q.a, 0], [q.b, 1]]) Object.assign(f, kenshi(k)); }
+  me.shadowOnly(act === 'face' || act === 'lock'); for (const t of [trailMe, trailFoe]) { t.pts = []; t.m.visible = false; } if (act !== 'cross') $('iaiSay').style.opacity = 0; vPose.p = [-154, -11, -0.17, -0.25, -0.46];
+}
+function iaiSay(big, small = '') { const [b, s] = $('iaiSay').children; b.textContent = big; rich(s, small); $('iaiSay').style.opacity = 1; }
+function iaiPress() { const q = iai; if (q.act === 'face') IAI.press(q.m, (pressedAt - q.seen) / 1000); else if ((q.act === 'meet' && q.t > 0.6) || (q.act === 'cross' && q.t > 2.3)) q.t = 99; }      // 始まりと終わりの場面は、押すと飛ばせる
+const glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: M.kit.canvasTex(128, 128, (x, w) => { x.clearRect(0, 0, w, w); for (const [a, b, o] of [[64, 3.2, 1], [3.2, 64, 1], [20, 20, 0.9]]) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(255,255,255,${o})`); g.addColorStop(0.35, `rgba(255,255,255,${o * 0.5})`); g.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.translate(64, 64); x.scale(a, b); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore(); } }), transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false })); glint.visible = false; glint.renderOrder = 9; scene.add(glint);      // 抜いた刃の、十字の光
+const mouthOf = d => { d.sword.updateWorldMatrix(true, false); return V(0, 0.14, 0).applyMatrix4(d.sword.matrixWorld); };
+function iaiEvent(e) {
+  const q = iai, { a, b, m } = q; if (e.type === 'feint') { foe.face.act('guard', 0.4); if (e.how === 'hand') BLADE.click(); else if (e.how === 'step') { BLADE.stamp(); for (let i = 0; i < 6; i++) puff(V(rnd(-0.2, 0.2), 0.05, b.z + 0.3), V(rnd(-0.6, 0.6), rnd(0.1, 0.4), rnd(0, 0.7)), 0xb8ae98, 0.14, 0.5, 2, 0.35); } else noise('lowpass', 700, 260, 0.25, 0.22); }
+  else if (e.type === 'gaze') BLADE.bird();
+  else if (e.type === 'draw') { BLADE.out(1); foe.face.act('yell', 1); foe.update(b, 0, clock); const p = mouthOf(foe); q.glint = 1; puff(p, V(0, 0, 0), 0xdfefff, 0.8, 0.3, 1.2, 0.5, true); }      // 鞘からのぞいた刃が光る。これだけは、誘いでは起こらない
+  else if (e.type === 'press') { BLADE.out(0.7); SND.swing(0.9); kickv.vp -= 0.3; if (e.on === 'early' && !m.mercy) { foe.face.act('smug', 1); SND.swing(0.6); } }
+  else if (e.type === 'clash') { scene2('lock'); SND.clang(true); stop = 0.07; shake = 1.6; q.flash = 0.5; burst(V(0.05, 1.3, (a.z + b.z) / 2), 16, 0xfff0b0, 4, 0.022, true); iaiSay(e.why === 'tie' ? 'Blades clash!' : 'Blocked!', e.why === 'tie' ? 'You drew at the same moment' : e.why === 'feint' ? 'That was a feint. Next time, wait for the blade' : 'Too early. Next time, wait for the blade'); }
+  else if (e.type === 'end') { scene2('cross'); q.flash = 1; SND.swing(1); noise('highpass', 1800, 6400, 0.3, 0.6, 1.5); SND.hit(); stop = 0.05; slashArc({ x: 0, y: 0, z: 0, yaw: e.won ? 0 : Math.PI }, false, 2.2); }
+}
+function iaiFrame(real) {
+  const q = iai, { m, a, b } = q, A = a.iai, B = b.iai; clock += real; land.update(clock); let dt = mode === 'play' || mode === 'over' ? real : 0; if (stop > 0) { stop -= real; dt = 0; }
+  const cue = (at, f) => { if (q.t >= at && !q.did.has(at)) { q.did.add(at); f(); } }, near = (o, k, v, w) => { o[k] += (v - o[k]) * (1 - Math.exp(-w * dt)); }; q.t += dt;
+  if (dt && mode === 'play' && (q.act === 'face' || q.act === 'lock')) { IAI.step(m, dt); q.seen = performance.now(); for (const e of m.events.splice(0)) iaiEvent(e); }
+  const hush1 = q.act === 'face', g = IAI.gap(m), tense = Math.min(1, m.t / IAI.RULE.near), v = m.v, p = m.pt; let fov = 40;
+  if (q.act === 'meet') {      // 礼をして、鞘に手を添える
+    a.z = g / 2; b.z = -g / 2; A.bow = B.bow = 0.5 * Math.min(ramp(q.t, 0.5, 0.9), 1 - ramp(q.t, 1.5, 1.9)); const k = S.ease(ramp(q.t, 0, 2.9)); camera.position.set(S.lerp(4, 5.5, k), S.lerp(0.9, 1.3, k), S.lerp(2.6, 0, k)); camera.lookAt(0, 1.1, 0);
+    cue(2, () => { BLADE.click(); }); if (q.t > 2.9) { scene2('face'); drum(0, 1); say(`Bout ${m.bout}`, 1.1); }
+  }
+  if (q.act === 'face') {
+    let grip = 0, look = 0, low = 0, fwd = 0, side = 0, slide = 0, cut = 0; const w = m.pressed ? p - m.pressed.at : -1, bump = (T0, a0 = 0.07) => Math.min(ramp(p, 0, a0), 1 - ramp(p, T0 * 0.6, T0));
+    if (m.phase === 'feint') { const k = bump(IAI.FEINTS[m.now.how]); if (m.now.how === 'hand') { grip = k; fwd = 0.06 * k; } else if (m.now.how === 'step') fwd = 0.34 * k; else { low = 0.17 * k; grip = 0.5 * k; } }
+    else if (m.phase === 'gaze') look = m.now.side * 1.25 * Math.min(ramp(p, 0, 0.1), 1 - ramp(p, v.gaze - 0.04, v.gaze + 0.06));
+    else if (m.phase === 'draw') { const u = p / v.draw; grip = 1; slide = Math.max(0.3, ramp(u, 0, 0.42)); cut = ramp(u, 0.42, 1); fwd = 0.95 * u * u; low = 0.04 * u; }
+    if (w >= 0) { const u = w / IAI.RULE.cut; A.grip = 1; A.slide = ramp(u, 0, 0.4); A.cut = ramp(u, 0.3, 1.1); a.z = g / 2 - 0.7 * S.ease(Math.min(1, u)); if (m.pressed.on === 'early' && !m.mercy) { const k = w / IAI.RULE.turn; grip = 1; slide = ramp(k, 0.1, 0.5); cut = ramp(k, 0.45, 1); side = 0.5 * ramp(k, 0, 0.5); } } else { a.z = g / 2; A.cut = A.slide = 0; near(A, 'grip', m.phase === 'draw' ? 1 : 0, 20); }
+    near(B, 'grip', grip, 60); near(B, 'look', look, 70); near(b, 'low', low, 45); B.slide = slide; B.cut = cut; b.z = -g / 2 + fwd; near(b, 'x', side, 40);
+    q.beat -= dt; if (q.beat <= 0) { q.beat = S.lerp(1.25, 0.72, tense); BLADE.heart(0.16 + 0.2 * tense); } if (Math.random() < dt * 0.12) noise('bandpass', 240, 620, 2.2, 0.05, 1.2);      // 鼓動と、風
+  }
+  if (q.act === 'lock') { const k = 1 - ramp(q.t, 0.4, 1.1), d = 0.42 * k + (g / 2) * (1 - k); for (const [f, s] of [[a, 1], [b, -1]]) { f.z = s * (d + 0.5 * k); f.x *= k; f.low = 0.06 * k; f.iai.grip = 1 - ramp(q.t, 1.1, 1.4); f.iai.cut = 0.44 * k; f.iai.slide = 1 - ramp(q.t, 0.9, 1.25); f.iai.look = 0; } cue(1.25, () => BLADE.click()); if (q.t > 1.5) { const keep = [a.z, b.z]; scene2('face'); [a.z, b.z] = keep; } }
+  if (q.act === 'cross') {
+    const r = m.result, won = r.won, W = won ? a : b, L = won ? b : a, k = 1 - Math.exp(-4.5 * q.t); a.z = 0.55 - 2.05 * k; b.z = -0.55 + 2.05 * k; a.x = -0.16; b.x = 0.16; W.low = 0.05 * (1 - ramp(q.t, 0.6, 1.1)); L.low = 0.05 + 0.2 * ramp(q.t, 1.42, 1.72); L.iai.bow = 0.35 * ramp(q.t, 1.4, 1.72); { const d = won ? foe : me; if (dolls.length) near(d.saya.rotation, 'x', 2.95, 7); }
+    Object.assign(W.iai, { look: 0, slide: 1 - ramp(q.t, 1.28, 1.62), cut: 1 - ramp(q.t, 0.65, 1.3), grip: 1 - ramp(q.t, 1.75, 2.1) }); const drew = won ? r.why === 'draw' : !!m.pressed; Object.assign(L.iai, { look: 0, grip: 1, slide: drew ? 1 : 0, cut: drew ? 0.86 : 0 });
+    cue(1.62, () => { BLADE.home(); }); cue(1.72, () => { const d = won ? foe : me; (won ? foe : me).face.act('pain', 9); d.update(L, 0, clock); dolls.push(new Ragdoll(d, L, V(0, 0.1, won ? 0.55 : -0.55))); noise('lowpass', 500, 90, 0.3, 0.5, 1, 0.4); }); cue(1.85, () => { iaiTop(); iaiSay(won ? 'You win the bout' : 'You lose the bout', IAI.reason(r) + (won && r.why === 'draw' ? `: ${r.time.toFixed(2)} seconds` : '')); });
+    camera.position.set(5.1 - 0.5 * S.ease(ramp(q.t, 0, 4)), 1.12, 0.2); camera.lookAt(0, 1 - 0.18 * S.ease(ramp(q.t, 1.7, 3)), 0); fov = 42;
+    if (q.t > 4.4 && mode === 'play') { if (IAI.over(m)) iaiOver(); else { IAI.next(m); m.events.length = 0; scene2('face'); iaiTop(); say(`Bout ${m.bout}`, 1.1); drum(0, 0.9); } }
+  }
+  q.glint = Math.max(0, (q.glint || 0) - dt * 3.2); glint.visible = q.glint > 0 && q.act === 'face'; if (glint.visible) { glint.position.copy(mouthOf(foe)); glint.scale.setScalar(0.85 * Math.sin(Math.PI * Math.min(1, 0.35 + 0.65 * (1 - q.glint)))); glint.material.rotation = 0.5 * (1 - q.glint); }
+  const first = q.act === 'face' || q.act === 'lock', down = d => dolls.some(o => o.doll === d); if (!down(me)) me.update(a, dt, clock); if (!down(foe)) foe.update(b, dt, clock);
+  kickv.vp += -kickv.p * 160 * real; kickv.vr += -kickv.r * 160 * real; const kd = Math.exp(-12 * real); kickv.vp *= kd; kickv.vr *= kd; kickv.p += kickv.vp * real; kickv.r += kickv.vr * real; shake *= Math.exp(-9 * real); const sh = shake * 0.02 * FEEL.shake;
+  if (first) { fov = 60 - 13 * S.ease(tense); camera.position.set(0.012 * Math.sin(clock * 0.9), 1.53 + 0.008 * Math.sin(clock * 1.7), a.z); camera.rotation.set(-0.07 + kickv.p + rnd(-sh, sh), rnd(-sh, sh), kickv.r); }
+  camera.fov = fov; lens = half(fov) / half(WIDE); view.scale.set(lens, lens, 1); camera.updateProjectionMatrix(); view.position.y = 0; view.visible = first; camera.updateMatrixWorld();
+  if (first) { vPose.update(a, dt, clock); handsView(a, dt, 0); camera.updateMatrixWorld(); } const td = Math.max(dt, real * 0.6); trailFoe.update(foe.sword, first && dt > 0 && B.cut > 0.02 && B.cut < 1, td); trailMe.update(vSword, first && dt > 0 && A.cut > 0.3 && A.cut < 1, td);      // 目の前をかすめる始まりは、まぶしいので光らせない
+  effects(dt); q.flash = Math.max(0, q.flash - real * 5); $('iaiFlash').style.opacity = q.flash; msgT -= real; $('msg').style.opacity = S.clamp(msgT * 4, 0, 1);
+  const names = $('iaiWho').children, tell = (q.act === 'meet' && q.t > 0.25) || (q.act === 'cross' && q.t > 0.3 && q.t < 1.7); [a, b].forEach((f, i) => { const n = names[i], o = V(f.x, 1.98, f.z).project(camera); n.style.opacity = tell ? 1 : 0; if (tell) n.style.transform = `translate(${(o.x + 1) / 2 * innerWidth}px,${(1 - o.y) / 2 * innerHeight}px) translate(-50%,-100%)`; });
+  if (master) master.gain.value = mode === 'pause' ? 0 : FEEL.volume; if (odd = !odd) renderer.shadowMap.needsUpdate = true; paint(scene, camera);
+}
+function iaiOver() {      // 勝負がついた
+  const { m } = iai, won = m.winner === 'player', best = m.times.length ? Math.min(...m.times) : 0; mode = 'over'; screen(won ? 'Victory' : 'Defeat', `You ${won ? 'won' : 'lost'} ${m.score[0]} to ${m.score[1]}\n${best ? `Your fastest draw: ${best.toFixed(2)} seconds\n` : ''}${won ? '' : `Tip: ${IAI.reason(m.result)}\n`}Press {again} for a quick rematch`, 'Fight Again'); offer(won);
+}
 let fired = 0, broke = 0, warned = '';      // fired: 自分が撃った数  broke: 自分が崩した塀の数  warned: いま出している警告
 const PLACE_ROW = Object.entries(B.PLACES).map(([k, p]) => [k, p.name]), SIZE_ROW = B.RULE.sizes.map(n => [n, String(n)]);
 // 狙われている・矢が降ってくる、を知らせる。敵の火縄の火も見せるので、拡大していれば、誰が撃つのかも分かる
@@ -1514,7 +1607,13 @@ function peek(d, o) {
 // 銃撃戦の兵の体・弓・銃・矢。戦場は land.prepare が作る。準備画面を開いたときにまだなら、ほかのステージより先に仕上げる
 const gear = (function* () { const l = [newArrow(true)]; for (const m of crowd.supply()) { if (m) l.push(m); yield; } while (!l.every(m => can(m))) yield; for (const m of l) { const c = m.count; if (m.isInstancedMesh) { m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeScale(0.0005, 0.0005, 0.0005)); m.instanceMatrix.needsUpdate = true; m.visible = true; yield; yield; m.visible = false; m.count = c; } } })();
 let geared = false; const fieldKey = () => B.PLACES[prep.siege.place].key, siegeReady = () => geared && land.ok(fieldKey()) && ready.has('samurai'), outfit = () => !geared && !(geared = gear.next().done);
-function chore() { return ask() || !chores.next().done || (page === 'siege' && (outfit() || (land.ok(fieldKey()) && !ready.has(prep.siege.kind) && !extras.next().done))) || (page === 'drill' && land.ok('plains') && !ready.has(prep.drill.foe) && !extras.next().done) || land.prepare(paint, can, page === 'siege' ? fieldKey() : page === 'drill' ? 'plains' : STAGES[choice.stage].key) || outfit() || !extras.next().done; }      // 何かしたら true
+// 居合の剣士2人と、自分の手もと。顔と髪の形は別のファイルにあり、ここではじめて読む
+const swordsmen = (function* () {
+  let got = false; const s = document.createElement('script'), done = () => window.Shapes.load(window.SHAPES_IAI).then(() => { window.SHAPES_IAI = null; got = true; }); s.src = 'shapes.iai.js'; s.onload = s.onerror = done; document.head.append(s); while (!got) yield;
+  const d = foes.kenshi = new Doll('kenshi', TEAM[0], 'katana'); scene.remove(d.root); yield; const o = new Doll('kenshi', TEAM[1], 'katana'); scene.remove(o.root); yield; bodies.kenshi = { doll: o, near: M.person({ kind: 'kenshi', color: TEAM[1], near: true }) }; yield;
+  while (!can(glint)) yield; for (const q of [d, o]) { while (!can(q.root)) yield; for (const p of [...q.tilt.children]) { peek(q, p); yield; } } ready.add('kenshi');
+})();
+function chore() { return ask() || !chores.next().done || (page === 'iai' && land.ok('garden') && !ready.has('kenshi') && !swordsmen.next().done) || (page === 'siege' && (outfit() || (land.ok(fieldKey()) && !ready.has(prep.siege.kind) && !extras.next().done))) || (page === 'drill' && land.ok('plains') && !ready.has(prep.drill.foe) && !extras.next().done) || land.prepare(paint, can, page === 'siege' ? fieldKey() : page === 'iai' ? 'garden' : page === 'drill' ? 'plains' : STAGES[choice.stage].key) || outfit() || !extras.next().done || !swordsmen.next().done; }      // 何かしたら true
 // 画面の中の枠 el にぴったり重ねて、場面 s を描く
 // 描く前にコマの番号を進める。影を描かないコマで、まとめて描く足軽の体の位置が送り直されず、頭とずれるのを防ぐ
 function paint(s, cam) { renderer.info.render.frame++; renderer.render(s, cam); }
@@ -1681,6 +1780,10 @@ const guide = (() => {
       ['Stand up and aim', 'You crouch behind your cover until you hold {attack} to stand up and aim, with up to 12x zoom. After you shoot, the view stays zoomed in for a moment so you can see whether you hit.'], ['Get down', 'Press {guard} while aiming to crouch without shooting. A warning tells you when a matchlock is aimed at you, or when an arrow is about to land on you. Cover doesn’t stop falling arrows, so dodge or step aside.'], ['Volleys', `The two armies take turns firing all their matchlocks at once. Get down when the enemy volley is called. Afterwards they stand up to reload for about ${B.ORDER.gape} seconds, so that is your chance to shoot back.`], ['Matchlock', 'Shots fly fast and straight, and break cover down bit by bit. If yours breaks, move behind another one.'], ['Longbow', 'Arrows are slower, but they drop in behind cover and reach enemies in hiding.'],
       ['Smoke Ball', `Throw it with {oil}. For ${S.ITEMS.smoke.life} seconds, enemies can’t aim at you through the smoke, but you can’t lock on to them through it either.`], ['What you can’t do', 'You carry only food and Smoke Balls. You can dodge, but you can’t guard, jump or use techniques.'],
     ]); }],
+    ['Iai Duel', '', e => { lead(e, 'Iai Duel, in Match, is a duel of reflexes. Both swords stay in their scabbards, and a single cut decides each bout.'); tips(e, [
+      ['One key', 'Press {attack} or left click to draw and cut. There is nothing to move, guard or aim. On a touchpad, {attack} is faster than a tap.'], ['When you see the blade', 'Your adversary’s sword flashes as it leaves the scabbard. Draw right then, and the faster cut wins.'], ['While they look away', 'Sometimes a bird calls and your adversary turns to look. Draw before they look back and you win.'], ['Feints', 'A hand on the hilt, a stamp forward or a dip of the hips can all be bluffs. No blade, no cut: if you draw at a feint, you lose the bout.'],
+      ['Closer and closer', 'The two of you slowly close in while you wait. Your adversary always draws first in the end, so patience is safe.'], ['Crossed blades', `If both cuts land within ${IAI.RULE.tie} seconds of each other, the blades clash and the bout starts over.`], ['Format', 'A match is a single cut, or the first to win 2 or 3 bouts. After each one you see how fast you drew, or why you lost.'], ['Enemy strength', 'The rules never change. Stronger adversaries draw faster, look away less and bluff more. On Easy, your first early draw in each bout is only blocked.'],
+    ]); }],
     ['Credits', '', e => { const p = lead(e, 'The wooden clapper sound between pages is by NaruIDEA, from '), a = put('a', '', p, 'OpenTracks'); a.href = 'https://opentracks.com/se/detail/1252'; a.target = '_blank'; a.rel = 'noopener'; p.append('. It is licensed for use in this game only, so please don’t extract it or use it elsewhere.'); }],
   ].map(([name, sub, fill]) => { if (!fill) { put('b', '', $('gList'), name); return null; } const b = put('button', '', $('gList'), name); b.onclick = () => openGuide(name); return { name, sub, fill, b }; }).filter(Boolean);
 })();
@@ -1733,7 +1836,8 @@ const MATCH = [
   { name: 'One on One Fight', text: 'Beat one enemy, or ten in a row', pic: 'duel', pick: () => { armyN = 0; go('chara'); } },
   { name: 'Battle', text: 'Lead your ashigaru and defeat the enemy general', pic: 'battle', pick: () => { armyN = armySize; go('chara'); } },
   { name: 'Firefight', text: 'Two armies shoot it out from behind cover', pic: 'firefight', pick: () => go('siege') },
-  ...['Boss', 'Uprising', 'Iai Duel', 'Stealth', 'Sniper'].map(name => ({ name, text: 'Coming Soon' })),      // まだ遊べないものは後ろに並べる。ボス、一揆、居合、隠密（忍者）、狙撃
+  { name: 'Iai Duel', text: 'Swords sheathed. One cut decides it', pic: 'iai', pick: () => go('iai') },
+  ...['Boss', 'Uprising', 'Stealth', 'Sniper'].map(name => ({ name, text: 'Coming Soon' })),      // まだ遊べないものは後ろに並べる。ボス、一揆、隠密（忍者）、狙撃
 ];
 const matchCards = MATCH.map(m => { const b = put('button', '', $('mRow')); put('b', '', b, m.name); put('span', '', b, m.text); if (m.pic) b.style.backgroundImage = `url(match/${m.pic}.jpg)`; if (m.pick) b.onclick = clacked(m.pick); else b.setAttribute('aria-disabled', true); return b; });
 function matchKey(code) {      // 左右の矢印キーで、となりのカードへ移る。画面の外のカードは、選ぶと見える所まで流れてくる
@@ -1743,7 +1847,7 @@ function matchKey(code) {      // 左右の矢印キーで、となりのカー�
 $('mRow').addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey) return; e.preventDefault(); $('mRow').scrollLeft += e.deltaY; }, { passive: false });      // ふつうのホイールでも横へ送る
 
 /* 画面の切り替え */
-const FLOW = ['title', 'match', 'chara', 'item', 'stage', 'ready'], PAGE = { title: 'pTitle', match: 'pMatch', chara: 'pChara', item: 'pItem', stage: 'pStage', ready: 'pReady', zoom: 'pZoom', explain: 'pExplain', setting: 'pSetting', keys: 'pKeys', siege: 'pSiege', drill: 'pDrill' };
+const FLOW = ['title', 'match', 'chara', 'item', 'stage', 'ready'], PAGE = { title: 'pTitle', match: 'pMatch', chara: 'pChara', item: 'pItem', stage: 'pStage', ready: 'pReady', zoom: 'pZoom', explain: 'pExplain', setting: 'pSetting', keys: 'pKeys', siege: 'pSiege', drill: 'pDrill', iai: 'pIai' };
 let page = 'title', origin = 'title', dressed = 0, ended = false;      // ended: 決着のあとに設定や説明を開いた
 function readyPage() {      // 選んだステージの用意ができるまで、始めるボタンは押せない
   const key = STAGES[choice.stage].key, all = ten && !armyN, ok = can(scene) && land.ok(key) && (!all || STAGES.every(s => land.ok(s.key)) && CAST.every(c => ready.has(c.kind))), b = $('fire');      // 勝ち抜き戦は、途中で止まらないよう、全部の戦場と敵の用意を待つ
@@ -1754,8 +1858,8 @@ function go(name) {
   asking = null; if (name === 'keys') showKeys(); if (name === 'explain') openGuide(guideAt);
   for (const k in PAGE) $(PAGE[k]).hidden = k !== name; $('menu').hidden = name !== 'pause'; $('tune').hidden = true; document.body.classList.toggle('menu', name !== 'pause');
   if (name === 'setting') { setVol(FEEL.volume); }      // 調整パネルで変えた音量を、こちらにも映す
-  if (name === 'pause') { if (siege) showSiege(); if (drill) showMoves(); mode = ended ? 'over' : 'pause'; ended = false; page = null; fullView(); return; }
-  if (FLOW.includes(name) || name in prep) { drill = siege = streak = null; ended = false; } if ((name === 'explain' || name === 'setting') && page !== 'keys') { origin = page || 'pause'; ended = mode === 'over'; } const was = mode; page = name; mode = name === 'title' ? 'menu' : 'page';
+  if (name === 'pause') { if (siege) showSiege(); if (drill) showMoves(); if (iai) showIai(); mode = ended ? 'over' : 'pause'; ended = false; page = null; fullView(); return; }
+  if (FLOW.includes(name) || name in prep) { drill = siege = streak = iai = null; document.body.classList.remove('iai'); ended = false; } if ((name === 'explain' || name === 'setting') && page !== 'keys') { origin = page || 'pause'; ended = mode === 'over'; } const was = mode; page = name; mode = name === 'title' ? 'menu' : 'page';
   if (origin !== 'pause' || !['explain', 'setting', 'keys'].includes(name)) { if (was !== 'menu' && was !== 'page') { reset(); origin = 'title'; } }
   if (name === 'title') openTitle(); else fadeOut(0); if (name in prep) { prepKey = ''; showPrep(); prepPage(0, true); }
   if (name === 'chara') { mark(); buildCast(); } if (name === 'item') showArms(); if (name === 'stage') { stageQ = STAGES.map((_, i) => i).filter(i => stageCards[i].drawn !== innerWidth * 1e4 + innerHeight); if (!stageQ.length) setScene(STAGES[choice.stage].key, STAGES[choice.stage].thumb); stageMark(); } if (name === 'ready') { showReady(); dressed = 0; readyPage(); }
@@ -1773,26 +1877,28 @@ function pageFrame(real) {
 }
 
 /* 練習場と銃撃戦の準備画面。左で選ぶと、右の戦場にすぐ映る。銃撃戦では、両軍がその場で撃ち合ってみせる（誰も倒れず、塀も崩れない） */
-const prep = { siege: { kind: 'samurai', gap: 100, n: B.RULE.n, place: 'castle' }, drill: { kind: 'samurai', foe: 'samurai', style: 'auto' } }; let prepKey = '', prepAcc = 0, prepT = 0;
+const prep = { siege: { kind: 'samurai', gap: 100, n: B.RULE.n, place: 'castle' }, drill: { kind: 'samurai', foe: 'samurai', style: 'auto' }, iai: { need: IAI.RULE.need } }; let prepKey = '', prepAcc = 0, prepT = 0;
 function showPrep() {
   const p = prep[page], row = (id, name, list, now, set) => pickRow(id, name, list, now, v => { set(v); showPrep(); $(id).querySelector('.on').focus(); });      // 選び直しても、キーボードの位置を保つ
   if (page === 'drill') { row('tKinds', 'Your class', CAST.map(c => [c.kind, c.name]), p.kind, v => { p.kind = v; }); row('tFoes', 'Adversary', CAST.map(c => [c.kind, c.name]), p.foe, v => { p.foe = v; }); return row('tMoves', 'Adversary’s moves', MOVE_ROW, p.style, v => { p.style = v; }); }
+  if (page === 'iai') { rich($('iText'), IAI_TEXT); row('iNeeds', 'Format', NEED_ROW, p.need, v => { p.need = v; }); return row('iLevels', 'Enemy strength', LEVEL_ROW, level, setLevel); }
   row('sPlaces', 'Battlefield', PLACE_ROW, p.place, v => { p.place = v; }); row('sSizes', 'Soldiers per army', SIZE_ROW, p.n, v => { p.n = v; }); row('sKinds', 'Both armies', B.KINDS.map(k => [k, nameOf(k)]), p.kind, v => { p.kind = v; }); row('sLevels', 'Enemy strength', LEVEL_ROW, level, setLevel); row('sGaps', 'Distance', GAP_ROW, p.gap, v => { p.gap = v; });
 }
 function setPrep(p) {      // 選んだとおりの戦場と人を並べる
+  if (page === 'iai') { demo = garden('afternoon'); p.pair = [kenshi(0), kenshi(1)]; me.shadowOnly(false); view.visible = false; prepAcc = prepT = 0; return; }
   const war = page === 'siege', key = war ? fieldKey() : 'plains'; calm(); clearPit(); setFoe(war ? p.kind : p.foe); become(p.kind); land.show(key); land.setTime(war ? 'noon' : 'morning');
   fight = demo = war ? B.create(undefined, { ...p, level }) : S.createFight(undefined, { kind: p.kind, weapon: ARMS[p.kind][0] }, { kind: p.foe, weapon: D.ARM[p.foe] }); const { a, b } = demo;
   if (war) land.siege(key, p.gap, demo.solids); else { stand(a, -1.25, 0, 1.25, 0); stand(b, 1.25, 0, -1.25, 0); } land.pitch(war); land.aimSun(0, war ? p.gap / 2 : 0); crowd.reset(demo, T.place(key));
   me.root.visible = foe.root.visible = true; me.shadowOnly(false); view.visible = false; for (const [d, f] of [[me, a], [foe, b]]) { d.face.reset(); d.joy = 0; for (const v of [d.nod, d.nodV, d.lean, d.leanV]) v.set(0, 0, 0); for (let i = 0; i < 12; i++) d.update(f, 0.08, clock); } prepAcc = prepT = 0;
 }
 function prepPage(real, look) {
-  const p = prep[page], war = page === 'siege', ok = can(scene) && (war ? siegeReady() && ready.has(p.kind) : land.ok('plains') && (p.foe === 'samurai' || ready.has(p.foe))), b = $(PAGE[page]).querySelector('.begin'), key = [page, p.kind, p.foe, p.gap, p.n, p.place].join(); if (b.disabled === ok) { b.disabled = !ok; b.textContent = ok ? 'Start' : 'Loading...'; }
+  const p = prep[page], war = page === 'siege', duelists = page === 'iai', ok = can(scene) && (duelists ? land.ok('garden') && ready.has('kenshi') : war ? siegeReady() && ready.has(p.kind) : land.ok('plains') && (p.foe === 'samurai' || ready.has(p.foe))), b = $(PAGE[page]).querySelector('.begin'), key = [page, p.kind, p.foe, p.gap, p.n, p.place].join(); if (b.disabled === ok) { b.disabled = !ok; b.textContent = ok ? 'Start' : 'Loading...'; }
   if (look) return; if (ok && prepKey !== key) { prepKey = key; setPrep(p); } if (!prepKey) return;      // まだ描けないうちは、暗いまま待つ
   const w = innerWidth, h = innerHeight, dt = Math.min(real, 0.05), z = war ? demo.sight : 0; prepT += dt; fullView(); view.visible = false; camera.fov = 46; camera.aspect = w / h; camera.setViewOffset(w, h, -w * (war ? 0.19 : 0.23), 0, w, h); hush = true;
   try {
     if (war) for (prepAcc += dt; prepAcc >= DT; prepAcc -= DT) { demo.level = B.LEVELS[level]; B.step(demo, demo.mind(demo, demo.a, DT), DT); for (const f of demo.all) f.hp = f.stats.hp; for (const s of demo.solids) s.hp = s.full; for (const e of demo.events.splice(0)) if (e.type === 'shoot') blast(demo.all.find(f => f.id === e.by), e.kind, 0); }
-    const u = Math.sin(prepT * 0.22); if (war) { camera.position.set(-5.6 + 0.9 * u, 2.5, z + 6 + 0.4 * u); camera.lookAt(-0.6, 1.15, z - 0.6); } else see(camera, 1.5 * u, 1.45, 5.4, 0, 1.05, 0); camera.updateMatrixWorld();
-    me.update(demo.a, dt, clock); foe.update(demo.b, dt, clock); effects(dt); crowd.update(dt, clock, demo.a, demo.b);
+    const u = Math.sin(prepT * 0.22); if (war) { camera.position.set(-5.6 + 0.9 * u, 2.5, z + 6 + 0.4 * u); camera.lookAt(-0.6, 1.15, z - 0.6); } else if (duelists) { camera.position.set(5.9, 1.3, 0.9 * u); camera.lookAt(0, 1.02, 0); rehearse(p.pair, prepT); } else see(camera, 1.5 * u, 1.45, 5.4, 0, 1.05, 0); camera.updateMatrixWorld();
+    const [fa, fb] = duelists ? p.pair : [demo.a, demo.b]; me.update(fa, dt, clock); foe.update(fb, dt, clock); effects(dt); if (!duelists) crowd.update(dt, clock, demo.a, demo.b);
   } finally { hush = false; }
   renderer.shadowMap.needsUpdate = odd; paint(scene, camera);
 }
@@ -1893,9 +1999,17 @@ function lift() {
   const t = performance.now(); if (lifted || !window.__ready) return; readyAt ||= t; if (t < 900 || !drawn && mode === 'menu' && t - readyAt < 1500) return;      // t < 900: 刀が収まりきる前に切らない
   lifted = true; $('boot').classList.add('cut'); setTimeout(() => $('boot').remove(), 1400);
 }
+// 一人称で見える武器と両手を置く。bob は歩きの揺れ
+function handsView(a, dt, bob) {
+  const h = vPose.raw ? vPose.hand.clone().add(V(0, -bob * 0.5, 0)) : vPose.hand.clone().multiply(V(1, 0.8, 1)).add(V(0.02, -0.1 - bob * 0.5, -0.12)), held = vHeld(inHand(a).weapon); pullBow(held, vPose); bare(held, vPose); if (vCard) vCard.visible = a.weapon === 'fan' && !tossed(a); useHand(a, dt); h.x += 0.12 * useK; h.y -= 0.5 * useK; if (a.state === 'ready') { const R = S.swayOf(a) * FEEL.shake; h.x += Math.sin(clock * 13) * R * 0.1; h.y += Math.sin(clock * 17 + 1) * R * 0.08; } vSword.position.copy(h); vSword.quaternion.copy(vPose.q);
+  vBlade.rotation.y += ((a.state === 'strike' || a.state === 'ready' ? 0 : ROLL) - vBlade.rotation.y) * (1 - Math.exp(-12 * dt));      // 構えている間は手首を返して、刃文の見える面を自分に向ける
+  vSword.userData.tip = held.userData.tip;
+  vArm.forEach((a, i) => { const g = i ? 1 : -1; let [p, d] = vPose.grip(i, h); if (!i && useK > 0.01) { p = p.lerp(useAt, useK); d = d.clone().lerp(useD, useK).normalize(); } const R = vBody.L.UA + vBody.L.FA, A = nearShoulder(V(g * 0.21, -0.3, 0.06), p, R); if (i && vPose.weapon === 'gun' && !upright(vPose.d)) holdStock(a, vHand[i], nearShoulder(V(0.23, -0.36, 0.1), h, R), h, vPose.q, vBody.L, dt); else holdGrip(a, vHand[i], A, p, d, g, vBody.L, dt); }); hang(vHangs, dt);
+}
 function frame(real) {
   lift();
   if (mode === 'menu' || mode === 'page') { clock += real; if (page !== 'stage' && window.__ready) preparing = chore(); else if (!window.__ready) ask(); land.update(clock); mode === 'menu' ? titleFrame(real) : pageFrame(real); return; }
+  if (iai) return iaiFrame(real);
   const run = mode === 'play' || mode === 'end' || mode === 'over';
   clock += real; land.update(clock); nudge *= Math.exp(-8 * real);
   let dt = run ? real : 0; if (slow > 0) { slow -= real; dt *= 0.25; }
@@ -1936,10 +2050,7 @@ function frame(real) {
     camera.position.set(a.x, S.eyeOf(a) + a.y - a.g + bob + groundY(a.x, a.z), a.z); camera.rotation.set(look.pitch + kickv.p * lens + rnd(-sh, sh) * lens, look.yaw + rnd(-sh, sh) * lens, kickv.r); }
   if (isDown()) { me.root.visible = false; sinkK = Math.min(1, sinkK + dt * 1.6); const k = S.ease(sinkK); camera.position.y = S.lerp(1.4, 0.3, k); camera.position.z += 0.7 * k; camera.rotation.x += 0.22 * k; camera.rotation.z += 1.1 * k; }      // 銃撃戦で倒れると、目の高さが地面へ落ちる
   view.visible = !camEnd && !isDown(); $('dot').hidden = !view.visible;
-  const h = vPose.raw ? vPose.hand.clone().add(V(0, -bob * 0.5, 0)) : vPose.hand.clone().multiply(V(1, 0.8, 1)).add(V(0.02, -0.1 - bob * 0.5, -0.12)), held = vHeld(inHand(a).weapon); pullBow(held, vPose); bare(held, vPose); if (vCard) vCard.visible = a.weapon === 'fan' && !tossed(a); useHand(a, dt); h.x += 0.12 * useK; h.y -= 0.5 * useK; if (a.state === 'ready') { const R = S.swayOf(a) * FEEL.shake; h.x += Math.sin(clock * 13) * R * 0.1; h.y += Math.sin(clock * 17 + 1) * R * 0.08; } vSword.position.copy(h); vSword.quaternion.copy(vPose.q);
-  vBlade.rotation.y += ((a.state === 'strike' || a.state === 'ready' ? 0 : ROLL) - vBlade.rotation.y) * (1 - Math.exp(-12 * dt));      // 構えている間は手首を返して、刃文の見える面を自分に向ける
-  vSword.userData.tip = held.userData.tip;
-  vArm.forEach((a, i) => { const g = i ? 1 : -1; let [p, d] = vPose.grip(i, h); if (!i && useK > 0.01) { p = p.lerp(useAt, useK); d = d.clone().lerp(useD, useK).normalize(); } const R = vBody.L.UA + vBody.L.FA, A = nearShoulder(V(g * 0.21, -0.3, 0.06), p, R); if (i && vPose.weapon === 'gun' && !upright(vPose.d)) holdStock(a, vHand[i], nearShoulder(V(0.23, -0.36, 0.1), h, R), h, vPose.q, vBody.L, dt); else holdGrip(a, vHand[i], A, p, d, g, vBody.L, dt); }); hang(vHangs, dt);
+  handsView(a, dt, bob);
   camera.updateMatrixWorld();
   if (run) { const td = Math.max(dt, real * 0.6); trailMe.update(vSword, dt > 0 && a.state === 'strike' && a.dir !== 'shoot' && (!a.skill || a.skill === 'chain') && !camEnd, td); trailFoe.update(foe.sword, dt > 0 && b.state === 'strike' && b.dir !== 'shoot' && (!b.skill || b.skill === 'chain'), td); }
 
@@ -1957,7 +2068,7 @@ function frame(real) {
 function act(id) {
   if (id === 'again') { if (mode !== 'over') return false; clack(); start(); return true; }
   if (id === 'tune') { if (!['play', 'pause', 'over'].includes(mode) || page !== null) return false; const open = $('tune').hidden; if (open) { document.exitPointerLock?.(); pause(); } if (open) tune(); $('tune').hidden = !open; return true; }
-  if (mode !== 'play') return false;
+  if (mode !== 'play') return false; if (iai) { if (id === 'attack') iaiPress(); return true; }
   if (id === 'attack') want.attack = true;      // マウスのほかにキーがあるのは、タッチパッドでは、キーを押している間のタップを Windows が無視するため
   else if (id === 'dodge') want.dodge = true; else if (id === 'swap') swap(1);
   else if (ALL.includes(id)) want.item = !siege ? id : id === 'oil' ? 'smoke' : ITEM_KEYS.rec.includes(id) ? id : undefined; else if (id in RITE) want.rite = id; else if (id.startsWith('waka')) want.spell = +id.slice(4);
@@ -1986,13 +2097,13 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && mode === 'page') clacked(back)(); else if (e.code === 'Escape') pause();      // マウスを閉じ込められなかったときも、Esc で止められるように
   if (mode === 'page' && turnKey(e.code)) return e.preventDefault();
   if (e.code === 'Enter' && document.activeElement === document.body) { const b = mainButton(); if (b && !b.disabled) { b.click(); return e.preventDefault(); } }
-  if (!(e.altKey && e.code === 'Tab')) press(e.code, e); });
+  pressedAt = e.timeStamp; if (!(e.altKey && e.code === 'Tab')) press(e.code, e); });
 addEventListener('keyup', e => { key[e.code] = false; if (refocus) { e.preventDefault(); $('keyCols').querySelector(`[data-id="${refocus}"]`)?.focus(); refocus = null; } });
 addEventListener('blur', () => { for (const k in key) key[k] = false; pause(); });      // 窓を離れている間に離したキーは、知らせが来ない。押したままにしない
 let wheelAt = 0; addEventListener('wheel', e => { if (mode !== 'play' || Math.abs(e.deltaY) < 4 || clock - wheelAt < 0.3) return; wheelAt = clock; swap(e.deltaY > 0 ? 1 : -1); });
 addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
-canvas.addEventListener('mousedown', e => { if (mode !== 'play') return; if (!document.pointerLockElement) lock();
+canvas.addEventListener('mousedown', e => { if (mode !== 'play') return; if (iai) { pressedAt = e.timeStamp; if (!e.button) act('attack'); return; } if (!document.pointerLockElement) lock();
   if (e.button === 0) { want.attack = true; key.Mouse0 = ['attack']; } else press('Mouse' + e.button, e); });
 addEventListener('mouseup', e => { key['Mouse' + e.button] = false; });
 addEventListener('mousemove', e => { if (mode !== 'play') return; const x = S.clamp(e.movementX, -250, 250), y = S.clamp(e.movementY, -250, 250);
@@ -2035,7 +2146,7 @@ function showFoe() {
 }
 showFoe(); showAid();
 $('levels').onclick = e => { const l = e.target.dataset.l; if (!l) return; level = l; row = 0; $('mLevel').hidden = true; ai && !streak && (ai.lv = S.LEVELS[l]); if (siege) fight.level = B.LEVELS[l]; for (const b of $('levels').children) b.classList.toggle('on', b === e.target); keep(); };
-$('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap, prep.siege.n, prep.siege.place)); $('mAgain').onclick = clacked(() => siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting')); $('mExplain').onclick = clacked(() => go('explain')); $('pcOnly').hidden = !matchMedia('(any-pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
+$('go').onclick = clacked(start); $('fire').onclick = clacked(newBattle); $('toMatch').onclick = clacked(() => go('match')); $('fireDrill').onclick = clacked(() => practice(prep.drill.kind, prep.drill.style, prep.drill.foe)); $('fireSiege').onclick = clacked(() => firefight(prep.siege.kind, prep.siege.gap, prep.siege.n, prep.siege.place)); $('fireIai').onclick = clacked(() => duel(prep.iai.need)); $('mAgain').onclick = clacked(() => iai ? duel(iai.need) : siege ? firefight(siege.kind, siege.gap) : practice(drill.kind, drill.style, drill.foe)); $('mPick').onclick = clacked(() => go('chara')); $('mTitle').onclick = clacked(() => go('title')); $('mSet').onclick = clacked(() => go('setting')); $('mExplain').onclick = clacked(() => go('explain')); $('pcOnly').hidden = !matchMedia('(any-pointer: coarse)').matches || matchMedia('(any-pointer: fine)').matches;
 for (const b of document.querySelectorAll('[data-go]')) b.onclick = clacked(() => go(b.dataset.go));
 for (const b of document.querySelectorAll('.back')) b.onclick = clacked(back); for (const b of document.querySelectorAll('.next:not(.begin)')) b.onclick = clacked(() => go(FLOW[FLOW.indexOf(page) + 1]));
 $('zShot').onmousedown = e => { spin = { x: e.clientX, y: e.clientY, moved: 0 }; };
@@ -2064,7 +2175,7 @@ let last = performance.now();
 renderer.setAnimationLoop(t => { watchSpeed(t - last); preparing = false; const d = S.clamp((t - last) / 1000, 0, 0.05); last = t; frame(d); });
 await Promise.race([physicsReady, new Promise(r => setTimeout(r, 8000))]);
 window.__ready = true; $('toMatch').disabled = false; $('toMatch').textContent = 'Match'; for (const m of MATCH) if (m.pic) new Image().src = `match/${m.pic}.jpg`;      // カードの絵は、始められるようになってから取りに行く
-if (location.search.includes('debug')) window.__g = { get drill() { return drill; }, firefight, B, prep, get siege() { return siege; }, get watch() { return watch; }, get aimK() { return aimK; }, clack, audio, binds, Kb, practice, land, stageCards, W, choice, cast, choose, page: () => page, go, back, become, crowd, shot: n => nextShot((n + SHOTS.length) % SHOTS.length), SHOTS, bodyReady: k => ready.has(k), arm, THREE, scene, camera, get foe() { return foe; }, get me() { return me; }, view1: () => ({ arm: vArm, hand: vHand }), frame, S, FEEL, renderer, get look() { return look; }, get fight() { return fight; }, get mode() { return mode; }, get ai() { return ai; }, highAt, slopeAt, get pit() { return pit; }, get R() { return R; }, get quality() { return quality; }, get physics() { return !!R; }, get dolls() { return dolls; }, loop: on => renderer.setAnimationLoop(on ? t => { watchSpeed(t - last); const d = S.clamp((t - last) / 1000, 0, 0.05); last = t; frame(d); } : null) };
+if (location.search.includes('debug')) window.__g = { Doll, M, IAI, duel, get iai() { return iai; }, get prepT() { return prepT; }, set prepT(v) { prepT = v; }, get drill() { return drill; }, firefight, B, prep, get siege() { return siege; }, get watch() { return watch; }, get aimK() { return aimK; }, clack, audio, binds, Kb, practice, land, stageCards, W, choice, cast, choose, page: () => page, go, back, become, crowd, shot: n => nextShot((n + SHOTS.length) % SHOTS.length), SHOTS, bodyReady: k => ready.has(k), arm, THREE, scene, camera, get foe() { return foe; }, get me() { return me; }, view1: () => ({ arm: vArm, hand: vHand }), frame, S, FEEL, renderer, get look() { return look; }, get fight() { return fight; }, get mode() { return mode; }, get ai() { return ai; }, highAt, slopeAt, get pit() { return pit; }, get R() { return R; }, get quality() { return quality; }, get physics() { return !!R; }, get dolls() { return dolls; }, loop: on => renderer.setAnimationLoop(on ? t => { watchSpeed(t - last); const d = S.clamp((t - last) / 1000, 0, 0.05); last = t; frame(d); } : null) };
 </script>
 </body>
 </html>

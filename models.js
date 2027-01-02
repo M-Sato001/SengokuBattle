@@ -93,7 +93,7 @@
     function headBase(head, kind) {      // 顔、歯、まげ、目
       const faceMesh = add(head, geo('head' + kind, () => carved('head' + kind)), skinMat); faceMesh.frustumCulled = false;
       add(head, geo('teeth', () => { const g = new THREE.PlaneGeometry(1, 1, 48, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) * 3.7, v = 0.5 - p.getY(i), t = Math.abs(((x / 0.62) % 1 + 1.5) % 1 - 0.5) * 2; p.setXYZ(i, -x * 0.01, (-5.9 - v * (0.95 - 0.16 * t ** 6)) * 0.01, -(7.95 - x * x * 0.3 - 0.1 * t ** 4) * 0.01); } g.computeVertexNormals(); return g; }), std(FACES[kind].teeth, { roughness: 0.35, side: THREE.DoubleSide }));
-      const bun = add(head, geo('bun', () => { const g = new THREE.CapsuleGeometry(0.0125, 0.04, 6, 14); g.rotateX(Math.PI / 2 - 0.12); return g; }), std(FACES[kind].hair, { roughness: 0.6 }), 0, 0.122, 0.008); add(bun, geo('bunTie', () => new THREE.TorusGeometry(0.0135, 0.003, 6, 18)), cord, 0, 0, 0.018);
+      if (kind !== 'kenshi') { const bun = add(head, geo('bun', () => { const g = new THREE.CapsuleGeometry(0.0125, 0.04, 6, 14); g.rotateX(Math.PI / 2 - 0.12); return g; }), std(FACES[kind].hair, { roughness: 0.6 }), 0, 0.122, 0.008); add(bun, geo('bunTie', () => new THREE.TorusGeometry(0.0135, 0.003, 6, 18)), cord, 0, 0, 0.018); }
       const eyes = [];
       for (const s of [-1, 1]) { const e = add(head, geo('eye', () => { const g = new THREE.SphereGeometry(0.0135, 24, 16); g.rotateY(Math.PI); g.rotateY(Math.PI / 2 * 0); return g; }), eyeMat, s * 0.032, 0.0022, -0.0695); e.rotation.y = -Math.PI / 2 * 0 + s * 0.03; eyes.push(e); }
       return { faceMesh, eyes };
@@ -163,9 +163,9 @@
     const curve = (pts, closed = false) => new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), closed);
 
     // 裾: 腰から下の布。太ももとすねの動きに合わせて曲がる。点は立ち姿（足もとが y=0）で書く
-    function drape(torso, legs, g, mat) {
+    function drape(torso, legs, g, mat, hold = 0.6) {      // hold: すその近くが、すねの動きに付いていく強さ
       const p = g.attributes.position, n = p.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), R = step(-0.075, 0.075, x), leg = step(0.98, 0.68, y), low = 0.6 * step(0.58, 0.28, y), k = i * 4;
+      for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), R = step(-0.075, 0.075, x), leg = step(0.98, 0.68, y), low = hold * step(0.58, 0.28, y), k = i * 4;
         if (y > 0.58) { si.set([0, 1, 2, 0], k); sw.set([1 - leg, leg * (1 - R), leg * R, 0], k); } else { si.set([1, 2, 3, 4], k); sw.set([(1 - low) * (1 - R), (1 - low) * R, low * (1 - R), low * R], k); } }
       g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
       const at = (x, y) => new THREE.Matrix4().makeRotationZ(Math.PI).setPosition(x, y, 0).invert();
@@ -302,7 +302,57 @@
       return { torso, head, arms, legs, hands: [hand(true, !!near, 'noumin'), hand(false, !!near, 'noumin')], face: { mesh: faceMesh, eyes, cords, bow, helmet: ten }, robe: 0.35, L: Bones };
     }
     const dye2 = c => cloth(col(c).lerp(col(0xffffff), 0.12).getHex());
-    const person = o => ({ kuge, samurai, ashigaru, noumin })[o.kind](o);
+    /* 居合の剣士（居合の勝負だけに出る）: 紺の着物、白い半襟、ひだのある袴、白足袋に草履、前髪のある短い髪。両者とも同じ姿 */
+    const chest = [[-0.24, 0.15, 0.118], [-0.13, 0.16, 0.124], [-0.05, 0.176, 0.136, -0.002], [0.06, 0.18, 0.136], [0.16, 0.182, 0.13], [0.222, 0.172, 0.113, 0.004], [0.258, 0.15, 0.097, 0.008], [0.289, 0.11, 0.084, 0.012], [0.316, 0.079, 0.074, 0.015], [0.33, 0.071, 0.071, 0.016]];
+    const front = (x, y) => { let i = 0; while (i < chest.length - 2 && y > chest[i + 1][0]) i++; const a = chest[i], b = chest[i + 1], k = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))), m = q => (a[q] || 0) + ((b[q] || 0) - (a[q] || 0)) * k; return m(3) - m(2) * Math.sqrt(Math.max(0.02, 1 - (x / m(1)) ** 2)); };      // 胸の表面の z
+    // 襟。首の後ろから肩を回り、胸で打ち合わせて帯まで下りる帯状の布。s は右 +1・左 -1、w は幅の半分、in0 は首のほうへ寄せる量
+    function eri(s, w, off, in0, end) {
+      const P = [[0, 0.35, 0.082], [s * 0.045, 0.349, 0.066], [s * 0.074, 0.336, 0.022], [s * 0.074, 0.308, -0.03], [s * 0.054, 0.26], [s * 0.022, 0.196], [-s * 0.016, 0.12], [-s * 0.052, 0.04], [-s * 0.084, -0.04], [-s * 0.106, -0.1]].map(([x, y, z]) => new THREE.Vector3(x, y, z ?? front(x, y)));
+      const c = new THREE.CatmullRomCurve3(P), n = 60, pos = [], uv = [], ix = [], t = new THREE.Vector3(), q = new THREE.Vector3(), out = new THREE.Vector3(), up = new THREE.Vector3(), m = 7;
+      for (let i = 0; i <= n; i++) { const k = i / n * end; c.getPoint(k, q); c.getTangent(k, t); out.set(q.x * (q.y > 0.25 ? 1 : 0.55), q.y > 0.28 ? 0.035 : 0.01, q.z - 0.01).normalize(); up.crossVectors(t, out).normalize(); if (up.y < 0 || (Math.abs(up.y) < 0.2 && up.x * s > 0)) up.negate(); out.crossVectors(up, t).normalize(); if (out.z * (q.z > 0.03 ? -1 : 1) > 0 && Math.abs(out.x) < 0.9) out.negate();
+        const W = w * (0.72 + 0.28 * step(0.1, 0.4, k)) * (end < 1 ? 1 - step(end * 0.8, end, k) : 1); for (let j = 0; j < m; j++) { const a = (j / (m - 1) * 2 - 1), e = off + 0.0045 * Math.sqrt(1 - Math.min(1, Math.abs(a)) ** 4) - 0.004; let x = q.x + up.x * (a * W + in0) + out.x * e, y = q.y + up.y * (a * W + in0) + out.y * e, z = q.z + up.z * (a * W + in0) + out.z * e; if (y < 0.27 && q.z < 0) z = Math.min(z, front(x, Math.max(-0.2, y)) - e); pos.push(x, y, z); uv.push(j / m, k * 6); } }
+      for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + m; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
+    }
+    function kenshi({ near }) {
+      const NAVY = 0x43495c, SLATE = 0x59646f, navy = cloth(NAVY, { side: THREE.DoubleSide }), white = std(0xf1efe9, { roughness: 0.85, side: THREE.DoubleSide }), slub = canvasTex(256, 256, x => { x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 420; i++) { const v = 205 + Math.random() * 50 | 0; x.fillStyle = `rgba(${v},${v},${v},.55)`; x.fillRect(Math.random() * 256, Math.random() * 256, 1, 8 + Math.random() * 46); } }, 3, 5);      // 横に節のある、つむぎの生地
+      const hak = cloth(SLATE, { side: THREE.DoubleSide, map: slub }), band = cloth(SLATE, { side: THREE.DoubleSide }), torso = new THREE.Group(), head = new THREE.Group(), bone = curve;
+      add(torso, geo('kkimono', () => { const g = loft(chest, { seg: 64, sub: 7, fold: (a, v) => 0.0045 * Math.sin(a * 7 + Math.sin(v * 6) * 2) * Math.max(0, 1 - v * 1.25) }), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), w = 0.07 * Math.min(1, (y - 0.17) / 0.12); if (z < 0.01 && y > 0.17 && Math.abs(x) < w) p.setZ(i, z + 0.05 * step(w, w * 0.6, Math.abs(x))); } g.computeVertexNormals(); return g; }), navy);      // 襟元は、奥へ引っ込めて V 字に開ける
+      add(torso, geo('kmune', () => loft([[0.1, 0.1, 0.1, 0.0], [0.17, 0.13, 0.114, 0.003], [0.225, 0.13, 0.102, 0.004], [0.262, 0.11, 0.086, 0.008], [0.292, 0.08, 0.07, 0.012], [0.33, 0.058, 0.058, 0.016], [0.37, 0.045, 0.045, 0.018]], { seg: 32 })), skinPlain('kenshi'));
+      add(torso, geo('keriL', () => eri(-1, 0.022, 0.008, 0, 1)), navy); add(torso, geo('kjubanL', () => eri(-1, 0.012, 0.005, 0.026, 0.62)), white); add(torso, geo('kjubanR', () => eri(1, 0.012, 0.0095, 0.026, 0.56)), white); add(torso, geo('keriR', () => eri(1, 0.023, 0.015, 0, 1)), navy);
+
+      // 袴。腰の布と、前で結ぶ紐、後ろの腰板
+      add(torso, geo('kkoshi', () => loft([[-0.2, 0.172, 0.142], [-0.16, 0.168, 0.137], [-0.1, 0.168, 0.135], [-0.062, 0.171, 0.138]], { seg: 96, sub: 4, open: true, fold: (a, v) => 0.003 * Math.abs(Math.sin(a * 17)) * (1 - v) })), hak);
+      for (const [i, y, h, r] of [[0, -0.072, 0.0125, 0], [1, -0.128, 0.015, 0.002]]) add(torso, geo('khimo' + i, () => loft([[-h, 0.172 + r, 0.139 + r], [-h * 0.7, 0.177 + r, 0.144 + r], [h * 0.7, 0.177 + r, 0.144 + r], [h, 0.172 + r, 0.139 + r]], { seg: 64, sub: 2, open: true })), band, 0, y, 0);
+      { const knot = add(torso, geo('kknot', () => loft([[-0.018, 0.011, 0.006], [-0.014, 0.014, 0.0095], [0.014, 0.014, 0.0095], [0.018, 0.011, 0.006]], { seg: 16, sub: 2 })), band, 0.004, -0.13, -0.158); for (const s of [-1, 1]) { const w = add(knot, geo('kwing', () => loft([[0, 0.009, 0.005], [0.01, 0.014, 0.008], [0.045, 0.0165, 0.0075], [0.062, 0.016, 0.0065], [0.066, 0.012, 0.003]], { seg: 18, sub: 3 })), band, 0, 0.002, -0.001); w.rotation.set(s * 0.1, 0, s * 1.5); } }
+      add(torso, geo('kita', () => { const g = new THREE.PlaneGeometry(1, 1, 16, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = p.getY(i) + 0.5, x = p.getX(i) * (0.235 - 0.07 * v), y = -0.11 + 0.1 * v; p.setXYZ(i, x, y, 0.149 * Math.sqrt(1 - (x / 0.2) ** 2) + 0.003); } g.computeVertexNormals(); return g; }), band);
+      const legs = [-1, 1].map(s => { const u = new THREE.Group(), l = new THREE.Group();
+        add(u, geo('uebakama', () => loft([[-TH / 2 - 0.04, 0.03, 0.03], [-TH / 2 + 0.03, 0.055, 0.06], [0.05, 0.062, 0.066], [TH / 2, 0.064, 0.068], [TH / 2 + 0.05, 0.03, 0.03]], { seg: 40, fold: folds(9, 0.006, 1) })), hak);
+        add(l, geo('ktabi', () => loft([[-SH / 2, 0.05, 0.052], [0.02, 0.043, 0.047, 0.004], [0.12, 0.036, 0.041], [SH / 2, 0.041, 0.047]], { seg: 24, sub: 4 })), white);
+        const foot = new THREE.Group(); foot.position.y = SH / 2; foot.name = 'foot'; l.add(foot); const f = new THREE.Group(); f.scale.x = -s; foot.add(f);      // 親指が内側に来るよう、右足は裏返す
+        add(f, geo('foot', () => carved('foot')), white, 0, -0.045, 0);
+        const sole = (k, y, h, m, g = 1) => add(f, geo('kzori' + k, () => { const c = new THREE.CylinderGeometry(1, 1, h, 36), p = c.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), x = p.getX(i); p.setXYZ(i, x * (0.046 - 0.004 * z) * g, p.getY(i), Math.sign(z) * Math.abs(z) ** 0.86 * 0.131 * g); } c.computeVertexNormals(); return c; }), m, 0.002, y, -0.047);
+        sole('a', -0.0865, 0.009, std(0xc4935c, { roughness: 0.8 })); sole('b', -0.08, 0.006, cloth(0x1d2536), 0.985);
+        const check = canvasTex(64, 16, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#e9e6dc' : '#23252b'; x.fillRect(i * 4, j * 4, 4, 4); } }, 3, 1);
+        for (const q of [-1, 1]) add(f, geo('khanao' + q, () => { const g = new THREE.TubeGeometry(bone([[0.0105, -0.07, -0.124], [0.0105, -0.03, -0.116], [0.0105 + q * 0.016, -0.019, -0.088], [q * 0.036, -0.037, -0.05], [q * 0.044, -0.075, -0.022]]), 26, 0.0062, 8); return g; }), std(0xffffff, { map: check, roughness: 0.9 }));
+        return [u, l]; });
+      // すそまでの布。前は左右から重ねた深いひだ、横は平ら、後ろは浅いひだ
+      const pleat = (a, v) => { const s = Math.sin(a), fr = Math.max(0, -Math.cos(a)), x = s * 5.2, e = 0.9, m = Math.abs(x) < 3 ? 1 : Math.max(0, 1 - (Math.abs(x) - 3) * 1.6), k = (x + 9.35) % 1, saw = k < 0.86 ? k / 0.86 : (1 - k) / 0.14; return (fr > 0.05 ? (0.007 + 0.03 * v) * (x < 0.35 ? saw : 1 - saw) * m * Math.min(1, fr * 2.5) - 0.006 * m : 0) + (Math.cos(a) > 0 ? (0.002 + 0.009 * v) * Math.sin(a * 9) * Math.cos(a) : 0) + e * 0.0; };
+      drape(torso, legs, geo('khakama', () => loft([[1.02, 0.166, 0.134], [0.96, 0.176, 0.146], [0.84, 0.2, 0.17, -0.002], [0.66, 0.216, 0.184], [0.48, 0.238, 0.203], [0.3, 0.266, 0.226], [0.16, 0.29, 0.246], [0.085, 0.302, 0.256]], { seg: 264, sub: 5, open: true, fold: pleat })), hak, 0.86);
+      const saya = new THREE.Group(); saya.name = 'saya'; saya.position.set(-0.205, -0.13, -0.05); saya.rotation.order = 'YXZ'; saya.rotation.set(1.95, -0.14, 0.2); torso.add(saya);
+      add(saya, geo('saya', () => { const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(0, 0.3, -0.05), new THREE.Vector3(0, 0.68, 0.015)), g = new THREE.TubeGeometry(c, 24, 0.017, 10); g.scale(0.72, 1, 1); return g; }), iron);
+
+      const { faceMesh, eyes } = headBase(head, 'kenshi'), cap = new THREE.Object3D(); head.add(cap);      // cap: 倒れたときに飛ぶかぶり物。ないので、空
+      add(head, geo('kami', () => carved('kami')), std(0xffffff, { vertexColors: true, roughness: 0.5 }));
+      const arms = [-1, 1].map(() => { const u = new THREE.Group(), l = new THREE.Group(), hu = new THREE.Group(), hl = new THREE.Group(); hu.name = hl.name = 'hang'; u.add(hu); l.add(hl);
+        add(u, geo('kkata', () => loft([[-UA / 2 - 0.07, 0.008, 0.008], [-UA / 2 - 0.058, 0.041, 0.044], [-UA / 2 - 0.03, 0.062, 0.066], [-UA / 2 + 0.01, 0.07, 0.074], [-0.05, 0.072, 0.077], [-0.01, 0.07, 0.074], [0.02, 0.058, 0.05], [0.03, 0.04, 0.03]], { seg: 36, fold: folds(7, 0.003, 2) })), navy);      // 先はすぼめて、袖の中へ隠す
+        add(hu, geo('ksodeU', () => { const g = bag(-UA / 2 - 0.01, UA / 2 + 0.05, 0.073, 0.062, 0.076, 0.18, 0.07), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 - 0.8 * step(UA / 2 - 0.03, UA / 2 + 0.05, p.getY(i)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.computeVertexNormals(); return g; }), navy);      // ひじの先はすぼめて、下の袖の中へ隠す
+        add(hl, geo('ksodeL', () => bag(-FA / 2 - 0.075, FA * 0.16, 0.07, 0.057, 0.16, 0.31, 0.068)), navy);
+        l.add(...bareFore('kenshi').children); return [u, l]; });
+      return { torso, head, arms, legs, hands: [hand(true, !!near, 'kenshi'), hand(false, !!near, 'kenshi')], face: { mesh: faceMesh, eyes, cords: [], bow: new THREE.Object3D(), helmet: cap }, robe: 0.7, L: Bones };
+    }
+
+    const person = o => ({ kuge, samurai, ashigaru, noumin, kenshi })[o.kind](o);
 
     /* ---------- 持ち物。握る所が原点、+y が先 ---------- */
     let cardKeep; const props = {

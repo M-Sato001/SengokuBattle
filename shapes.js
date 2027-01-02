@@ -62,10 +62,10 @@
     const soft = (d, w) => Math.max(0, Math.min(1, 0.5 - d / w));
 
     /* 身分ごとの顔。同じ身分は全員この顔になる
-       jaw あごの幅, chin あご先, bone ほお骨, fat ほおの肉, ridge 眉の骨, nose 鼻先, wing 小鼻, fold ほうれい線, slit 目の開き, slant つり目, lip 唇の幅, by 眉の高さ */
+       jaw あごの幅, chin あご先, bone ほお骨, fat ほおの肉, ridge 眉の骨, nose 鼻先, wing 小鼻, fold ほうれい線, slit 目の開き, slant つり目, lip 唇の幅, by 眉の高さ, sock 目のくぼみの浅さ */
     const near0 = (X, y, ax, ay, bx, by, r0, r1, bend = 0) => { const t = Math.max(0, Math.min(1, (X - ax) / (bx - ax))); return Math.hypot(X - (ax + (bx - ax) * t), y - (ay + (by - ay) * t + bend * Math.sin(t * Math.PI))) - (r0 + (r1 - r0) * t); };
     const goatee = (x, y) => Math.hypot(x * 0.8, (y + 9.2) * 0.7) - 1.0;
-    const BASE = { skin: 0xc98f68, ruddy: 0xb4674a, lipC: 0x9a5546, hair: 0x1d1613, shade: 0x8d5c43, teeth: 0xe9dfc8, jaw: 5.0, chin: 1.75, bone: 1, fat: 1, ridge: 0.95, nose: 1.08, wing: 0.85, fold: 0.2, slit: 0.44, slant: 0.1, lip: 2.35, by: 2.3, hairZ: 3.2, stubble: 0.2, blush: 1, browSoft: 0.22, tint: [1, 1, 1] };
+    const BASE = { skin: 0xc98f68, ruddy: 0xb4674a, lipC: 0x9a5546, hair: 0x1d1613, shade: 0x8d5c43, teeth: 0xe9dfc8, jaw: 5.0, chin: 1.75, bone: 1, fat: 1, ridge: 0.95, nose: 1.08, wing: 0.85, fold: 0.2, slit: 0.44, slant: 0.1, lip: 2.35, by: 2.3, hairZ: 3.2, stubble: 0.2, blush: 1, browSoft: 0.22, tint: [1, 1, 1], sock: 0 };
     const FACES = {
       samurai: { ...BASE, brow: (X, y) => browD(X, y), beard: (x, y) => Math.min(tacheD(Math.abs(x), y), goatee(x, y)) },
       // 公家: おしろい、額の上の丸い眉（殿上眉）、小さな紅、お歯黒
@@ -77,6 +77,9 @@
       // 農民: 日焼け、こけたほお、下がり眉、しわ、白髪まじりのひげ
       noumin: { ...BASE, skin: 0xa56a43, ruddy: 0x96492e, lipC: 0x87503f, hair: 0x6e645b, shade: 0x63391f, teeth: 0xd3bd8c, jaw: 4.6, chin: 1.7, bone: 1.25, fat: 0.62, ridge: 1.05, nose: 1.22, wing: 0.98, fold: 0.34, slit: 0.4, slant: -0.12, hairZ: 1.6, stubble: 0.42, wrinkle: 1, tint: [0.82, 0.74, 0.65],
         brow: (X, y) => near0(X, y, 1.2, 3.0, 4.9, 1.75, 0.5, 0.3, 0.35), beard: (x, y) => Math.min(near0(Math.abs(x), y, 0.5, -4.75, 2.8, -5.5, 0.26, 0.16) + 0.05, Math.hypot(x * 0.55, (y + 9.6) * 0.75) - 1.15) },
+      // 居合の剣士: 若く細面、ひげはなく、眉はまっすぐ。髪は別に彫る（kami）
+      kenshi: { ...BASE, skin: 0xdcab88, ruddy: 0xc98268, lipC: 0xb06a5c, hair: 0x15110f, shade: 0xa9765a, teeth: 0xf0e8d8, jaw: 4.45, chin: 1.4, bone: 0.68, fat: 0.92, ridge: 0.72, nose: 0.94, wing: 0.7, fold: 0.05, slit: 0.43, slant: 0.1, lip: 2.0, hairZ: 2.2, stubble: 0, blush: 0.6, tint: [1.08, 1.12, 1.16], sock: 0.5,
+        brow: (X, y) => near0(X, y, 1.35, 1.95, 4.95, 2.5, 0.42, 0.2, 0.4) },
     };
     /* 顔の形。z は前が + で彫り、最後に裏返す */
     function headSDF(x, y, z, p) {
@@ -89,7 +92,7 @@
       d = smin(d, egg(X, y, z, 4.3, -4.4, 2.6, 1.9 * p.fat, 2.8, 3.0 * p.fat), 2.2);
       d = smin(d, egg(x, y, z, 0, -5.8, 6.2, 3.1, 2.6, 2.5), 1.6);                          // 口元
       d = smin(d, bone(X, y, z, 1.2, 1.75, 8.35, 4.7, 2.15, 6.5, p.ridge, p.ridge * 0.9), 1.3);          // 眉の骨
-      d = smax(d, -egg(X, y, z, 3.25, 0.2, 9.1, 2.05, 1.2, 1.75), 1.0);                      // 目のくぼみ
+      d = smax(d, -egg(X, y, z, 3.25, 0.2 + 0.4 * p.sock, 9.1 + p.sock, 2.05, 1.2, 1.75), 1.0);                      // 目のくぼみ
       const lid = smax(ball(X, y, z, 3.2, 0.25, 6.95, 1.5), -egg(X, y - (X - 3.2) * p.slant, z, 3.2, 0.14, 8.6, 1.28, p.slit, 1.7), 0.14);
       d = smin(d, lid, 0.4);
       d = smin(d, bone(x, y, z, 0, 1.4, 8.3, 0, -2.4, 10.3, 0.72, p.nose * 0.88), 0.9);              // 鼻
@@ -133,7 +136,7 @@
         const X = Math.abs(x), n = wob(x, y, z); c.copy(SKIN);
         if (z > 2) {
           mixTo(c, RUDDY, f.blush * 0.25 * Math.exp(-((X - 4.2) ** 2 + (y + 2) ** 2) / 6) + f.blush * 0.5 * Math.exp(-(x * x + (y + 2.9) ** 2) / 2.2));
-          mixTo(c, SHADE, 0.5 * Math.exp(-((X - 3.2) ** 2 / 3.4 + (y - 0.2) ** 2 / 0.9)));
+          mixTo(c, SHADE, 0.5 * (1 - f.sock) * Math.exp(-((X - 3.2) ** 2 / 3.4 + (y - 0.2) ** 2 / 0.9)));
           mixTo(c, LIP, 0.75 * soft(Math.hypot(x / f.lip, (y + 6.15) / 1.0) - 1, 0.35) * (z > 6.5 ? 1 : 0));
           mixTo(c, HAIR, (f.flat ? 0.8 : 0.94) * soft(f.brow(X, y) + n * 0.12, f.browSoft) * (z > 5 ? 1 : 0));
           if (beard) mixTo(c, HAIR, 0.92 * soft(beard(x, y) + n * (f.wrinkle ? 0.5 : 0.15), 0.3));
@@ -213,9 +216,26 @@
     // 足首の関節は (0, 4.5, 0)。すねがどちらへ傾いても、関節の丸みで切れ目が出ない
     const footSDF = (x, y, z) => { let d = bone(x, y, z, 0, 0.5, -2.6, 0.2, -0.5, 6, 3.3, 3.3); d = smin(d, bone(x, y, z, 0.2, -0.6, 6, 0.4, -1.3, 12, 3.3, 2.5), 2); d = smin(d, bone(x, y, z, 0, 4.6, 0, 0.1, 0.6, 1.6, 3.7, 3.4), 3.2); d = smax(d, -(y + 3), 0.8); return smax(d, -rbox(x, y, z, 1.0, 0, 14.3, 0.12, 4, 2.4, 0.1), 0.3); };
 
+    /* 前髪のある短い髪。つむじから毛先へ流れる束（先の細い棒）を、頭の丸みに沿って並べる。a は頭の真上から見た角度（0 が前、+ が左）、end は毛先の高さ */
+    const HAIRC = [0, 3.3, -0.9], hairAt = (a, y, up = 0) => { const k = y > HAIRC[1] ? Math.sqrt(Math.max(0, 1 - ((y - HAIRC[1]) / 9) ** 2)) : 1 - 0.2 * ((HAIRC[1] - y) / 9) ** 1.4; return [Math.sin(a) * (7.9 * k + up), y + up * 0.4 * (y > 8 ? 1 : 0), HAIRC[2] + Math.cos(a) * (9.9 * k + up)]; };
+    const LOCKS = (() => {
+      const l = []; let q = 7; const rnd = () => { q = (q * 16807) % 2147483647; return q / 2147483647; };
+      const end = a => { const A = Math.abs(a); return A < 0.75 ? 2.9 - 0.9 * Math.sin(a * 2.2 + 0.5) : A < 1.18 ? 1.6 - 3.4 * (A - 0.75) / 0.43 : A < 1.95 ? 0.5 : A < 2.3 ? -2.6 : -5.2; };
+      for (const [n, lift, more] of [[19, 0.15, 0], [23, 0.55, 1.1]]) for (let i = 0; i < n; i++) {
+        const a1 = (i + 0.5 + (rnd() - 0.5) * 0.7) / n * 6.2832 - 3.1416, face = step(1.5, 0.7, Math.abs(a1)), a0 = a1 - 0.5 * face - 0.16, y1 = end(a1) + more + (rnd() - 0.5) * 1.5, pts = [[a0, 11.9], [a0 + (a1 - a0) * 0.35, 9.6], [a0 + (a1 - a0) * 0.7, (9 + y1) / 2], [a1 + 0.05, y1]].map(([a, y], j) => hairAt(a, y, lift + (j === 3 ? 0.1 : j === 2 ? 0.3 : 0)));
+        for (let j = 0; j < 3; j++) l.push([...pts[j], ...pts[j + 1], [1.55, 1.6, 1.25][j], [1.6, 1.25, 0.16][j], rnd()]);
+      } return l;
+    })();
+    const hairSDF = (x, y, z) => {
+      const a = Math.atan2(x, z - HAIRC[2]); let d = egg(x, y, z, 0, 3.4, -0.9, 8.0, 9.2, 9.6); d = smin(d, egg(x, y, z, 0, -1.2, -4.8, 6.9, 6.2, 5.2), 2.2); d = smax(d, (Math.abs(a) < 1.2 ? 5.2 : Math.abs(a) < 1.95 ? 1.6 : -4.4) - y, 0.5);
+      if (d > 4) return d - 1.5; for (const k of LOCKS) { const e = bone(x, y, z, k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7]); if (e < d + 0.5) d = smin(d, e, 0.45); } return d - 0.05 * Math.sin(a * 46 + y * 0.5 + 2 * Math.sin(y * 0.6));
+    };
+    const hairColor = (x, y, z, c) => { let d = 9, t = 0; for (const k of LOCKS) { const e = bone(x, y, z, k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7]); if (e < d) { d = e; t = k[8]; } } const a = Math.atan2(x, z - HAIRC[2]); c.set(0x17120f).multiplyScalar(0.75 + 0.5 * t + 0.28 * Math.sin(a * 46 + y * 0.5 + 2 * Math.sin(y * 0.6))); };
+
     /* ---------- 全部の形。名前 → 計算 ---------- */
     const handOf = (h, mirror) => () => sculpt(handSDF, h > 1 ? [-6.7, -7.7, -7.1] : [-4.6, -5.6, -5], [5, 6.2, 9], h, handColor, { mirror }), MAKE = {
-      headsamurai: () => makeHead('samurai'), headkuge: () => makeHead('kuge'), headashigaru: () => makeHead('ashigaru'), headnoumin: () => makeHead('noumin'),
+      headsamurai: () => makeHead('samurai'), headkuge: () => makeHead('kuge'), headashigaru: () => makeHead('ashigaru'), headnoumin: () => makeHead('noumin'), headkenshi: () => makeHead('kenshi'),
+      kami: () => sculpt(hairSDF, [-11, -9, -13.4], [11, 14.6, 12.4], 0.34, hairColor, { flip: true, safe: 1.6 }),      // 居合の剣士の髪
       headcrowd: () => makeHead('ashigaru', 0.75),      // 大勢の足軽の顔。粗い
       handR: handOf(0.42, false), handL: handOf(0.42, true), handRnear: handOf(0.23, false), handLnear: handOf(0.23, true), handRcrowd: handOf(1.05, false), handLcrowd: handOf(1.05, true),      // near: 一人称で見える手
       handG: () => sculpt(stockSDF, [-8.4, -9.4, -6.8], [4, 16.6, 5.8], 0.42, stockColor), handGnear: () => sculpt(stockSDF, [-8.4, -9.4, -6.8], [4, 16.6, 5.8], 0.25, stockColor),      // 銃床を握る右手
@@ -225,6 +245,8 @@
       tenugui: () => sculpt((x, y, z) => { let e = egg(x, y, z, 0, 1.5, -1.2, 8.8, 12.7, 10.4); e = smin(e, bone(x, y, z, 0, -4, -4.6, 0, -11, -5.4, 5.6, 6.2), 3); const a = Math.atan2(x, z); e -= 0.24 * Math.sin(a * 5 + y * 0.5 + Math.sin(y * 0.7)) * step(9, 1, y) + 0.16 * Math.sin(y * 1.1 + z * 0.5 + Math.cos(a * 2));
         let d = Math.max(e - 0.25, -(e + 0.55)); d = smax(d, -egg(x, y, z, 0, -1.7, 9.5, 6.5, 7.7, 9.5), 0.4); return smax(d, -(y + 10.2 + z * 0.12), 0.4); }, [-10.4, -13, -13], [10.4, 14, 11.5], 0.42, (x, y, z, c) => c.set(0xffffff), { flip: true, safe: 1.6, raw: (g, raw) => { const U = []; for (const [x, y, z] of raw) U.push(x * 0.04, (y + z * 0.45) * 0.07 + 0.015 * Math.sin(x * 0.5)); g.uv = Float32Array.from(U); } }),      // 農民の手ぬぐい
     };
+
+    const LATER = ['headkenshi', 'kami'];      // 居合の勝負だけで使う形。別のファイル（shapes.iai.js）に分けて、起動のあとで裏から読む
 
     /* ---------- 小さく詰める・広げる。位置と表情と向きは16ビット、色は8ビットの整数にし、前の点との差を取って、上の桁と下の桁に分ける（よく縮む） ---------- */
     const span = a => { let m = 1e-9; for (const v of a) m = Math.max(m, Math.abs(v)); return m; }, FINE = { position: 32767, normal: 4095, morphs: 8191 };
@@ -253,7 +275,7 @@
         const r = unpack(new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); if (r.sign !== sign) throw new Error('shapes.js has changed. Run: node bake.cjs'); Object.assign(done, r.all); return true;
       } catch (e) { console.warn('Could not use the prepared shapes. Making them again (slow)', e); return false; }
     }
-    return { MORPHS, FACES, NAMES: Object.keys(MAKE), make: k => MAKE[k](), get: k => done[k] ??= MAKE[k](), has: k => k in done, pack, unpack, load, sign, math: { smin, step } };
+    return { MORPHS, FACES, NAMES: Object.keys(MAKE), LATER, make: k => MAKE[k](), get: k => done[k] ??= MAKE[k](), has: k => k in done, pack, unpack, load, sign, math: { smin, step } };
   })();
   if (typeof module !== 'undefined' && module.exports) module.exports = Shapes; else root.Shapes = Shapes;
 })(typeof window !== 'undefined' ? window : globalThis);

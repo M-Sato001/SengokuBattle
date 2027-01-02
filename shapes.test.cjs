@@ -1,12 +1,12 @@
 // 同梱した形（shapes.data.js）のテスト。実行: node --test
 const test = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
 const Shapes = require('./shapes.js');
-const text = fs.readFileSync(path.join(__dirname, 'shapes.data.js'), 'utf8').match(/SHAPES_DATA = '([^']+)'/)[1];
-const kept = Shapes.unpack(new Uint8Array(zlib.gunzipSync(Buffer.from(text, 'base64'))));
+const read = (file, name) => fs.readFileSync(path.join(__dirname, file), 'utf8').match(new RegExp(name + " = '([^']+)'"))[1], open = t => Shapes.unpack(new Uint8Array(zlib.gunzipSync(Buffer.from(t, 'base64'))));
+const text = read('shapes.data.js', 'SHAPES_DATA'), more = read('shapes.iai.js', 'SHAPES_IAI'), first = open(text), later = open(more), kept = { sign: first.sign, all: { ...first.all, ...later.all } };      // more: 居合の勝負だけで使う形
 const far = (a, b) => { assert.equal(a.length, b.length); let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; };
 
-test('同梱の形は、いまの shapes.js から作ったものである（失敗したら node bake.cjs を実行する）', () => assert.equal(kept.sign, Shapes.sign));
-test('同梱の形に、全部の部品がそろっている', () => assert.deepEqual(Object.keys(kept.all), Shapes.NAMES));
+test('同梱の形は、いまの shapes.js から作ったものである（失敗したら node bake.cjs を実行する）', () => { assert.equal(first.sign, Shapes.sign); assert.equal(later.sign, Shapes.sign); });
+test('同梱の形に、全部の部品がそろっている', () => { assert.deepEqual(Object.keys(kept.all).sort(), [...Shapes.NAMES].sort()); assert.deepEqual(Object.keys(later.all), Shapes.LATER); });
 test('どの形も、数がそろっていて、大きさがおかしくない', () => {
   for (const [name, s] of Object.entries(kept.all)) {
     const n = s.position.length; assert.ok(n > 1000 && s.normal.length === n && s.color.length === n, name); assert.equal(s.index.length % 3, 0, name);
@@ -20,4 +20,4 @@ for (const name of ['headcrowd', 'handRcrowd', 'handR', 'kutsu']) test(`${name}:
   const a = Shapes.make(name), b = kept.all[name]; assert.ok(far(a.position, b.position) < 1e-5); assert.ok(far(a.normal, b.normal) < 1e-3); assert.ok(far(a.color, b.color) < 0.005); assert.equal(far(a.index, b.index), 0); a.morphs.forEach((m, i) => assert.ok(far(m, b.morphs[i]) < 1e-5));
 });
 test('同梱の形が壊れていても、止まらずに計算し直す', async () => { const w = console.warn; console.warn = () => {}; try { assert.equal(await Shapes.load('AAAA'), false); assert.equal(await Shapes.load(undefined), false); assert.equal(Shapes.has('handRcrowd'), false); assert.ok(Shapes.get('handRcrowd').position.length > 1000); } finally { console.warn = w; } });
-test('同梱の形を読み込むと、計算せずに使える', async () => { assert.equal(await Shapes.load(text), true); for (const n of Shapes.NAMES) assert.ok(Shapes.has(n), n); const t = Date.now(); assert.equal(Shapes.get('headsamurai').position.length, kept.all.headsamurai.position.length); assert.ok(Date.now() - t < 20); });
+test('同梱の形を読み込むと、計算せずに使える', async () => { assert.equal(await Shapes.load(text), true); assert.ok(!Shapes.has('headkenshi')); assert.equal(await Shapes.load(more), true); for (const n of Shapes.NAMES) assert.ok(Shapes.has(n), n); const t = Date.now(); assert.equal(Shapes.get('headsamurai').position.length, kept.all.headsamurai.position.length); assert.ok(Date.now() - t < 20); });

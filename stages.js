@@ -58,6 +58,7 @@
     // 銃撃戦の戦場（城と、川の土手）。ステージの一覧には出さない。塀は、合戦のたびに volley.js が並べる
     siege: () => ({ solids: [] }),
     bank: () => { const p = { solids: [], gap: 100, flat: true, land: (x, z) => bankAt(p.gap, z) }; return p; },      // gap: 両軍の間。変わるたびに scenery.js が入れ直す  flat: 人のいる所は平ら
+    garden: () => ({ solids: [] }),      // 居合の勝負の庭。石畳の上で向かい合う
     plains: () => ({ solids: [] }),
     forest() {
       const rng = seeded(11), solids = [{ kind: 'log', x: -11.5, z: 1.2, hx: 2.5, hz: 0.3, h: 0.55 }, { kind: 'log', x: 11.8, z: -0.6, hx: 0.3, hz: 2.3, h: 0.55 }];
